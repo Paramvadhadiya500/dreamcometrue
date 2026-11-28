@@ -1,6 +1,6 @@
 # PROJECT CONTEXT: College Live Score
 
-Last updated: 2026-11-28 (football added). Before: Lesson 13 (load test and capacity). Details: LESSON_12.md (HTTPS, security) and LESSON_13.md (capacity, load test).
+Last updated: 2026-11-28 (football built, pushed and deployed). Before: Lesson 13 (load test and capacity). Details: LESSON_12.md (HTTPS, security) and LESSON_13.md (capacity, load test).
 Keep the "Status" section current. Never put passwords, tokens or the contents of .env in this file.
 
 ## 1. What this is
@@ -160,7 +160,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   cards, penalties (saved/missed), highlights (newest 10, by seq: goal, penalty_saved, penalty_missed, yellow_card, red_card, kick), penaltyNow, breakNow
   (half_time | extra_time_half_time | full_time), needsDecision, canExtraTime, shootout {kicks, first, A, B, scoreA, scoreB, next, suddenDeath}, removable,
   ended (normal|draw|extra_time|shootout|walkover), resultText ("Team B won 4-3 on penalties (2-2)"). Points table: forA/forB = goals (shootout not counted),
-  win 2 / draw 1 / loss 0 like every sport (user decides 3/1/0 later).
+  win 2 / draw 1 / loss 0 like every sport (user chose on 2026-11-28 to keep it; 3/1/0 skipped for now).
   Scorer page: KICK-OFF, GOAL / PENALTY / CARD per team -> small form (shirt + name) -> SAVE; END HALF asks; EXTRA TIME / SHOOTOUT (3 or 5, who first);
   kick buttons lock 1.5 s (a double tap must not become the other team's kick); "Fix a mistake" = remove list. queue.js pending() returns data copies.
   Match page: pop-up (MatchLogic.footballPop, by seq: GOAL! / OWN GOAL! / PENALTY SAVED! / RED CARD! / shootout kicks / "... WIN ON PENALTIES!"),
@@ -224,12 +224,12 @@ More in DEPLOY.md. Never run `docker compose down -v` (deletes the database).
 
 ## 11. Status
 Done: Lessons 1-13: Socket.IO rooms, event scoring, scorer queue with retry, login/roles, PostgreSQL, Redis cache + adapter + load test,
-AWS EC2 deploy (Docker, Caddy, HTTP only), backups/runbook, multi-sport (simple + table tennis), cricket engine and cricket scorer screen, volleyball engine (best of 3/5, walkover, admin form, scorer and match pages), basketball engine (quarters, overtime, admin form, scorer and match pages), kabaddi engine (raids, all out, super tackle, breaks, admin form, scorer and match pages), football engine (goals, penalties, cards, extra time, shootout; admin form, scorer and match pages),
+AWS EC2 deploy (Docker, Caddy, HTTP only), backups/runbook, multi-sport (simple + table tennis), cricket engine and cricket scorer screen, volleyball engine (best of 3/5, walkover, admin form, scorer and match pages), basketball engine (quarters, overtime, admin form, scorer and match pages), kabaddi engine (raids, all out, super tackle, breaks, admin form, scorer and match pages), football engine (goals, penalties, cards, extra time, shootout; admin form, scorer and match pages; live on the server since 2026-11-28, migration 010),
 admin panel (matches, scorers, schedule, team names), student home page (live, schedule, results, points table), match page,
 HTTPS settings (IP address or domain certificate through Caddy), login protection, request limits, weak-password finder, automatic backups, security check script.
 Load test on AWS (500 viewers): median about 70-80 ms; one round had a worst case of about 2.5 s (not explained yet).
 To do next: find out the server size (./scripts/snapshot.sh) and run the staged real load test from LESSON_13.md on the real server (500, 2000, 5000, 10000 students) and decide the event-day server size;
-switch HTTPS on and run ./scripts/security-check.sh until it has no FAIL; deploy football (migration 010); full mock event with real scorers on real phones (plan in LESSON_12.md);
+switch HTTPS on and run ./scripts/security-check.sh until it has no FAIL; one practice football match with a real scorer phone; full mock event with real scorers on real phones (plan in LESSON_12.md);
 rehearse a restore (safe drill in LESSON_12.md); load test again through HTTPS.
 Known gaps: CAPACITY IS NOT PROVEN ON THE REAL SERVER (only measured on a test machine and calculated): see section 12; HTTPS on the bare IP: the certificate was issued (13 Oct 2026) but the first browser test failed until `default_sni` was added to the Caddyfile; confirm with ./scripts/security-check.sh (no FAIL);
 login limits are per server and per address (many users behind one college address share the address limit); no CSP header; HSTS is only 1 day;

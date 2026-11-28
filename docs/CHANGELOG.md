@@ -9,6 +9,12 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-11-28 - PROJECT_CONTEXT: football is live; table points stay 2/1/0
+- **What:** `PROJECT_CONTEXT.md` only: "Last updated" line, status (football live on the server since 2026-11-28, migration 010), to-do (one practice football match with a real scorer phone instead of "deploy football"), football points line (user chose to keep win 2 / draw 1 / loss 0; 3/1/0 skipped for now).
+- **Why:** football was deployed and the user decided about the points.
+- **Checked:** read the changed lines; no code changed.
+- **Undo:** `git revert <this commit>`.
+
 ## 2026-11-28 - Deployed football on the server (by hand): migration 010
 - **What:** deploy of `199876c` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` for 010_football.sql, `docker compose up -d`).
 - **Checked:** the user reports it is deployed and "everything works perfectly". (Claude did not see the server output.)
