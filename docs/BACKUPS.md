@@ -149,4 +149,5 @@ Only when the live data is wrong or lost. Take a fresh backup first if the datab
 1. Pick the file. Local: `ls -lt ~/backups | head`. From S3 (server is gone or local copies are bad): AWS console -> bucket -> `backups/` -> select the file -> **Download**; copy it to the server from your laptop (PowerShell): `scp -i <key>.pem <file> ubuntu@<server-ip>:~/`
 2. `./scripts/restore-drill.sh <file>` (proves the file loads, without touching live data).
 3. `./scripts/restore.sh <file>` and type `yes`. It checks the file again before it deletes anything.
+3b. `docker compose run --rm app node migrate.js`. An older backup brings back an older database structure (for example the backup from 11 Nov 2026 has 4 of 10 migrations); this adds only the missing migrations, so newer sports work again. Safe to run when nothing is missing (it then applies nothing).
 4. `curl -s http://localhost/health` and open the site.

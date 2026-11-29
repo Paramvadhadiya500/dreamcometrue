@@ -9,6 +9,29 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-11-29 - Pre-event checks on the server (by hand): certificate and restore drills
+- **What (by the user, on the server, read-only checks):** `docs/PRE_EVENT_TESTS.md` test 1 (certificate) and test 2 (restore drill). `./scripts/backup.sh` (new backup, copied to S3), `./scripts/restore-drill.sh` on it, and `./scripts/restore-drill.sh` on a backup downloaded from S3 through the AWS console and copied to the server with `scp` (removed afterwards).
+  **Docs (this commit):** `docs/BACKUPS.md` section 7 gets step 3b (run `migrate.js` after a real restore); `docs/PRE_EVENT_TESTS.md` status updated.
+- **Why:** prove HTTPS renews by itself and that backups (also the off-server copy) really restore.
+- **Checked:**
+  - Certificate: `notAfter` 2026-12-05 09:46 UTC; Caddy log shows "certificate renewed successfully" on 2026-11-28 18:45 UTC (during the 10,000-student test) and the next renewal window 2026-12-02 00:40-03:51 UTC. Caddy was stopped from 2026-11-28 19:06 to 2026-11-29 17:16 UTC: the user stopped the server on purpose (not a crash).
+  - Restore drill, today's backup: PASS, backup = live (users 50, matches 9, match_scorers 9, events 173, migrations 10).
+  - Restore drill, S3 copy from 2026-11-11: PASS (users 47, matches 7, events 63, migrations 4; lower than live, as expected for an older backup).
+- **NOT checked:** certificate renewal after 2026-12-02 (step 3 of test 1); a real restore (`restore.sh`), which was not run on purpose. Note: restoring an OLD backup for real brings back an old schema, so `docker compose run --rm app node migrate.js` is needed after it (the backup from 11 Nov has 4 of 10 migrations).
+- **Undo:** nothing changed on the server (the drill uses a scratch database that it deletes).
+
+## 2026-11-29 - Load tests on the real server (2,000 / 5,000 / 10,000 students); docs updated
+- **What (by hand, by the user, 2026-11-28):** load tests on the production server (`c7i-flex.large`, 2 vCPU, 4 GiB, 2 GiB swap) with `loadtest-real-fixed.js` from load machines in Mumbai (ap-south-1), at a quiet time. 2,000: one machine `--procs 3`. 5,000: one machine. 10,000: two load machines (`m7i-flex.large` or `c7i-flex.large`) with `--users 5000 --ramp 240 --hold 300 --scorers 5 --procs 4` each, started together. Server watched with `./scripts/watch-load.sh 5` and a `docker stats` loop. Test matches (competition LOADTEST) were deleted by the script; load machines to be terminated by the user.
+  **Docs (this commit):** `docs/ARCHITECTURE.md` section 9 (measured results), `docs/ROADMAP.md` (load-test rows), new `docs/PRE_EVENT_TESTS.md` (the tests still to do and what to re-run after adding a new sport).
+- **Why:** the 10,000-student number was only calculated; the user wanted to know if the real server holds it.
+- **Checked (numbers from the user's terminal output, read by Claude):**
+  - 2,000: all 9 checks PASS; errors 0.00%, home p95 5 ms, score to phones p95 15 ms, slowest 22 ms.
+  - 5,000: server checks PASS (errors 0.00%, home p95 7 ms, score p95 23 ms, slowest 52 ms); the "load machine not overloaded" check FAILED (test machine paused 611 ms at 51% CPU). Server: CPU 21-25% (both cores), memory used about 1,705 MB, available about 2,105 MB.
+  - 10,000 (two machines): server checks PASS on both (errors 0.00% / 0.03%, home p95 10 ms, p99 28-29 ms, score p95 47-51 ms, slowest 145 ms, 0 drops, 0 scorer rejects or timeouts, about 195,000 score updates delivered); "load machine" check FAILED on both (pauses 624 / 637 ms at 35-40% CPU, a test-tool limit). Server: CPU 40-50% (both cores), memory used about 2,660 MB, available about 1,150 MB, swap 0 MB used. Caddy about 1.8 GiB, app about 290 MiB.
+  - After the tests: idle memory used 761 MB, available 3,049 MB; Caddy back to 127 MiB by itself (same container, no restart).
+- **NOT checked:** exact peak `app` CPU at 10,000 (the CPU-log command Claude gave put the time on the `app` line only, so the sort read the wrong column); `--spike`; a long run; a restart under load; real phones; sports other than cricket under load. See `docs/PRE_EVENT_TESTS.md`.
+- **Undo:** nothing to undo on the server (test data was deleted). Docs: `git revert <this commit>`.
+
 ## 2026-11-28 - PROJECT_CONTEXT: football is live; table points stay 2/1/0
 - **What:** `PROJECT_CONTEXT.md` only: "Last updated" line, status (football live on the server since 2026-11-28, migration 010), to-do (one practice football match with a real scorer phone instead of "deploy football"), football points line (user chose to keep win 2 / draw 1 / loss 0; 3/1/0 skipped for now).
 - **Why:** football was deployed and the user decided about the points.

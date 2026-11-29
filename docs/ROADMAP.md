@@ -14,7 +14,7 @@ These are needed for the first real sports month.
 |---|---|---|
 | **Real domain name** | HTTPS is on, but on the bare server IP address. Let's Encrypt gives an IP address only a 6-day certificate (`Caddyfile`, `shortlived`): if one renewal fails, every browser shows an error within days. A domain gets a normal 90-day certificate. | Buy a domain, point its DNS A record at the server IP, then in the server `.env` set `DOMAIN=<domain>` and `ACME_PROFILE=classic`, then `docker compose up -d caddy`. Rollback: `DEPLOY.md` section E. Update the UptimeRobot monitor to the new address. |
 | **Full mock event (rehearsal)** | Real problems appear in rehearsal, not in tests. The rehearsal list is section 10 of the old Lesson 12 notes: `git show 84620c3^:LESSON_12.md` (the file was removed from the repo in `84620c3`). | Needs at least 3 scorers with real phones, real server, and a person with a stopwatch. Run `./scripts/security-check.sh` on the server the day before (it also checks for demo passwords). |
-| **Official load-test pass at 2,000 students** | 500, 1,000 and 2,000 have informally passed but should be re-confirmed on the final server size. 5,000 looks healthy but is not an official pass. | Run `loadtest-real-fixed.js` from an EC2 machine in Mumbai (same region as the server). |
+| **Remaining pre-event tests** | 2,000, 5,000 and 10,000 students were tested on the real 4 GiB server on 2026-11-28 (server passed; `docs/ARCHITECTURE.md` section 9). Still to do: mock event with real phones, long run, restart under load, spike, certificate check, restore drill. | Step by step in `docs/PRE_EVENT_TESTS.md`. |
 
 ---
 
@@ -27,7 +27,6 @@ These improve reliability and coverage.
 | **Football engine** | Football is a common college sport. Halves, goals, possibly yellow/red cards. | Build `engines/football.js` with `compute`, `validate`, `result`, `headline`. Add tests. | **[newcomer-friendly]** |
 | **More sport engines (target ~15–20 total)** | The sports month has 20+ events. Currently only cricket, table tennis, volleyball and "simple" are engines (`engines/`). | Use `simple` for any sport where a scorer just adds points. Add specific engines only where the rules need it (halves, sets, etc.). | Partly newcomer-friendly |
 | **Generic "simple" scoring for remaining sports** | Most outdoor sports (kabaddi, basketball, throwball, …) can use the existing `simple` engine. | Confirm with the owner which sports need a specific engine and which can use `simple`. | |
-| **Official load-test pass at 5,000 students** | The 5,000-student run looked healthy but was not declared a formal pass. | Repeat on a 4 GiB server in the same region. Use `loadtest-real-fixed.js` and `--procs 2`. | |
 | **Keep load-test tools in the repo** | `loadtest-real-fixed.js` and `loadtest-real-diag.js` exist in the repo. Keep them maintained and document how to run them. Update the capacity numbers table in `docs/ARCHITECTURE.md` after each real test. | | |
 | **Fix `watch-load.sh` connection counter** | The `ss` command reads host network stats but Docker hides the connections. The counter always shows 0. | Run `ss` inside the Caddy container instead, or drop the counter. See `docs/LESSONS.md`. | **[newcomer-friendly]** |
 
@@ -45,7 +44,7 @@ These are important for a production-quality service but are not urgent for the 
 | **Login rate-limit counters in Redis** | Currently the counters are in memory. Restarting the app clears them; two servers would not share them. | Move `FailureLimiter` to Redis if the server is ever scaled horizontally. | |
 | **Longer HSTS** | The current `Strict-Transport-Security` is `max-age=86400` (1 day). After HTTPS is stable, raise it to a year. | Only after HTTPS has been confirmed stable for several weeks. | |
 | **Team list / name management** | Currently team names are typed free-form. The same team can appear as "CSE" and "CSE Department" and they will count as different teams in the points table. | A managed list of team names for each competition. Big UI change. | |
-| **10,000-student load test** | The 10,000 figure is calculated, not measured. A real test at that scale requires a 4 GiB server and multiple load machines. | Coordinate with the owner for a quiet time on the server. | |
+| **Load machine pauses in `loadtest-real-fixed.js`** | At 5,000 students per load machine the test tool itself pauses for about 0.6 s (at only 35–50% CPU), so its "load machine not overloaded" check fails even though the server is fine. | Find the cause (probably Node memory clean-up in big workers) so big tests can give a clean PASS. | |
 | **CloudFront for `/api/home`** | At very high traffic the home-page endpoint could be fronted by a CDN to reduce server load. | Only if the server is genuinely struggling at event load. Probably unnecessary at current scale. | |
 
 ---
