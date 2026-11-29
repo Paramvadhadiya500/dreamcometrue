@@ -50,27 +50,27 @@ async function expectWait(page, base) {
   expect(w, "wait " + w + " ms, expected about " + base).toBeLessThanOrEqual(base * 1.2 + 1000);
 }
 
-test("nothing live: asks again after about 60 s, not every 10 s", async ({ page }) => {
+test("nothing live: asks again after about 60 s, not every 15 s", async ({ page }) => {
   await open(page, () => QUIET);
   expect(await calls(page)).toBe(1);
   await expectWait(page, 60000);
   await expectWait(page, 60000);
 });
 
-test("a match is live: asks again after about 10 s", async ({ page }) => {
+test("a match is live: asks again after about 15 s", async ({ page }) => {
   await open(page, () => LIVE);
-  await expectWait(page, 10000);
-  await expectWait(page, 10000);
-  await expectWait(page, 10000);
+  await expectWait(page, 15000);
+  await expectWait(page, 15000);
+  await expectWait(page, 15000);
 });
 
-test("errors: waits 10, 20, 40, 60, 60 s; after one success back to normal", async ({ page }) => {
+test("errors: waits 15, 30, 60, 60, 60 s; after one success back to normal", async ({ page }) => {
   let failing = true;
   await open(page, () => (failing ? 500 : LIVE));  // request 1 fails
-  for (const base of [10000, 20000, 40000, 60000, 60000]) await expectWait(page, base);
+  for (const base of [15000, 30000, 60000, 60000, 60000]) await expectWait(page, base);
   failing = false;
   await expectWait(page, 60000);                   // this one works...
-  await expectWait(page, 10000);                   // ...so the next wait is the normal 10 s (a match is live)
+  await expectWait(page, 15000);                   // ...so the next wait is the normal 15 s (a match is live)
 });
 
 test("hidden tab: no requests; visible again: asks at once and keeps going even without the event", async ({ page }) => {
@@ -95,7 +95,7 @@ test("hidden tab: no requests; visible again: asks at once and keeps going even 
   await page.evaluate(() => { window.__hidden = true; });
   await page.clock.runFor(30000);
   await page.evaluate(() => { window.__hidden = false; });
-  await nextWait(page, 13000);                     // throws if no request comes within one live wait (max 12 s)
+  await nextWait(page, 19000);                     // throws if no request comes within one live wait (max 18 s)
 });
 
 test("network comes back (online event): asks at once", async ({ page }) => {

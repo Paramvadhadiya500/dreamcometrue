@@ -9,6 +9,15 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-11-30 - Home page refresh while a match is live: 10 s -> 15 s
+- **What:** `public/js/home-logic.js`: `LIVE_MS` 10000 -> 15000. So the student home page asks `/api/home` every 15 s (+-20 %, 12-18 s) while a match is live; 60 s when nothing is live (unchanged). The same number starts the back-off after errors: now 15, 30, then 60 s at most (was 10, 20, 40, 60). Tests: `test.js` (expected waits), `e2e/home-polling.spec.js` (expected waits, hidden-tab limit 13 s -> 19 s), a comment in `e2e/home-updates.spec.js`. `PROJECT_CONTEXT.md`: 15 s, and section 12 points to the real-server results. Server, scorer page, admin page, match page and database: unchanged.
+- **Why:** the laptop CPU profile (2026-11-30) showed `/api/home` at 14-21 % of Node's work in calm times; one third fewer home requests is a safe, small saving. The user chose this (option B) and the gentler error back-off (15/30/60).
+- **Checked:** laptop. `node test.js`: All tests passed. Throwaway test DB: the 12 home tests passed, then the full e2e suite: 80 passed (1.5 min).
+- **NOT checked:** the server (not deployed); a real phone; how much CPU it saves on the server (only estimated, about 5-7 % of Node's work); that the updated tests fail on the old value (not tried).
+- **Side effect:** home page scores can be up to about 21 s old (18 s wait + 3 s server cache) instead of about 15 s; the "Updated ... ago" line shows the real age. Open pages keep the old 10 s until they are reloaded.
+- **Deploy (when the user decides, after push):** Ubuntu server, bash: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose up -d`. No migration, no Redis flush.
+- **Undo:** `git revert <this commit>`, then build and `up -d` again; phones get 10 s on their next page load.
+
 ## 2026-11-30 - Spike test on the real server (by hand): 10,000 students with --spike
 - **What (by the user, 2026-11-29 ~18:35 UTC):** `docs/PRE_EVENT_TESTS.md` test 4. Two load machines, each `loadtest-real-fixed.js --users 5000 --ramp 240 --hold 300 --scorers 5 --procs 4 --spike` (40% of each machine's students arrive within 15 s). Server watched with `watch-load.sh` and the fixed CPU log. Docs: status row in `docs/PRE_EVENT_TESTS.md`.
 - **Why:** check what happens when everybody opens the site at once (a final starts).

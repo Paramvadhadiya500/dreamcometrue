@@ -1,5 +1,5 @@
 // Home page refresh: only what changed is touched (Phase 4). /api/home is answered by the test (page.route)
-// with data the test changes; the "online" event makes the page refresh at once (no waiting 10 s).
+// with data the test changes; the "online" event makes the page refresh at once (no waiting 15 s).
 // A JavaScript mark (__mark) on an element shows whether the page kept THAT element or built a new one.
 const { test, expect } = require("@playwright/test");
 

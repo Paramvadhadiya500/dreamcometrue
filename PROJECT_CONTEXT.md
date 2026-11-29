@@ -84,7 +84,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Scorers/admins are separate: the API only manages scorers. Create admins with add-user.js. Sport and settings of a match with scores are locked (409).
   After an admin change the server clears the Redis state, rebuilds it and pushes it to open pages (so new team names appear at once).
 - Team names: matches.team_a / team_b; the state has teamA / teamB ("Team A"/"Team B" when empty). Cricket result text has the real names.
-- Home page data: status is upcoming (no events), live, or finished (from the state). Home pages poll every 10 s; the match page is live through sockets.
+- Home page data: status is upcoming (no events), live, or finished (from the state). Home pages poll every 15 s while a match is live (60 s when nothing is live; 10 s before 2026-11-30); the match page is live through sockets.
 - Points table: only stage='group', finished, two different non-empty team names (matched ignoring case/spaces), grouped by competition + category ("Cricket (Boys)")
   (the competition text, or the sport name). Order: points, wins, NRR (cricket) or score difference, name. Abandoned cricket = 1 point each, no NRR change.
 
@@ -234,14 +234,14 @@ rehearse a restore (safe drill in LESSON_12.md); load test again through HTTPS.
 Known gaps: CAPACITY IS NOT PROVEN ON THE REAL SERVER (only measured on a test machine and calculated): see section 12; HTTPS on the bare IP: the certificate was issued (13 Oct 2026) but the first browser test failed until `default_sni` was added to the Caddyfile; confirm with ./scripts/security-check.sh (no FAIL);
 login limits are per server and per address (many users behind one college address share the address limit); no CSP header; HSTS is only 1 day;
 single server (single point of failure); automatic backups exist only after ./scripts/install-cron.sh is run; backups stay on the same server unless copied off; cricket limits in section 6;
-scorer screen does not update while offline; no team list (names are typed, matched ignoring case); home list refreshes by polling every 10 s;
+scorer screen does not update while offline; no team list (names are typed, matched ignoring case); home list refreshes by polling every 15 s;
 a match with scores can only be deleted by typing DELETE (it removes its scores); no admin screen for admin accounts or for changing the points rules (they are constants in standings.js).
 
-## 12. Capacity (Lesson 13; measured on a test machine, calculated, NOT yet proven on the real server)
+## 12. Capacity (Lesson 13 estimates below; REAL server results of 2026-11-28/29 are in docs/ARCHITECTURE.md section 9: 10,000 students held on c7i-flex.large, a 10,000 spike survived with both cores full for ~20 s)
 - Memory is the limit, not CPU. Caddy costs about 133 KB per live WebSocket student and about 45 KB per browsing student (open HTTPS connection); Node about 9 KB per live student.
 - Memory used ~ fixed (about 730 MB: Node 124 + Caddy 47 + Postgres 150 + Redis 10 + Ubuntu/Docker 400, the last two ASSUMED) + 0.045 MB x browsing students + 0.149 MB x live students. Stay under 85% of (RAM - 100 MB).
 - t3.micro (1 GiB): about 600 to 2,700 simultaneous students (depends on idle memory). t3.small (2 GiB): about 10,000 with 60% browsing / 40% live, but tight (about 82%); not if all watch live. 4 GiB (t3.medium, or free-plan c7i-flex.large): comfortable even if all 10,000 watch live.
 - Normal busy moment is 20 to 40% of the college online (2,000 to 4,000): t3.small is enough.
-- A home page refresh costs about 1 ms CPU and 2.2 KB on the wire; 10,000 students refreshing every 10 s is about 1,000 requests/s (about 1 vCPU) and about 24 GB of data out in 3 hours (free allowance: 100 GB per month).
+- A home page refresh costs about 1 ms CPU and 2.2 KB on the wire; 10,000 students refreshing every 10 s is about 1,000 requests/s (about 1 vCPU) and about 24 GB of data out in 3 hours; since 2026-11-30 the live refresh is 15 s, so about two thirds of that (free allowance: 100 GB per month).
 - Free plan (accounts created on or after 15 Jul 2025): t3.micro, t3.small, t4g.micro, t4g.small, c7i-flex.large, m7i-flex.large. Older accounts: only t2.micro / t3.micro (bigger types cost about $0.02 to $0.05 per hour).
 - To prove it: LESSON_13.md section 5 (watch-load.sh on the server, loadtest-real.js from a second machine in the same region, staged runs, stop rules).
