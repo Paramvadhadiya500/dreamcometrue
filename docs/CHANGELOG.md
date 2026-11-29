@@ -9,6 +9,13 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-11-30 - Spike test on the real server (by hand): 10,000 students with --spike
+- **What (by the user, 2026-11-29 ~18:35 UTC):** `docs/PRE_EVENT_TESTS.md` test 4. Two load machines, each `loadtest-real-fixed.js --users 5000 --ramp 240 --hold 300 --scorers 5 --procs 4 --spike` (40% of each machine's students arrive within 15 s). Server watched with `watch-load.sh` and the fixed CPU log. Docs: status row in `docs/PRE_EVENT_TESTS.md`.
+- **Why:** check what happens when everybody opens the site at once (a final starts).
+- **Checked (user's output, read by Claude):** web errors 0.00%, home p95 17-18 ms, p99 71-81 ms (no spike: 28 ms), score p95 63 ms, slowest 169 ms, missed updates 0.00%, scorer rejects/timeouts 0. Failed first connects 0.44% / 0.52% (no spike: 0%). Unexpected drops 0.88% / 1.10% (34 + 42; machine 2 FAILED the 1% check; no spike: 0). CPU at the spike (18:35:39-18:36:00 UTC): `app` up to 109%, 95%, 93%, 88% and `caddy` up to 107%, 93%, 85% at the same moments, so both cores were full for about 20 s. During the hold: whole server 41-51% CPU, about 2,690 MB used, about 1,120 MB available, swap 0. Load machines: "not overloaded" FAILED again (pauses 701 / 525 ms at 47% CPU).
+- **Meaning:** the server survives a 10,000 spike without errors or lost scores, but it is at its CPU limit during the spike; a few phones need a second try or reconnect by themselves. Not shown: whether the drops came from the full server CPU or from the load machine pauses (the timing points to the server CPU).
+- **Undo:** nothing changed on the server (test matches deleted by the script).
+
 ## 2026-11-29 - Pre-event checks on the server (by hand): certificate and restore drills
 - **What (by the user, on the server, read-only checks):** `docs/PRE_EVENT_TESTS.md` test 1 (certificate) and test 2 (restore drill). `./scripts/backup.sh` (new backup, copied to S3), `./scripts/restore-drill.sh` on it, and `./scripts/restore-drill.sh` on a backup downloaded from S3 through the AWS console and copied to the server with `scp` (removed afterwards).
   **Docs (this commit):** `docs/BACKUPS.md` section 7 gets step 3b (run `migrate.js` after a real restore); `docs/PRE_EVENT_TESTS.md` status updated.
