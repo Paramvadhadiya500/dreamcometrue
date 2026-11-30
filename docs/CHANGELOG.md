@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-11-30 - Deployed 8345a75 on the server (by hand): home refresh 15 s
+- **What:** deploy of `8345a75` by the user on the server (`./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose up -d`). No migration, no Redis flush.
+- **Checked:** the user reports it is deployed and works. (Claude did not see the server output.)
+- **NOT checked:** the server CPU saving (would show in the next load or spike test).
+- **Undo:** `git revert 8345a75`, `docker compose build`, `docker compose up -d`.
+
+## 2026-11-30 - Pushed 57f93e3..8345a75 (home refresh 15 s + docs); all 4 CI jobs green
+- **What:** `git push` of `57f93e3`, `c9c056e`, `15d1bdc`, `8345a75` (`6b39978..8345a75`). NOT deployed yet.
+- **Checked:** GitHub Actions run 46431348115 for `8345a75`: success; `unit`, `integration`, `image` and `e2e` all green (read from the GitHub API).
+- **Next (by hand, when the user decides):** deploy at a quiet time: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose up -d`. No migration, no Redis flush.
+- **Undo:** see the entry below.
+
 ## 2026-11-30 - Home page refresh while a match is live: 10 s -> 15 s
 - **What:** `public/js/home-logic.js`: `LIVE_MS` 10000 -> 15000. So the student home page asks `/api/home` every 15 s (+-20 %, 12-18 s) while a match is live; 60 s when nothing is live (unchanged). The same number starts the back-off after errors: now 15, 30, then 60 s at most (was 10, 20, 40, 60). Tests: `test.js` (expected waits), `e2e/home-polling.spec.js` (expected waits, hidden-tab limit 13 s -> 19 s), a comment in `e2e/home-updates.spec.js`. `PROJECT_CONTEXT.md`: 15 s, and section 12 points to the real-server results. Server, scorer page, admin page, match page and database: unchanged.
 - **Why:** the laptop CPU profile (2026-11-30) showed `/api/home` at 14-21 % of Node's work in calm times; one third fewer home requests is a safe, small saving. The user chose this (option B) and the gentler error back-off (15/30/60).
