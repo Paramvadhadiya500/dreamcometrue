@@ -9,6 +9,12 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Pushed 5944456..e9c4bba (Badminton); all 4 CI jobs green
+- **What:** `git push` (asked by the user) of `e0b70fc`, `9b1e145` (changelog only) and `e9c4bba` (new sport Badminton). The user confirmed the cap of 21 before the commit. NOT deployed yet.
+- **Checked:** GitHub Actions run 46693211401 for `e9c4bba`: success; `unit`, `integration`, `image` and `e2e` all green (read from the GitHub API).
+- **Next (by hand, when the user decides):** deploy the usual way. No migration (`migrate.js` should apply nothing new). No Redis flush.
+- **Undo:** see the Badminton entry below.
+
 ## 2026-12-01 - New sport: Badminton (singles, best of 3 games to 15)
 - **What:** new sport `badminton` for Boys, Girls, Male Faculty and Female Faculty (Mix is refused). College rule, not editable: best of 3 games, a game is won at 15 points with a lead of 2, with a cap at 21 (20-20 -> the first to 21 wins). Before the first point the scorer must pick **who serves first** (stored as a `toss` event with `{server}`; the server refuses a point before it). After that the rally winner serves, and the game winner serves first in the next game. The scorer page and the match page show who serves. Walkover / retired buttons ("Finish: X wins"). The admin form says "Player A / Player B (name + institute)"; pools go in the Competition box (e.g. "Badminton Pool A"). On the scorer page the badminton buttons show full names that wrap (never cut off on a 360 px phone). **No migration** (toss, point, finish, start are already allowed). Files: `engines/badminton.js` (new), `engines/index.js`, `admin.js`, `audit.js` ("First serve: X" in the history), `standings.js`, `add-match.js`, `public/admin.html`, `public/js/admin.js`, `public/css/admin.css`, `public/scorer.html`, `public/js/match.js`, `public/js/match-logic.js`, `PROJECT_CONTEXT.md`; tests `test-badminton.js` (new, called from `test.js`), `test-scorer-page.js`, `e2e/scorer-badminton.spec.js` (new), `e2e/admin.spec.js`.
 - **Why:** the user wants Badminton for the college event (rules: individual event, pools A-E, best of 3, games of 15, international rules). User's choices: win by 2 with cap 21 (confirmed by the user), game 3 also to 15, "Name (Institute)" in the team boxes, show who serves, walkover button, the scorer picks the first server.
