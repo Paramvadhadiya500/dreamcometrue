@@ -9,6 +9,7 @@ const engines = {
   football: require("./football"),
   tug_of_war: require("./tugOfWar"),
   badminton: require("./badminton"),
+  handball: require("./handball"),
   valorant: require("./stream"),     // live stream link only, no scoring
   bgmi: require("./stream"),         // live stream link only, no scoring
 };

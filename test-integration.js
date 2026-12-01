@@ -709,6 +709,47 @@ test("9g. Valorant / BGMI: created by the admin (migration 012), LIVE by the clo
   }
 });
 
+test("9h. handball: no migration needed, entry times reach the engine (2-min countdown), warning limit -> 2 min, tie-break winner", async () => {
+  const match = "it-" + RUN + "-hb";
+  await pool.query("INSERT INTO matches (id, name, sport, config) VALUES ($1, 'Integration hb', 'handball', $2)",
+    [match, JSON.stringify({ halfMinutes: 15, players: 7, knockout: true })]);
+  await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ('it_scorer1', $1)", [match]);
+  const s1 = await scorer("it_scorer1");
+  const send = (type, data) => act(s1, match, { id: newId(), type, ...(data ? { data } : {}) });
+  const ok = (a, what) => assert.strictEqual(a.ok, true, what + " must be accepted by the database: " + JSON.stringify(a));
+
+  let a = await send("start");
+  assert.deepStrictEqual([a.ok, a.error], [false, "press THROW-OFF to start"]);
+  a = await send("goal", { team: "A" });
+  assert.deepStrictEqual([a.ok, a.error], [false, "tap THROW-OFF first"]);
+  ok(await send("period_start", { period: 1 }), "throw-off");
+  ok(await send("goal", { team: "A", junk: 1 }), "goal");
+  ok(await send("card", { team: "B", color: "yellow", shirt: 5, name: " Ravi " }), "warning");
+  a = await send("card", { team: "B", color: "yellow", shirt: 5 });
+  ok(a, "2nd warning");
+  assert.deepStrictEqual(a.state.cards.map((c) => c.kind), ["yellow", "two_min"], "the 2nd warning of a player counts as 2 min");
+  assert.strictEqual(a.state.onCourtB, 6);
+  const left = a.state.suspensions[0].leftMs;
+  assert.ok(left > 100000 && left <= 120000, "the countdown uses the real entry times (left " + left + " ms)");
+  assert.strictEqual(a.state.clockRunning, true);
+  assert.ok(Math.abs(a.state.clockAt - Date.now()) < 60000, "clockAt is the server time of the newest entry");
+  const stored = await pool.query("SELECT data FROM events WHERE match_id = $1 AND type IN ('goal', 'card') ORDER BY seq", [match]);
+  assert.deepStrictEqual(stored.rows.map((r) => r.data), [{ team: "A" }, { team: "B", color: "yellow", shirt: 5, name: "Ravi" },
+    { team: "B", color: "yellow", shirt: 5 }], "cleaned: junk dropped, name trimmed");
+  ok(await send("goal", { team: "B" }), "goal B");
+  a = await send("end_period", { period: 1 });
+  ok(a, "end half 1");
+  // the card rows were read back from the database (SELECT ... created_at): the countdown stops at half time
+  assert.deepStrictEqual([a.state.clockRunning, a.state.suspensions.length], [false, 1], "half time: the countdown is stopped");
+  a = await send("end_period", { period: 1 });
+  assert.deepStrictEqual([a.ok, a.error], [false, "1st half has already ended"]);
+  ok(await send("period_start", { period: 2 }), "throw-off 2");
+  a = await send("end_period", { period: 2 });
+  assert.deepStrictEqual([a.state.status, a.state.needsTiebreak], ["live", true], "level knockout: the scorer enters the winner");
+  a = await send("finish", { winner: "B" });
+  assert.deepStrictEqual([a.state.status, a.state.winner, a.state.ended], ["finished", "B", "tiebreak"]);
+});
+
 async function main() {
   const watchdog = setTimeout(() => { console.error("FAIL: integration tests took over 3 minutes"); finish(1); }, 180000);
 

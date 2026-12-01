@@ -9,6 +9,21 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - New sport: Handball, part 1 of 3 (engine + server; no pages yet)
+- **What:** new `engines/handball.js` (IHF + college rules 1-9): THROW-OFF / END HALF (2 x 15 min, shown only), +1 goals, cards
+  (warning, 2 min, red) with shirt number 1-999 + optional name, "remove" a wrong goal or card, walkover. Rule 7: one warning per
+  player and three per team; a warning beyond that counts as a 2-minute suspension. IHF 16:6: the 3rd 2 min of a player = red.
+  Red = disqualified, team short for 2 minutes. Suspension time runs only while a half is played; the state has what is left
+  (`suspensions`, `onCourtA/B`, `clockAt`, `clockRunning`). Level group match = draw; level KNOCKOUT match = the scorer enters
+  the winner (placeholder: the college tie rule is not decided yet). Registered in `engines/index.js`; admin.js (Boys/Girls only,
+  config from the stage, prefix hb), add-match.js, standings.js label, audit.js words; START MATCH refused (THROW-OFF does it).
+  `server.js` now also reads `created_at` of the events (other engines ignore it). No migration: all event types already exist.
+- **Why:** the user wants Handball for the college event (rules pasted 2026-12-01). User's choices: warning limit -> 2 min
+  automatically, countdown on the pages; tie rule "remind me later".
+- **Checked:** `node test.js` -> All tests passed (new test-handball.js + admin + history cases). `node test-integration.js`
+  (throwaway test DB) -> All integration tests passed, new case 9h. NOT checked: admin form, scorer page, match page (parts 2 and 3).
+- **Undo:** `git revert <this commit>`. No migration to undo. No handball match can exist yet (the admin form has no option).
+
 ## 2026-12-01 - Deployed e9c4bba on the server (by hand): Badminton
 - **What:** deploy of `e9c4bba` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` (nothing new), `docker compose up -d`). No Redis flush.
 - **Checked:** the user reports it works fine. (Claude did not see the server output.)

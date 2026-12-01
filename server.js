@@ -116,7 +116,7 @@ function buildState(match, events) {
 async function loadStateFromDb(matchId) {
   const m = await pool.query("SELECT id, name, best_of, sport, config, team_a, team_b FROM matches WHERE id = $1", [matchId]);
   if (m.rowCount === 0) return null;
-  const ev = await pool.query("SELECT seq, type, team, value, data FROM events WHERE match_id = $1 ORDER BY seq", [matchId]);
+  const ev = await pool.query("SELECT seq, type, team, value, data, created_at FROM events WHERE match_id = $1 ORDER BY seq", [matchId]);
   return buildState(m.rows[0], ev.rows);
 }
 
@@ -183,7 +183,7 @@ async function applyAction({ id, matchId, type, team, value, data }, username) {
     if (!engine) return await fail("unknown sport");
 
     const ev = await client.query(
-      "SELECT seq, type, team, value, data FROM events WHERE match_id = $1 ORDER BY seq", [matchId]
+      "SELECT seq, type, team, value, data, created_at FROM events WHERE match_id = $1 ORDER BY seq", [matchId]
     );
     let state = buildState(m.rows[0], ev.rows);
 
@@ -208,10 +208,10 @@ async function applyAction({ id, matchId, type, team, value, data }, username) {
     // only the engine's cleaned copy is stored, never the raw input from the phone
     const savedData = type !== "undo" && type !== START && engine.clean ? engine.clean({ type, team, value, data }) || null : null;
     const ins = await client.query(
-      "INSERT INTO events (id, match_id, type, team, value, data, by_user) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING seq",
+      "INSERT INTO events (id, match_id, type, team, value, data, by_user) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING seq, created_at",
       [id, matchId, type, savedTeam, savedValue, savedData ? JSON.stringify(savedData) : null, username]
     );
-    ev.rows.push({ seq: ins.rows[0].seq, type, team: savedTeam, value: savedValue, data: savedData });
+    ev.rows.push({ seq: ins.rows[0].seq, type, team: savedTeam, value: savedValue, data: savedData, created_at: ins.rows[0].created_at });
     state = buildState(m.rows[0], ev.rows);
 
     await client.query("COMMIT");

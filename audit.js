@@ -65,6 +65,21 @@ function footballText(e, names) {
   return null;                      // the same words as the other sports
 }
 
+// handball actions in words (same wording as the scorer page)
+const HB_HALVES = ["1st half", "2nd half"];
+const HB_CARDS = { yellow: "Warning (yellow)", two_min: "2 min suspension", red: "Red card (disqualified)" };
+function handballText(e, names) {
+  const d = e.data && typeof e.data === "object" ? e.data : {};
+  const n = (t) => names[t] || t;
+  const half = HB_HALVES[d.period - 1];
+  if (e.type === "period_start" && half) return "Throw-off: " + half;
+  if (e.type === "end_period" && half) return "End " + half;
+  if (e.type === "goal") return "GOAL " + n(d.team);
+  if (e.type === "card") return (HB_CARDS[d.color] || "Card") + " " + n(d.team) + " #" + d.shirt + (d.name ? " " + d.name : "");
+  if (e.type === "remove") return "Remove entry #" + d.seq;
+  return null;                      // the same words as the other sports
+}
+
 function actionText(e, names, sport) {
   if (e.type === START) return "START MATCH (students see it as live)";
   if (sport === "kabaddi") {
@@ -73,6 +88,10 @@ function actionText(e, names, sport) {
   }
   if (sport === "football") {
     const t = footballText(e, names);
+    if (t) return t;
+  }
+  if (sport === "handball") {
+    const t = handballText(e, names);
     if (t) return t;
   }
   if (sport === "tug_of_war" && e.type === "point") {

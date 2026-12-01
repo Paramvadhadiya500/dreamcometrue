@@ -1143,6 +1143,9 @@ require("./test-tug-of-war")();
 // ======================= Badminton (college rule: best of 3 games to 15, win by 2, cap 21; who serves) =======================
 require("./test-badminton")();
 
+// ======================= Handball (IHF + college: goals, warnings, 2-minute suspensions, red cards) =======================
+require("./test-handball")();
+
 // ======================= Startup guard: JWT_SECRET =======================
 const { checkJwtSecret, DEV_SECRET } = require("./config");
 {
@@ -1438,6 +1441,20 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual([hf[3].after, hf[7].after, hf[8].after, hf[11].after, hf[12].after, hf[17].after],
     ["CSE 1-1 ECE (H1)", "CSE 1-0 ECE (H1)", "CSE 1-0 ECE (half time)", "CSE 1-1 ECE (full time)", "CSE 1-1 ECE (extra time)",
       "CSE 1-1 ECE (penalties 0-1)"]);
+
+  // handball: every action in words, and the score after it
+  const hbList = [{ type: "period_start", data: { period: 1 } },                                 // 1
+    { type: "goal", data: { team: "A" } },                                                      // 2
+    { type: "card", data: { team: "B", color: "yellow", shirt: 5, name: "Ravi" } },             // 3
+    { type: "card", data: { team: "B", color: "two_min", shirt: 6 } },                          // 4
+    { type: "card", data: { team: "A", color: "red", shirt: 7 } },                              // 5
+    { type: "remove", data: { seq: 2 } },                                                       // 6
+    { type: "end_period", data: { period: 1 } }];                                               // 7
+  const hh = bySeq(hist("handball", hbList.map((e, i) => ({ ...e, seq: String(i + 1) })), { config: { halfMinutes: 15, players: 7, knockout: false } }));
+  assert.deepStrictEqual(Object.values(hh).sort((a, b) => a.seq - b.seq).map((r) => r.text), [
+    "Throw-off: 1st half", "GOAL CSE", "Warning (yellow) ECE #5 Ravi", "2 min suspension ECE #6", "Red card (disqualified) CSE #7",
+    "Remove entry #2", "End 1st half"]);
+  assert.deepStrictEqual([hh[2].after, hh[6].after, hh[7].after], ["CSE 1-0 ECE (H1)", "CSE 0-0 ECE (H1)", "CSE 0-0 ECE (half time)"]);
 
   // table tennis: a point has no value
   const h5 =hist("table_tennis", [{ type: "point", team: "A" }]);
@@ -1818,6 +1835,16 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(parseMatch(fbBody({ category: "" })).config.players, 6, "scripts may leave the category empty: Boys numbers");
   for (const category of ["male_faculty", "female_faculty", "mix"]) {
     assert.match(problem(fbBody({ category })), /football is only for Boys and Girls/);
+  }
+  // handball: only Boys and Girls, 2 x 15 every stage (college rule 2), 7 on court; knockout from the stage
+  const hbBody = (o) => ({ sport: "handball", teamA: "CSE", teamB: "ME", category: "boys", stage: "group", ...o });
+  assert.deepStrictEqual(parseMatch(hbBody({})).config, { halfMinutes: 15, players: 7, knockout: false }, "group: a draw is possible");
+  assert.deepStrictEqual(parseMatch(hbBody({ category: "girls", stage: "final" })).config, { halfMinutes: 15, players: 7, knockout: true });
+  assert.deepStrictEqual(parseMatch(hbBody({ config: { halfMinutes: 30, players: 3, knockout: true } })).config,
+    { halfMinutes: 15, players: 7, knockout: false }, "settings sent by the page are ignored");
+  assert.strictEqual(parseMatch(hbBody({ category: "" })).config.halfMinutes, 15, "scripts may leave the category empty");
+  for (const category of ["male_faculty", "female_faculty", "mix"]) {
+    assert.match(problem(hbBody({ category })), /handball is only for Boys and Girls/);
   }
   // bad values are refused
   assert.match(problem(crBody({ category: "staff" })), /category/);
