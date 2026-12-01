@@ -136,15 +136,18 @@ socket.on("score:update", (s) => {
   const isTW = s.sport === "tug_of_war";
   const isBD = s.sport === "badminton";
   const isHB = s.sport === "handball";
+  const isFR = s.sport === "frisbee";
   $("duel").hidden = isCR;
   $("current").hidden = !(isTT || isVB || (isBD && !finished) || (isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
-  $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW || isHB);
+  $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW || isHB || isFR);
   $("cricket").hidden = !isCR;
   $("kabaddi").hidden = !isKB;
   $("football").hidden = !isFB;
   $("handball").hidden = !isHB;
-  if (!isKB && !isFB && !isTW && !isHB) $("kbPop").hidden = true;  // the pop-up box is shared by kabaddi, football, tug of war, handball
+  $("frisbee").hidden = !isFR;
+  if (!isKB && !isFB && !isTW && !isHB && !isFR) $("kbPop").hidden = true;  // the pop-up box is shared by kabaddi, football, tug of war, handball, frisbee
   if (!isHB) { lastHandball = null; clearInterval(hbTimer); hbTimer = null; }
+  if (!isFR) { lastFrisbee = null; clearInterval(frTimer); frTimer = null; }
   if (!isKB) $("kbRaiding").hidden = true;
   if (!isFB) $("fbPenalty").hidden = true;
 
@@ -158,6 +161,8 @@ socket.on("score:update", (s) => {
     showFootball(s);
   } else if (isHB) {
     showHandball(s);
+  } else if (isFR) {
+    showFrisbee(s);
   } else if (isTW) {
     showTugOfWar(s);
   } else if (isBD) {
@@ -460,13 +465,46 @@ function showHandball(s) {
   hbTimer = lines.ticking ? setInterval(() => { const l = handballClock(); if (!l || !l.ticking) { clearInterval(hbTimer); hbTimer = null; } }, 1000) : null;
 }
 
+// frisbee: total goals big, "game to 9" / HALF TIME / TIME UP, the timeout countdown, the newest moments,
+// and a pop-up for a NEW goal, timeout or TIME UP. The countdown redraws every second only while a timeout runs.
+let lastFrisbee = null;
+let frTimer = null;
+function frisbeeClock() {
+  const s = lastFrisbee;
+  if (!s) return false;
+  const lines = MatchLogic.frisbeeLines(s, Date.now() + serverOffset);
+  $("frTimeout").textContent = lines.timeout;
+  $("frTimeout").hidden = !lines.timeout;
+  return lines;
+}
+function showFrisbee(s) {
+  const pop = firstScore ? null : MatchLogic.frisbeePop(lastFrisbee, s);
+  lastFrisbee = s;
+  if (pop) showPop(pop);
+  $("nameA").textContent = teamName(s, "A");
+  $("nameB").textContent = teamName(s, "B");
+  setNum("sA", s.scoreA);
+  setNum("sB", s.scoreB);
+  $("unit").textContent = "";
+  const lines = frisbeeClock();
+  $("history").textContent = lines.history;
+  $("frPeriod").textContent = lines.period || "";
+  $("frPeriod").hidden = !lines.period;
+  $("frBanner").textContent = lines.banner;
+  $("frBanner").hidden = !lines.banner;
+  fillList($("frEvents"), lines.events);
+  $("frEventsTitle").hidden = lines.events.length === 0;
+  clearInterval(frTimer);
+  frTimer = lines.ticking ? setInterval(() => { const l = frisbeeClock(); if (!l || !l.ticking) { clearInterval(frTimer); frTimer = null; } }, 1000) : null;
+}
+
 // place, time and competition
 async function loadMeta() {
   if (!matchId) return;
   try {
     const r = await fetch("/api/match/" + encodeURIComponent(matchId));
     const serverDate = Date.parse(r.headers.get("Date") || "");
-    if (Number.isFinite(serverDate)) { serverOffset = serverDate + 500 - Date.now(); handballClock(); }   // whole seconds: + 0.5 s
+    if (Number.isFinite(serverDate)) { serverOffset = serverDate + 500 - Date.now(); handballClock(); frisbeeClock(); }   // whole seconds: + 0.5 s
     if (r.status === 404) { $("name").textContent = "Match not found"; return; }
     const m = await r.json();
     const parts = [m.competition];

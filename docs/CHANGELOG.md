@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - New sport: Ultimate Frisbee, part 3 of 3 (match page + browser test + docs)
+- **What:** student match page (`public/match.html`, `js/match.js`, `js/match-logic.js`): score, "1st half · game to 9",
+  HALF TIME / "TIME UP · first to 6 wins" banner, the timeout countdown (redrawn every second only while one runs, corrected with
+  the server time from the Date header), the newest moments, a pop-up for a NEW goal / timeout / time up / winning goal,
+  screen-reader sentence. New browser test `e2e/scorer-frisbee.spec.js` (admin form with cap 3 -> scorer on a 360 px phone ->
+  student page). PROJECT_CONTEXT.md section 6 "frisbee".
+- **Why:** last part of the Frisbee plan (user's choices of 2026-12-01).
+- **Checked:** `node test.js` -> All tests passed (new frisbeeLines / frisbeePop cases). `npx playwright test` (throwaway test DB)
+  -> 85 passed. `node test-integration.js` passed in part 1. NOT checked: real phones, a real match, the server (not deployed).
+  The point cap rule is still a placeholder (editable, default 9).
+- **Undo:** `git revert <this commit>` (and parts 2 and 1 for the whole sport). No migration; no server change.
+
 ## 2026-12-01 - New sport: Ultimate Frisbee, part 2 of 3 (admin form + scorer page)
 - **What:** admin form: "Ultimate Frisbee" option + settings box with the point cap (default 9, locked once scoring started),
   warning when the category is not Boys / Girls / Mix, "game to 9" in the match list (`public/admin.html`, `js/admin.js`,

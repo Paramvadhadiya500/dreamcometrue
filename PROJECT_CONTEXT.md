@@ -37,8 +37,8 @@ admin.js             admin API router (/api/admin/*): matches, scorers
 standings.js         pure points-table logic (win 2, draw/tie/no result 1, loss 0; NRR for cricket)
 db.js                Postgres pool (needs DATABASE_URL)
 engine.js            table tennis rules + effectivePoints() (undo handling)
-engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war | badminton | handball | valorant | bgmi
-engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js, handball.js   (each also has result(state) and headline(state, names))
+engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war | badminton | handball | frisbee | valorant | bgmi
+engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js, handball.js, frisbee.js   (each also has result(state) and headline(state, names))
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
 migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql
@@ -46,7 +46,7 @@ categories.js        names of the 5 categories (boys, girls, male_faculty, femal
 seed.js              creates demo users and 2 table tennis matches (DEMO passwords: do not use on the real server)
                      (matches are now normally created in the admin panel; add-match.js still works)
 add-user.js          node add-user.js <name> <admin|scorer> <password 10+ chars>   (create or reset)
-add-match.js         node add-match.js --id .. --name ".." --sport cricket|simple|table_tennis|volleyball|basketball|kabaddi|football|tug_of_war|badminton|handball [--overs --players --first --freehit --bestof --scorer]
+add-match.js         node add-match.js --id .. --name ".." --sport cricket|simple|table_tennis|volleyball|basketball|kabaddi|football|tug_of_war|badminton|handball|frisbee [--overs --players --first --freehit --bestof --scorer]
 test.js              unit tests (all rules, a 400-game random cricket test, a 400-game random volleyball test)
 loadtest.js          load test (viewers); scorer login from SCORER_USER / SCORER_PASS
 loadtest-real.js     realistic traffic simulator (students arrive, browse, watch live, switch match, drop and reconnect; scorers; probes); see LESSON_13.md
@@ -208,7 +208,23 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Match page: MatchLogic.handballLines (countdown every second while one runs, "... plays short: 6 on court", cards list) and handballPop
   (only new 2 MINUTES / RED CARD; goals flash the score).
   NOT supported: game clock, team timeouts (the countdown does not stop for them), 7-metre throws, "exclusion" (removed by the IHF in 2016), player lists.
-- START MATCH (011): optional `start` event before the first entry, every sport except cricket (toss), football (KICK-OFF), handball (THROW-OFF) and valorant/bgmi;
+- frisbee (Ultimate Frisbee, college rules of 2026-12-01 + WFDF; Boys, Girls and Mix only; no migration: uses period_start, goal, end_period, break, remove, finish).
+  Settings in matches.config: cap (point cap, 1-25, default 9, typed in the admin form, locked once scoring started), players 7.
+  POINT CAP NOT DECIDED: the college rules say "cap 9" but their example (10-7 -> 11) goes past 9; user: "remind me later" (memory frisbee-engine).
+  Team inside data: `period_start{data:{period 1|2}}` (START 1st / 2nd HALF; goals, timeouts, HALF TIME / TIME UP need it), `goal{data:{team}}` (+1, no
+  shirt; the first team to the target wins at once), `end_period{data:{period:1}}` = HALF TIME, `end_period{data:{period:2}}` = TIME UP (40 min):
+  target = min(cap, highest score + 1), play goes on; a double press is refused. `break{data:{team}}` = TIMEOUT: 1 per team per half, 2-minute
+  countdown from events.created_at; a goal, HALF TIME or a newer timeout ends it. `remove{data:{seq}}` (a wrong goal or timeout), `finish{data:{winner}}`
+  (walkover), `undo`. No START MATCH (START 1st HALF does it). No draws. ended normal | walkover.
+  State: cap, players, target, timeUp, scoreA/B, currentA/B, period, periodName, begun, playing, halves, goals (seq, team, period, score after),
+  timeouts (seq, team, period), timeoutsLeftA/B (this half), timeout {seq, team, leftMs} = running at the newest entry, clockAt, highlights (newest 10:
+  goal, timeout, time_up), removable, breakNow (half_time), resultText ("Team A won 9-6"). Points table: forA/forB = goals, win 2 / loss 0.
+  Scorer page: START HALF, GOAL +1 / TIMEOUT under each team (GOAL locks 1.5 s; the winning goal asks; TIMEOUT asks, then "TIMEOUT used"), timeout
+  countdown, HALF TIME and TIME UP ask (TIME UP says the new target), Fix a mistake, walkover.
+  Match page: MatchLogic.frisbeeLines ("1st half · game to 9", HALF TIME / TIME UP banner, "TIMEOUT: CSE · 1:23" every second while it runs,
+  newest moments) and frisbeePop (GOAL! / TIMEOUT / TIME UP! / "CSE WIN 9-6!").
+  NOT supported: game clock (no 40-minute timer), scorer / assist names, gender ratio, spirit scores, a "hard cap", WFDF half at half the points.
+- START MATCH (011): optional `start` event before the first entry, every sport except cricket (toss), football (KICK-OFF), handball (THROW-OFF), frisbee (START 1st HALF) and valorant/bgmi;
   engine.js scoringEvents() removes it before any engine; UNDO takes it back. State `started` (false = nothing counts yet).
   Home status: upcoming | soon ("STARTING SOON": start time passed, nothing entered; never LIVE by the clock) | live | finished.
 - valorant / bgmi (012, user's choices 2026-12-01): NO scorer, NO score, Boys only. The admin gives a YouTube live link (matches.stream_url,

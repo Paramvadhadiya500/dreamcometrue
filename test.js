@@ -1838,6 +1838,53 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(handballPop(hbSt(hbWithCard), hbSt(hbWithCard)), null, "the same state again: nothing");
   assert.strictEqual(handballPop(hbSt(hbWithCard), hbSt(hbBase)), null, "UNDO of the card: nothing");
   assert.strictEqual(handballPop(hbSt(hbBase), { ...hbSt(hbWithCard), sport: "football" }), null, "another sport: nothing");
+
+  // ---- frisbee: board lines, timeout countdown, pop-ups, screen-reader sentence ----
+  const { frisbeeLines, frisbeePop } = require("./public/js/match-logic");
+  const frSt = (list, cap = 9) => {
+    const rows = list.map((e, i) => ({ seq: String(i + 1), type: e.type, team: null, value: null, data: e.data, created_at: T0 + (e.at === undefined ? i : e.at) * 1000 }));
+    return { sport: "frisbee", matchId: "m", teamA: "CSE", teamB: "ECE", ...getEngine("frisbee").compute(eff(rows), { config: { cap, players: 7 } }) };
+  };
+  const FST = (n, at) => ({ type: "period_start", data: { period: n }, at });
+  const FEND = (n, at) => ({ type: "end_period", data: { period: n }, at });
+  const FG = (team, at) => ({ type: "goal", data: { team }, at });
+  const FTO = (team, at) => ({ type: "break", data: { team }, at });
+  let frL = frisbeeLines(frSt([]), T0);
+  assert.deepStrictEqual([frL.period, frL.banner, frL.history, frL.timeout, frL.events, frL.ticking], ["game to 9", "Starting soon", "", "", [], false]);
+  assert.strictEqual(scoreSentence(frSt([])), "CSE 0, ECE 0. Starting soon.");
+  // a timeout 30 s ago (the newest entry): 1:30 left, running down on the page
+  const fr1 = frSt([FST(1, 0), FG("A", 50), FTO("B", 70)]);
+  frL = frisbeeLines(fr1, T0 + 100000);
+  assert.deepStrictEqual([frL.period, frL.banner, frL.timeout, frL.ticking, frL.events],
+    ["1st half · game to 9", "", "TIMEOUT: ECE · 1:30", true, ["Timeout ECE · 1st half", "GOAL CSE · 1-0 · 1st half"]]);
+  assert.strictEqual(frisbeeLines(fr1, T0 + 189500).timeout, "TIMEOUT: ECE · 0:01");
+  frL = frisbeeLines(fr1, T0 + 190000);
+  assert.deepStrictEqual([frL.timeout, frL.ticking], ["", false], "over: nothing ticks");
+  assert.strictEqual(frisbeeLines(fr1, NaN).timeout, "TIMEOUT: ECE · 2:00", "no clock: what the server said");
+  assert.strictEqual(scoreSentence(fr1), "CSE 1, ECE 0. 1st half, game to 9.");
+  // half time, then time up
+  const fr2 = frSt([FST(1), FG("A"), FG("A"), FEND(1)]);
+  frL = frisbeeLines(fr2, T0);
+  assert.deepStrictEqual([frL.period, frL.banner, frL.history], [null, "HALF TIME", "HT 2-0"]);
+  assert.strictEqual(scoreSentence(fr2), "CSE 2, ECE 0. HALF TIME.");
+  const fr3 = frSt([FST(1), FG("A"), FG("A"), FEND(1), FST(2), FG("B"), FEND(2)]);
+  frL = frisbeeLines(fr3, T0);
+  assert.deepStrictEqual([frL.period, frL.banner, frL.events[0]], [null, "TIME UP · first to 3 wins", "TIME UP at 2-1"]);
+  assert.strictEqual(scoreSentence(fr3), "CSE 2, ECE 1. TIME UP · first to 3 wins.");
+  const fr4 = frSt([FST(1), FG("A"), FG("A"), FEND(1), FST(2), FG("B"), FEND(2), FG("A")]);
+  frL = frisbeeLines(fr4, T0);
+  assert.deepStrictEqual([frL.period, frL.banner, frL.history, frL.timeout], [null, "", "HT 2-0 · FT 3-1", ""]);
+  assert.strictEqual(scoreSentence(fr4), "Match finished. Team A won 3-1. CSE 3, ECE 1.");
+  // pop-ups: a NEW goal, timeout, time up; the winning goal says who wins
+  const frBase = [FST(1, 0), FG("A", 1)];
+  assert.strictEqual(frisbeePop(null, frSt(frBase)), null, "the page just opened");
+  assert.strictEqual(frisbeePop(frSt([FST(1, 0)]), frSt(frBase)), "GOAL! CSE · 1-0");
+  assert.strictEqual(frisbeePop(frSt(frBase), frSt([...frBase, FTO("B", 2)])), "TIMEOUT: ECE");
+  assert.strictEqual(frisbeePop(frSt([FST(1), FG("A"), FG("A"), FEND(1), FST(2), FG("B")]), fr3), "TIME UP! First to 3 wins");
+  assert.strictEqual(frisbeePop(fr3, fr4), "CSE WIN 3-1!");
+  assert.strictEqual(frisbeePop(frSt(frBase), frSt(frBase)), null, "the same state again: nothing");
+  assert.strictEqual(frisbeePop(frSt([...frBase, FG("B", 2)]), frSt(frBase)), null, "UNDO of a goal: nothing");
+  assert.strictEqual(frisbeePop(frSt([FST(1, 0)]), { ...frSt(frBase), sport: "handball" }), null, "another sport: nothing");
 }
 
 // ---------- student home page: "Updated ... ago" ----------

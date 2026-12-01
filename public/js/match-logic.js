@@ -70,6 +70,9 @@
     } else if (s.sport === "handball") {
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." +
         (s.status === "finished" ? "" : " " + (handballBanner(s) || HB_PERIODS[s.period - 1]) + ".");
+    } else if (s.sport === "frisbee") {
+      text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." +
+        (s.status === "finished" ? "" : " " + (frisbeeBanner(s) || HB_PERIODS[s.period - 1] + ", game to " + s.target) + ".");
     } else {
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + ".";
     }
@@ -447,10 +450,62 @@
     return null;
   }
 
+  // ---------- frisbee ----------
+  // the banner over the score ("" = none)
+  function frisbeeBanner(s) {
+    if (s.status === "finished") return "";
+    if (s.breakNow && s.breakNow.kind === "half_time") return "HALF TIME";
+    if (s.timeUp) return "TIME UP · first to " + s.target + " wins";
+    if (!s.begun) return "Starting soon";
+    return "";
+  }
+
+  // Frisbee board. now = the server's time in ms (the page corrects its own clock with the server's Date header).
+  // The state says what was left of a running timeout at its newest entry (clockAt); it keeps running down here.
+  //   { period: "1st half · game to 9", banner, history: "HT 5-4 · FT 9-7", timeout: "TIMEOUT: CSE · 1:23" | "",
+  //     events: ["GOAL CSE · 3-2 · 1st half", ...], ticking }
+  function frisbeeLines(s, now) {
+    var finished = s.status === "finished";
+    var period = null;
+    if (!finished && !s.breakNow && !s.timeUp) period = (s.begun ? HB_PERIODS[s.period - 1] + " · " : "") + "game to " + s.target;
+    var labels = ["HT", "FT"], a = 0, b = 0;
+    var history = (s.halves || []).map(function (h, i) { a += h[0]; b += h[1]; return labels[i] + " " + a + "-" + b; }).join(" · ");
+    var timeout = "";
+    if (!finished && s.timeout) {
+      var gone = typeof s.clockAt === "number" && isFinite(now) ? Math.max(0, now - s.clockAt) : 0;
+      var ms = s.timeout.leftMs - gone;
+      if (ms > 0) timeout = "TIMEOUT: " + teamName(s, s.timeout.team) + " · " + hbClock(ms);
+    }
+    var events = (s.highlights || []).map(function (h) {
+      var where = HB_PERIODS[h.period - 1] || "";
+      if (h.kind === "goal") return "GOAL " + teamName(s, h.team) + " · " + h.scoreA + "-" + h.scoreB + " · " + where;
+      if (h.kind === "timeout") return "Timeout " + teamName(s, h.team) + " · " + where;
+      if (h.kind === "time_up") return "TIME UP at " + h.scoreA + "-" + h.scoreB;
+      return "";
+    }).filter(Boolean);
+    return { period: period, banner: frisbeeBanner(s), history: history, timeout: timeout, events: events, ticking: timeout !== "" };
+  }
+
+  // The big pop-up for a NEW goal, timeout or TIME UP. Each moment has the seq of its entry,
+  // so a resent state, an UNDO or a removed goal never pops.
+  function frisbeePop(prev, next) {
+    if (!prev || !next || next.sport !== "frisbee") return null;
+    var seen = {};
+    (prev.highlights || []).forEach(function (h) { seen[h.seq] = true; });
+    var h = (next.highlights || [])[0];
+    if (!h || seen[h.seq]) return null;
+    var t = teamName(next, h.team);
+    if (h.kind === "goal") return next.status === "finished" && next.winner === h.team ? t + " WIN " + h.scoreA + "-" + h.scoreB + "!" : "GOAL! " + t + " · " + h.scoreA + "-" + h.scoreB;
+    if (h.kind === "timeout") return "TIMEOUT: " + t;
+    if (h.kind === "time_up") return "TIME UP! First to " + next.target + " wins";
+    return null;
+  }
+
   var api = { streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop,
-    badmintonLines: badmintonLines, handballLines: handballLines, handballPop: handballPop };
+    badmintonLines: badmintonLines, handballLines: handballLines, handballPop: handballPop,
+    frisbeeLines: frisbeeLines, frisbeePop: frisbeePop };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MatchLogic = api;
 })(this);
