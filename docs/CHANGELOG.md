@@ -9,6 +9,21 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - CloudWatch alarm (by hand): email when server CPU is above 80 % for 5 minutes
+- **What:** in the AWS console (Mumbai), CloudWatch alarm `livescore-cpu-high`: EC2 `CPUUtilization`, Average, period 5 minutes, greater than 80, 1 of 1 datapoints; action: email through a new SNS topic `livescore-alerts` (subscription confirmed by the user). No email address written here.
+- **Why:** an early warning for an attack, a stuck process or a much bigger crowd; at 10,000 students the server was at 40-50 % CPU (load tests 2026-11-28/29).
+- **Checked:** test by the user: threshold set to 0.1 for a moment, the alarm went to "In alarm" and the email arrived; threshold set back to 80. (CloudShell could not be used: the account's verification was still in progress.) Claude did not see the console.
+- **NOT done:** the optional second alarm on `StatusCheckFailed`.
+- **When the email comes:** open the site; on the server `./scripts/watch-load.sh 5` and `docker stats --no-stream`; never block the college's own public IP.
+- **Undo:** CloudWatch → Alarms → delete `livescore-cpu-high`; SNS → delete topic `livescore-alerts`.
+
+## 2026-12-01 - AWS security group (by hand): SSH only from the owner's IP
+- **What:** the user changed the inbound rule for port 22 (SSH) of the server's security group so that only their own IP may connect. Ports 80 and 443 stay open for everybody.
+- **Why:** fewer ways in; part of the DDoS/safety steps (no CloudFront/WAF before the event; SQL already uses placeholders everywhere).
+- **Checked:** the user reports it is done. (Claude did not see the console.)
+- **Watch out:** if the owner's home or mobile IP changes, SSH stops working until the rule is updated in the AWS console (EC2 → Security groups → Inbound rules → My IP). The website is not affected.
+- **Undo:** edit the SSH rule back to the earlier source.
+
 ## 2026-11-30 - Deployed 8345a75 on the server (by hand): home refresh 15 s
 - **What:** deploy of `8345a75` by the user on the server (`./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose up -d`). No migration, no Redis flush.
 - **Checked:** the user reports it is deployed and works. (Claude did not see the server output.)
