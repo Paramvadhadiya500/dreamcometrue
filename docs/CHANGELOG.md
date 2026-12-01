@@ -9,6 +9,21 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Deployed efa0888 on the server (by hand): Ultimate Frisbee
+- **What:** on the server: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose run --rm app node migrate.js`
+  (nothing new: Frisbee has no migration), `docker compose up -d`. No Redis flush (new sport).
+- **Why:** the user wants Frisbee live for the event.
+- **Checked:** the user says it works on the server. NOT checked: Frisbee with real scorer phones during a real match
+  (part of the mock event, PRE_EVENT_TESTS test 5); the point cap rule is still a placeholder (editable, default 9).
+- **Undo:** delete any Frisbee matches in the admin panel (after a backup), then `git checkout 7e78828` (or revert the 3 Frisbee
+  commits), `docker compose build`, `docker compose up -d`. No migration to undo.
+
+## 2026-12-01 - Pushed 56715e6..efa0888 (Frisbee)
+- **What:** `git push` (asked by the user) of `7d36da0`, `7e78828` (changelog only) and the Frisbee commits `59a2519`, `c17cc27`, `efa0888`.
+- **Why:** the user asked to push Frisbee and how to deploy it.
+- **Checked:** GitHub Actions run 46710397867: unit, integration, image, e2e all green.
+- **Undo:** see the Frisbee entries below (`git revert` the 3 commits). No migration.
+
 ## 2026-12-01 - New sport: Ultimate Frisbee, part 3 of 3 (match page + browser test + docs)
 - **What:** student match page (`public/match.html`, `js/match.js`, `js/match-logic.js`): score, "1st half · game to 9",
   HALF TIME / "TIME UP · first to 6 wins" banner, the timeout countdown (redrawn every second only while one runs, corrected with
