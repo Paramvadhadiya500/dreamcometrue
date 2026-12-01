@@ -9,6 +9,13 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Tournament brackets (Valorant) built, then REMOVED at the user's request (never pushed)
+- **What:** the bracket feature (5 local commits a5f25c4..d35583a: migration 011, brackets API, admin Brackets tab with logos, scorer page, student page, home Brackets tab) was removed from `main` with `git reset --hard 26b4fb3`. It was never pushed and never deployed: GitHub and the server never had it. A copy is kept on the local branch `backup-brackets` (delete it with `git branch -D backup-brackets`).
+- **Why:** the user decided they do not want the Valorant bracket.
+- **Left over:** the user had run migration 011 on the LAPTOP database (4 empty-or-test tables `brackets`, `bracket_teams`, `bracket_scorers`, `bracket_events` + a `schema_migrations` row). Nothing uses them now. Server database: never had them.
+- **Checked:** `node test.js` after the removal -> All tests passed (exit 0). The Tug of War work (d102844) and its 2 changelog commits are unchanged.
+- **Undo:** `git reset --hard backup-brackets` (brings the 5 commits back, then this entry would need updating).
+
 ## 2026-12-01 - Deployed d102844 on the server (by hand): Tug of War
 - **What:** deploy of `d102844` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` (no new migration), `docker compose up -d`). No Redis flush.
 - **Checked:** the user reports it is deployed and works fine. (Claude did not see the server output.)
