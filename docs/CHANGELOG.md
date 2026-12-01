@@ -9,6 +9,12 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Pushed 8345a75..d102844 (Tug of War + 2 changelog commits); all 4 CI jobs green
+- **What:** `git push` of `3c141cc`, `897c64c` (changelog: SSH rule, CloudWatch alarm) and `d102844` (Tug of War). NOT deployed yet.
+- **Checked:** GitHub Actions run 46642656941 for `d102844`: success; `unit`, `integration`, `image` and `e2e` all green (read from the GitHub API).
+- **Next (by hand, when the user decides):** deploy at a quiet time: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose run --rm app node migrate.js` (nothing new: "up to date"), `docker compose up -d`. No Redis flush.
+- **Undo:** see the entry below.
+
 ## 2026-12-01 - New sport: Tug of War (best of 3 pulls, every category)
 - **What:** new engine `engines/tugOfWar.js` (sport key `tug_of_war`, match ids `tw-...`). Rules: best of 3 pulls for Boys, Girls, Male Faculty, Female Faculty and Mix, every stage; first to 2 pulls wins; no draws. The scorer taps the team that WON each pull (a `point` event with `data.pull` = 1, 2 or 3; the server refuses a pull number that is already recorded, so a double tap or a second scorer can never count a pull twice). `finish {winner}` = walkover (before pull 1) or referee decision (after a pull). Points table: win 2 / loss 0, difference = pulls. Wired into: `engines/index.js`, `admin.js` (id prefix), `standings.js` (label "Tug of War"), `audit.js` ("Pull 2 won by CSE"), `add-match.js`, admin form (`public/admin.html`, `public/js/admin.js`, `public/css/admin.css`: sport option + rule text), scorer page (`public/scorer.html`: two big buttons with full team names, a question before each pull, 1.5 s lock after a tap, pull number follows entries waiting offline, Finish buttons), match page (`public/js/match.js`, `public/js/match-logic.js`: pulls big, "Pull 2 of 3" / "Deciding pull", who won each pull, a pop-up "CSE WIN PULL 2!"). `public/queue.js`: `pending()` now also copies `team` (the scorer page counts waiting pulls by team; other sports ignore it). **No migration** (uses the existing `point` and `finish` event types), no Redis flush needed.
 - **Why:** the user asked for Tug of War with its own engine and the college rule (best of 3) for all 5 categories.
