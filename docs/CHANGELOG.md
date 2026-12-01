@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - New sport: Ultimate Frisbee, part 2 of 3 (admin form + scorer page)
+- **What:** admin form: "Ultimate Frisbee" option + settings box with the point cap (default 9, locked once scoring started),
+  warning when the category is not Boys / Girls / Mix, "game to 9" in the match list (`public/admin.html`, `js/admin.js`,
+  `css/admin.css`). Scorer page (`public/scorer.html`): START 1st / 2nd HALF, GOAL +1 under each team (full names, 1.5 s lock
+  against a double tap, the goal that wins asks first), TIMEOUT per team (asks, greyed "TIMEOUT used" for the rest of the half),
+  2-minute timeout countdown with the server clock, HALF TIME and TIME UP (asks and says the new target), "Fix a mistake"
+  list, walkover, words for waiting entries. Tests: `test-scorer-page.js` section 14, `e2e/admin.spec.js` settings box list.
+- **Why:** part 2 of the Frisbee plan (user's choices of 2026-12-01: buttons only, GOAL +1 only, timeouts with a countdown).
+- **Checked:** `node test.js` -> All tests passed (incl. the new scorer-page section). `npx playwright test e2e/admin.spec.js`
+  -> 13 passed. NOT checked: the student match page (part 3), real phones, the server (not deployed).
+- **Undo:** `git revert <this commit>`. No migration; no server change.
+
 ## 2026-12-01 - New sport: Ultimate Frisbee, part 1 of 3 (engine + server)
 - **What:** new `engines/frisbee.js` (Boys, Girls, Mix): START 1ST / 2ND HALF, GOAL +1, HALF TIME, TIME UP (target becomes
   highest score + 1, never above the cap), TIMEOUT (1 per team per half, 2-minute countdown from the server time of the entry),

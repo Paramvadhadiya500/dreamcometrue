@@ -105,6 +105,17 @@
   #hbSusp { font-size: 18px; font-weight: bold; color: #036; }
   #hbFix { border: 2px solid #c33; border-radius: 6px; margin: 6px 2%; padding: 6px; }
   #hbFixList button { font-size: 16px; padding: 10px; margin: 4px 0; width: 100%; background: #fdd; text-align: left; overflow-wrap: anywhere; }
+  /* frisbee: START HALF, GOAL +1 / TIMEOUT per team, HALF TIME, TIME UP, timeout countdown */
+  #frControls .frWide { width: 92%; }
+  #frControls .frGo { background: #cfc; }
+  #frControls .small { font-size: 16px; min-height: 48px; }
+  #frControls #frHalf { background: #fe9; }
+  #frControls .frGoal { background: #cfc; font-size: 24px; font-weight: bold; }
+  #frControls .frGoal:disabled, #frControls .frTout:disabled { opacity: 0.45; }
+  #frBreakNow, #frWait, #frTimeout { background: #fd8; padding: 6px 10px; font-weight: bold; text-align: center; margin: 4px 0; }
+  #frTarget { font-size: 18px; font-weight: bold; color: #036; }
+  #frFix { border: 2px solid #c33; border-radius: 6px; margin: 6px 2%; padding: 6px; }
+  #frFixList button { font-size: 16px; padding: 10px; margin: 4px 0; width: 100%; background: #fdd; text-align: left; overflow-wrap: anywhere; }
   /* tug of war: one big button per team ("who won this pull?"), full team names */
   #twControls #twWinA, #twControls #twWinB { width: 92%; font-size: 26px; font-weight: bold; padding: 22px 8px; margin: 6px 2%; overflow-wrap: anywhere; }
   #twControls #twWinA:disabled, #twControls #twWinB:disabled { opacity: 0.45; }
@@ -175,6 +186,15 @@
       <div id="hbSusp"></div>
       <div id="hbHalves" class="hint"></div>
       <div id="hbWarn" class="hint"></div>
+    </div>
+    <div id="frView" style="display:none">
+      <div class="vs" id="frNames"></div>
+      <h1><span id="frA">0</span> : <span id="frB">0</span></h1>
+      <div id="frPeriod" class="vs"></div>
+      <div id="frTarget"></div>
+      <div id="frBreakNow" style="display:none"></div>
+      <div id="frTimeout" style="display:none"></div>
+      <div id="frHalves" class="hint"></div>
     </div>
     <div id="twView" style="display:none">
       <div class="vs" id="twNames"></div>
@@ -398,6 +418,29 @@
     <div class="kbTwo"><button id="hbFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button><button id="hbFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button></div>
   </div>
 
+  <!-- frisbee: START 1st HALF, then GOAL +1 and TIMEOUT under each team, HALF TIME, START 2nd HALF, TIME UP (40 minutes). -->
+  <div id="frControls" style="display:none">
+    <div id="frWait" style="display:none"></div>
+    <div id="frPlay">
+      <button id="frStart" class="frWide frGo" onclick="frStartHalf()">START 1st HALF</button>
+      <div id="frTeams">
+        <div class="bbTeam teamA" id="frNameA">Team A</div>
+        <div class="kbTwo"><button id="frGoalA" class="frGoal" onclick="frGoal('A')">GOAL +1</button><button id="frToutA" class="frTout" onclick="frTimeout('A')">TIMEOUT</button></div>
+        <div class="bbTeam teamB" id="frNameB">Team B</div>
+        <div class="kbTwo"><button id="frGoalB" class="frGoal" onclick="frGoal('B')">GOAL +1</button><button id="frToutB" class="frTout" onclick="frTimeout('B')">TIMEOUT</button></div>
+      </div>
+      <div id="frSent" class="hint"></div>
+      <button id="frHalf" class="frWide" onclick="frEndPeriod()">HALF TIME</button>
+    </div>
+    <div><button class="small frWide" id="frFixBtn" onclick="toggleFrFix()">Fix a mistake (remove a goal or timeout)</button></div>
+    <div id="frFix" style="display:none">
+      <div class="hint" id="frFixHint"></div>
+      <div id="frFixList"></div>
+    </div>
+    <div class="kbQ">End the match early (walkover)</div>
+    <div class="kbTwo"><button id="frFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button><button id="frFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button></div>
+  </div>
+
   <div id="twControls" style="display:none">
     <div class="kbQ" id="twQ">Who won pull 1?</div>
     <button class="teamA" id="twWinA" onclick="twPullWon('A')">Team A</button>
@@ -556,7 +599,7 @@
   // ---------- START MATCH (optional; cricket has the toss, football KICK-OFF, handball THROW-OFF) ----------
   // Shown before anything counts (state.started false) and while nothing of this match waits on the phone,
   // so a second tap or a tap after the first score cannot send it (the server refuses it anyway).
-  const NO_START_BUTTON = ["cricket", "football", "handball", "valorant", "bgmi"];
+  const NO_START_BUTTON = ["cricket", "football", "handball", "frisbee", "valorant", "bgmi"];
   function startVisible(s) {
     return !!s && !NO_START_BUTTON.includes(s.sport) && s.status !== "finished" && s.started === false &&
       waitingItems(s.matchId).length === 0;
@@ -1524,6 +1567,153 @@
     }
   }
 
+  // ---------- frisbee (rules in engines/frisbee.js; the server checks every entry again) ----------
+  const FR_PERIODS = ["1st half", "2nd half"];
+  let frLockUntil = 0;                    // a double tap on GOAL must not count two goals
+
+  // where this phone is: the last state + the entries still waiting on this phone.
+  // unknown = an entry is waiting whose result only the server knows (a goal that reaches the target, a finish).
+  function frPhase(s) {
+    const ph = { period: s.period, playing: s.playing, timeUp: !!s.timeUp, target: s.target, unknown: false, waiting: 0,
+      scoreA: s.scoreA, scoreB: s.scoreB, toutA: s.timeoutsLeftA, toutB: s.timeoutsLeftB };
+    for (const x of waitingItems(s.matchId)) {
+      ph.waiting += 1;
+      const d = x.data || {};
+      if (x.type === "period_start") { ph.playing = true; ph.toutA = 1; ph.toutB = 1; }
+      else if (x.type === "end_period" && d.period === 1) { ph.playing = false; ph.period = 2; ph.toutA = 0; ph.toutB = 0; }
+      else if (x.type === "end_period" && d.period === 2) { ph.timeUp = true; ph.target = Math.min(s.cap, Math.max(ph.scoreA, ph.scoreB) + 1); }
+      else if (x.type === "goal" && (d.team === "A" || d.team === "B")) {
+        ph["score" + d.team] += 1;
+        if (ph["score" + d.team] >= ph.target) ph.unknown = true;
+      }
+      else if (x.type === "break" && (d.team === "A" || d.team === "B")) ph["tout" + d.team] = 0;
+      else if (x.type === "finish") ph.unknown = true;
+    }
+    return ph;
+  }
+
+  function frGoal(team) {
+    const s = lastState;
+    if (!s || s.sport !== "frisbee" || Date.now() < frLockUntil) return;
+    const ph = frPhase(s);
+    if (!ph.playing || ph.unknown) return;
+    if (ph["score" + team] + 1 >= ph.target) {
+      const a = ph.scoreA + (team === "A" ? 1 : 0), b = ph.scoreB + (team === "B" ? 1 : 0);
+      if (!confirm("GOAL " + teamName(s, team) + "? This ENDS THE MATCH: " + teamName(s, team) + " wins " + Math.max(a, b) + "-" + Math.min(a, b) +
+        " (first to " + ph.target + "). You can still press UNDO afterwards.")) return;
+    }
+    frLockUntil = Date.now() + 1500;
+    $("frSent").textContent = "Sent: GOAL " + teamName(s, team);
+    act("goal", undefined, undefined, { team });
+    setTimeout(updateFrisbeeUI, 1600);                       // unlock the buttons again
+  }
+
+  function frTimeout(team) {
+    const s = lastState;
+    if (!s || s.sport !== "frisbee") return;
+    const ph = frPhase(s);
+    if (!ph.playing || ph.unknown || ph["tout" + team] < 1) return;
+    if (!confirm("TIMEOUT for " + teamName(s, team) + "? (1 per team per half, 2 minutes.) You can still press UNDO afterwards.")) return;
+    $("frSent").textContent = "Sent: TIMEOUT " + teamName(s, team);
+    act("break", undefined, undefined, { team });
+  }
+
+  function frStartHalf() {
+    const s = lastState;
+    if (!s || s.sport !== "frisbee") return;
+    const ph = frPhase(s);
+    if (ph.playing || ph.unknown) return;
+    act("period_start", null, null, { period: ph.period });
+  }
+
+  // HALF TIME (1st half) or TIME UP (2nd half): says what will happen; the half number goes with it
+  function frEndPeriod() {
+    const s = lastState;
+    if (!s || s.sport !== "frisbee") return;
+    const ph = frPhase(s);
+    if (!ph.playing || ph.unknown || (ph.period === 2 && ph.timeUp)) return;
+    let text;
+    if (ph.period === 1) text = "HALF TIME? (20 minutes played.) Then tap START 2nd HALF when play starts again.";
+    else {
+      const t = Math.min(s.cap, Math.max(ph.scoreA, ph.scoreB) + 1);
+      text = "TIME UP? (40 minutes played, the point is finished.) The score is " + ph.scoreA + "-" + ph.scoreB +
+        ": the first team to " + t + " now wins.";
+    }
+    if (ph.waiting) text += " (" + ph.waiting + " entries are still waiting to be sent: the score on this phone may be old.)";
+    if (confirm(text + " You can still press UNDO afterwards.")) act("end_period", null, null, { period: ph.period });
+  }
+
+  // "Fix a mistake": the goals and timeouts the server still allows to remove, newest first
+  function toggleFrFix() {
+    $("frFix").style.display = $("frFix").style.display === "block" ? "none" : "block";
+    updateFrisbeeUI();
+  }
+  function frRemovable(s) {
+    const can = new Set(s.removable || []);
+    const list = [];
+    for (const g of s.goals || []) if (can.has(g.seq)) list.push({ seq: g.seq, text: "GOAL " + teamName(s, g.team) + " (" + FR_PERIODS[g.period - 1] + ", " + g.scoreA + "-" + g.scoreB + ")" });
+    for (const x of s.timeouts || []) if (can.has(x.seq)) list.push({ seq: x.seq, text: "TIMEOUT " + teamName(s, x.team) + " (" + FR_PERIODS[x.period - 1] + ")" });
+    return list.sort((a, b) => b.seq - a.seq);
+  }
+  function frRemove(seq, text) {
+    if (!confirm("REMOVE: " + text + "? Use this only for a wrong entry. You can still press UNDO afterwards.")) return;
+    $("frFix").style.display = "none";
+    act("remove", null, null, { seq });
+  }
+
+  // the timeout countdown (called every second); the server time comes from the Date header (hbClockFrom)
+  function frShowClock(s) {
+    let text = "";
+    if (s.timeout && s.status !== "finished") {
+      let ms = s.timeout.leftMs;
+      if (Number.isFinite(s.clockAt)) ms -= Math.max(0, Date.now() + hbClockOffset - s.clockAt);
+      if (ms > 0) text = "TIMEOUT: " + teamName(s, s.timeout.team) + " " + hbClock(ms);
+    }
+    $("frTimeout").textContent = text;
+    $("frTimeout").style.display = text ? "block" : "none";
+  }
+
+  // buttons from the last state this phone knows + entries still waiting
+  function updateFrisbeeUI() {
+    const s = lastState;
+    if (!s || s.sport !== "frisbee") return;
+    frShowClock(s);
+    if (s.status === "finished") return;
+    const ph = frPhase(s);
+    const show = (id, on) => { $(id).style.display = on ? "block" : "none"; };
+    show("frWait", ph.unknown);
+    $("frWait").textContent = ph.unknown ? "Waiting for the server (" + ph.waiting + (ph.waiting === 1 ? " entry" : " entries") + " to send). The buttons come back after that." : "";
+    show("frPlay", !ph.unknown);
+    const period = FR_PERIODS[ph.period - 1] || "";
+    $("frStart").style.display = !ph.playing ? "inline-block" : "none";
+    $("frStart").textContent = "START " + period;
+    $("frHalf").style.display = ph.playing && !(ph.period === 2 && ph.timeUp) ? "inline-block" : "none";
+    $("frHalf").textContent = ph.period === 1 ? "HALF TIME" : "TIME UP (40 min)";
+    const locked = Date.now() < frLockUntil;
+    for (const t of ["A", "B"]) {
+      $("frGoal" + t).style.display = ph.playing ? "inline-block" : "none";
+      $("frGoal" + t).disabled = locked;
+      $("frTout" + t).style.display = ph.playing ? "inline-block" : "none";
+      $("frTout" + t).disabled = ph["tout" + t] < 1;
+      $("frTout" + t).textContent = ph["tout" + t] < 1 ? "TIMEOUT used" : "TIMEOUT";
+    }
+    $("frTarget").textContent = ph.timeUp ? "TIME UP: first to " + ph.target + " wins" : "Game to " + ph.target;
+
+    if ($("frFix").style.display === "block") {
+      const list = frRemovable(s);
+      $("frFixHint").textContent = (ph.waiting ? ph.waiting + " entries are still waiting to be sent: this list may be old. " : "") +
+        (list.length ? "Tap the wrong entry. The LAST entry? Use UNDO instead." : "Nothing to remove.");
+      const box = $("frFixList");
+      box.textContent = "";
+      for (const x of list) {
+        const b = document.createElement("button");
+        b.textContent = "Remove: " + x.text;
+        b.onclick = () => frRemove(x.seq, x.text);
+        box.appendChild(b);
+      }
+    }
+  }
+
   // sends the first waiting entry. force = called by the retry timer or a fresh connection;
   // a normal tap does not jump the waiting time after a failure.
   function flush(force) {
@@ -1556,7 +1746,12 @@
       const d = x.data || {};
       const fb = sportOf[x.matchId] === "football";
       const hb = sportOf[x.matchId] === "handball";
-      if (hb && x.type === "end_period") t = "End " + (HB_PERIODS[d.period - 1] || "half");
+      const fr = sportOf[x.matchId] === "frisbee";
+      if (fr && x.type === "end_period") t = d.period === 1 ? "Half time" : "Time up";
+      else if (fr && x.type === "period_start") t = "Start " + (FR_PERIODS[d.period - 1] || "");
+      else if (fr && x.type === "goal") t = "GOAL team " + d.team;
+      else if (fr && x.type === "break") t = "Timeout team " + d.team;
+      else if (hb && x.type === "end_period") t = "End " + (HB_PERIODS[d.period - 1] || "half");
       else if (hb && x.type === "period_start") t = "Throw-off " + (HB_PERIODS[d.period - 1] || "");
       else if (hb && x.type === "goal") t = "GOAL team " + d.team;
       else if (hb && x.type === "card") t = (HB_CARD_WORDS[d.color] || "Card") + " team " + d.team + " #" + d.shirt + (d.name ? " " + d.name : "");
@@ -1827,6 +2022,7 @@
     updateKabaddiUI();                                         // END HALF, and the raid limits while entries wait
     updateFootballUI();                                        // KICK-OFF / END HALF / shootout turn while entries wait
     updateHandballUI();                                        // THROW-OFF / END HALF while entries wait, and the 2-minute countdown
+    updateFrisbeeUI();                                         // START / HALF TIME / TIME UP while entries wait, and the timeout countdown
     updateTugOfWarUI();                                        // the pull number while pull results wait on the phone
     updateBadmintonUI();                                       // who serves, counting the points still waiting on the phone
     updateStartUI();                                           // START MATCH hides while it (or any entry) waits on the phone
@@ -1855,8 +2051,9 @@
     const isTW = s.sport === "tug_of_war";
     const isBD = s.sport === "badminton";
     const isHB = s.sport === "handball";
+    const isFR = s.sport === "frisbee";
     const isStream = s.stream === true;                         // Valorant / BGMI: nothing to score
-    const isSimple = !isTT && !isCR && !isVB && !isBB && !isKB && !isFB && !isTW && !isBD && !isHB && !isStream;
+    const isSimple = !isTT && !isCR && !isVB && !isBB && !isKB && !isFB && !isTW && !isBD && !isHB && !isFR && !isStream;
     $("streamNote").style.display = isStream ? "block" : "none";
     sportOf[s.matchId] = s.sport;
     $("ttView").style.display = isTT || isVB || isBD ? "block" : "none";
@@ -1872,6 +2069,8 @@
     $("fbControls").style.display = isFB && s.status !== "finished" ? "block" : "none";
     $("hbView").style.display = isHB ? "block" : "none";
     $("hbControls").style.display = isHB && s.status !== "finished" ? "block" : "none";
+    $("frView").style.display = isFR ? "block" : "none";
+    $("frControls").style.display = isFR && s.status !== "finished" ? "block" : "none";
     $("twView").style.display = isTW ? "block" : "none";
     $("twControls").style.display = isTW && s.status !== "finished" ? "block" : "none";
     const needToss = isCR && s.status !== "finished" && !!s.needsToss && !tossWaiting(s.matchId);
@@ -2018,6 +2217,24 @@
       const dq = (s.disqualified || []).map((x) => teamName(s, x.team) + " " + hbWho(x));
       $("hbWarn").textContent = s.status === "finished" ? "" : "Warnings: " + warn("A") + " · " + warn("B") + (dq.length ? " · Disqualified: " + dq.join(", ") : "");
       updateHandballUI();
+    } else if (isFR) {
+      $("frNames").textContent = nameA + " vs " + nameB;
+      for (const [t, name] of [["A", nameA], ["B", nameB]]) {
+        $("frName" + t).textContent = name;                    // full names above the buttons: nothing is cut off
+        $("frFin" + t).textContent = "Finish: " + name + " wins";
+      }
+      $("frA").textContent = s.scoreA;
+      $("frB").textContent = s.scoreB;
+      $("frPeriod").textContent = s.status === "finished" ? ""
+        : (FR_PERIODS[s.period - 1] || "") + " (40 min, half at 20)" + (s.begun ? "" : ": not started yet");
+      const brk = s.status !== "finished" && s.breakNow ? "HALF TIME" : "";
+      $("frBreakNow").textContent = brk;
+      $("frBreakNow").style.display = brk ? "block" : "none";
+      const parts = (s.halves || []).map((h, i) => "H" + (i + 1) + " " + h[0] + "-" + h[1]);
+      if (s.playing) parts.push("H" + s.period + " " + s.currentA + "-" + s.currentB + " (now)");
+      $("frHalves").textContent = parts.join(" · ");
+      if (s.status === "finished") $("frTarget").textContent = "";
+      updateFrisbeeUI();
     } else if (isTW) {
       $("twNames").textContent = nameA + " vs " + nameB;
       $("twA").textContent = s.pullsA;
@@ -2052,7 +2269,7 @@
   }
 
   function hideAllViews() {
-    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "hbView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "hbControls", "twControls", "crToss", "crControls", "undoRow", "startBox", "streamNote"]) {
+    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "hbView", "frView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "hbControls", "frControls", "twControls", "crToss", "crControls", "undoRow", "startBox", "streamNote"]) {
       $(id).style.display = "none";
     }
   }
@@ -2113,6 +2330,9 @@
     hbForm = null;
     $("hbSent").textContent = "";
     $("hbFix").style.display = "none";
+    $("frSent").textContent = "";
+    $("frFix").style.display = "none";
+    frLockUntil = 0;
     $("twSent").textContent = "";
     twLockUntil = 0;
     $("crLast").textContent = "";

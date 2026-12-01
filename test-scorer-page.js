@@ -1326,6 +1326,132 @@ const blockedTest = (async () => {
   ok("handball: throw-off, goals, card form with the warning limit, countdown, END HALF, tie winner, remove");
 }
 
+// ---- 14. frisbee: START HALF, GOAL +1 (lock, winning goal asks), TIMEOUT (1 per half, countdown), HALF TIME, TIME UP, remove ----
+{
+  const frisbee = require("./engines/frisbee");
+  const { effectivePoints } = require("./engine");
+  let version = 0;
+  const CFG = { cap: 9, players: 7 };
+  const frState = (events, config = CFG, t0 = 1_000_000) => ({ matchId: "m1", name: "Match 1", sport: "frisbee", teamA: "CSE", teamB: "ECE",
+    ...frisbee.compute(effectivePoints(events.map((e, i) => ({ seq: i + 1, created_at: t0 + (e.at === undefined ? i : e.at) * 1000, ...e }))), { config }),
+    version: ++version });
+  const ST = (n, at) => ({ type: "period_start", data: { period: n }, at });
+  const END = (n, at) => ({ type: "end_period", data: { period: n }, at });
+  const G = (team, at) => ({ type: "goal", data: { team }, at });
+  const TOUT = (team, at) => ({ type: "break", data: { team }, at });
+  const goals = (team, n) => Array.from({ length: n }, () => G(team));
+  const shown = (w, id) => w.el(id).style.display === "block";
+  const visible = (w, id) => w.el(id).style.display === "inline-block";
+  const last = (w) => JSON.stringify([w.sent[0].payload.type, w.sent[0].payload.data]);
+  const text = (w, id) => w.el(id).textContent;
+
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(frState([]));
+  assert.ok(shown(w, "frView") && shown(w, "frControls") && shown(w, "frPlay"), "frisbee view");
+  assert.ok(!shown(w, "hbControls") && !shown(w, "fbControls") && !shown(w, "simpleControls") && !shown(w, "simpleView"), "no other sport's buttons");
+  assert.ok(!shown(w, "startBox"), "no START MATCH: START 1st HALF does that job");
+  assert.deepStrictEqual([text(w, "frNameA"), text(w, "frFinB"), text(w, "frPeriod"), text(w, "frTarget")],
+    ["CSE", "Finish: ECE wins", "1st half (40 min, half at 20): not started yet", "Game to 9"]);
+  assert.ok(visible(w, "frStart") && !visible(w, "frHalf") && !visible(w, "frGoalA") && !visible(w, "frToutA"));
+  assert.strictEqual(text(w, "frStart"), "START 1st half");
+  w.ctx.frGoal("A");
+  assert.strictEqual(w.sent.length, 0, "no goal before START");
+  w.ctx.frStartHalf();
+  assert.strictEqual(last(w), JSON.stringify(["period_start", { period: 1 }]));
+  assert.ok(!visible(w, "frStart") && visible(w, "frHalf") && visible(w, "frGoalA"), "START waiting: the phone already plays the half");
+  w.ctx.frStartHalf();
+  assert.strictEqual(w.sent.length, 1, "a double START tap sends once");
+  w.ack({ ok: true });
+  w.ctx.showState(frState([ST(1)]));
+
+  // GOAL +1: sent at once, then locked 1.5 s (a double tap is one goal)
+  w.ctx.frGoal("B");
+  assert.deepStrictEqual([last(w), text(w, "frSent"), w.el("frGoalA").disabled], [JSON.stringify(["goal", { team: "B" }]), "Sent: GOAL ECE", true]);
+  w.ctx.frGoal("B");
+  assert.strictEqual(w.sent.length, 1, "double tap: one goal");
+  w.ack({ ok: true });
+  w.advance(1600); w.render();
+  assert.strictEqual(w.el("frGoalA").disabled, false, "unlocked after 1.5 s");
+
+  // TIMEOUT: asks, one per team per half (also while the first one still waits on the phone)
+  w.ctx.showState(frState([ST(1), G("B")]));
+  w.setConfirm(false);
+  w.ctx.frTimeout("A");
+  assert.strictEqual(w.sent.length, 0, "Cancel: nothing sent");
+  w.setConfirm(true);
+  w.ctx.frTimeout("A");
+  assert.strictEqual(last(w), JSON.stringify(["break", { team: "A" }]));
+  assert.deepStrictEqual([w.el("frToutA").disabled, text(w, "frToutA"), w.el("frToutB").disabled], [true, "TIMEOUT used", false]);
+  w.ctx.frTimeout("A");
+  assert.strictEqual(w.sent.length, 1, "the 2nd timeout of a team in a half is not sent");
+  w.ack({ ok: true });
+
+  // the timeout countdown: timeout 30 s ago -> 1:30, then it runs down and goes away
+  const t0 = w.clock - 100000;
+  w.ctx.showState(frState([ST(1, 0), TOUT("A", 70)], CFG, t0));
+  assert.deepStrictEqual([shown(w, "frTimeout"), text(w, "frTimeout")], [true, "TIMEOUT: CSE 1:30"]);
+  w.advance(45000); w.render();
+  assert.strictEqual(text(w, "frTimeout"), "TIMEOUT: CSE 0:45", "counts down every second (render tick)");
+  w.advance(45000); w.render();
+  assert.ok(!shown(w, "frTimeout"), "over after 2 minutes");
+
+  // HALF TIME asks, then START 2nd HALF; a new timeout each half
+  w.ctx.showState(frState([ST(1), G("A"), TOUT("A")]));
+  w.ctx.frEndPeriod();
+  assert.ok(w.confirms[w.confirms.length - 1].startsWith("HALF TIME?"));
+  assert.strictEqual(last(w), JSON.stringify(["end_period", { period: 1 }]));
+  assert.ok(visible(w, "frStart") && !visible(w, "frGoalA") && text(w, "frStart") === "START 2nd half", "half time waiting on the phone");
+  w.ack({ ok: true });
+  w.ctx.showState(frState([ST(1), G("A"), TOUT("A"), END(1)]));
+  assert.deepStrictEqual([text(w, "frBreakNow"), text(w, "frHalves")], ["HALF TIME", "H1 1-0"]);
+  w.ctx.showState(frState([ST(1), G("A"), TOUT("A"), END(1), ST(2)]));
+  assert.deepStrictEqual([w.el("frToutA").disabled, text(w, "frHalf"), shown(w, "frBreakNow")], [false, "TIME UP (40 min)", false]);
+
+  // TIME UP: says the new target; then the button is gone and the target is shown
+  w.ctx.showState(frState([ST(1), ...goals("A", 3), END(1), ST(2), ...goals("B", 4)]));
+  w.ctx.frEndPeriod();
+  assert.ok(w.confirms[w.confirms.length - 1].includes("The score is 3-4: the first team to 5 now wins."), w.confirms[w.confirms.length - 1]);
+  assert.deepStrictEqual([visible(w, "frHalf"), text(w, "frTarget")], [false, "TIME UP: first to 5 wins"], "time up waiting on the phone");
+  w.ack({ ok: true });
+  w.ctx.showState(frState([ST(1), ...goals("A", 3), END(1), ST(2), ...goals("B", 4), END(2)]));
+  // the winning goal asks first; a 2nd goal while it waits is not possible (the result is the server's)
+  w.setConfirm(false);
+  w.ctx.frGoal("B");
+  assert.strictEqual(w.sent.length, 0, "Cancel on the winning goal: nothing sent");
+  assert.ok(w.confirms[w.confirms.length - 1].includes("This ENDS THE MATCH: ECE wins 5-3 (first to 5)."), w.confirms[w.confirms.length - 1]);
+  w.setConfirm(true);
+  w.ctx.frGoal("B");
+  assert.strictEqual(last(w), JSON.stringify(["goal", { team: "B" }]));
+  assert.ok(shown(w, "frWait") && !shown(w, "frPlay"), "the winning goal waits: the buttons wait for the server");
+  w.ack({ ok: true });
+  w.ctx.showState(frState([ST(1), ...goals("A", 3), END(1), ST(2), ...goals("B", 4), END(2), G("B")]));
+  assert.ok(!shown(w, "frControls") && shown(w, "frView"));
+  assert.deepStrictEqual([text(w, "status"), text(w, "frTarget"), text(w, "frHalves")], ["FINISHED. Team B won 5-3", "", "H1 3-0 · H2 0-5"]);
+
+  // fix a mistake: goals and timeouts, newest first
+  w.advance(2000);
+  w.ctx.showState(frState([ST(1), G("A"), TOUT("B")]));
+  w.ctx.toggleFrFix();
+  assert.deepStrictEqual(w.el("frFixList").children.map((c) => c.textContent), ["Remove: TIMEOUT ECE (1st half)", "Remove: GOAL CSE (1st half, 1-0)"]);
+  w.el("frFixList").children[1].onclick();
+  assert.strictEqual(last(w), JSON.stringify(["remove", { seq: 2 }]));
+  assert.ok(!shown(w, "frFix"));
+  w.ack({ ok: true });
+
+  // entry words for the waiting list
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "break", data: { team: "B" } }), "Match 1: Timeout team B");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "period_start", data: { period: 2 } }), "Match 1: Start 2nd half");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "end_period", data: { period: 1 } }), "Match 1: Half time");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "end_period", data: { period: 2 } }), "Match 1: Time up");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "goal", data: { team: "A" } }), "Match 1: GOAL team A");
+  // another match chosen: views hidden, fix list closed
+  w.ctx.toggleFrFix();
+  w.el("match").onchange();
+  assert.ok(!shown(w, "frView") && !shown(w, "frControls") && !shown(w, "frFix"));
+  ok("frisbee: start half, goals with the double-tap lock, timeouts + countdown, half time, time up, winning goal, remove");
+}
+
 // ---- Valorant / BGMI on the scorer page (an admin sees every match): a note, no buttons, no UNDO ----
 {
   const shown = (w, id) => w.el(id).style.display === "block";

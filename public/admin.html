@@ -48,6 +48,7 @@
               <option value="kabaddi">Kabaddi</option>
               <option value="football">Football</option>
               <option value="handball">Handball</option>
+              <option value="frisbee">Ultimate Frisbee</option>
               <option value="tug_of_war">Tug of War</option>
               <option value="badminton">Badminton (singles)</option>
               <option value="valorant">Valorant (live stream link only)</option>
@@ -159,6 +160,15 @@
           <div class="small">2 halves of 15 minutes, 7 on court. Warnings: one per player, three per team; more = 2 minutes.
             Level after half 2: a group match is a draw; in a quarter final, semi final or final the scorer enters the winner
             the referee / Sports Committee gives. The app has no clock: the scorer presses "Throw-off" and "End half".</div>
+        </div>
+
+        <div id="frGroup">
+          <label for="fFrCap">Frisbee: point cap (first team to this many goals wins)</label>
+          <input id="fFrCap" type="number" min="1" max="25" step="1" value="9" inputmode="numeric">
+          <div id="frHint" class="small"></div>
+          <div class="small">7 players per side, 40 minutes, half time at 20 minutes, 1 timeout (2 min) per team per half.
+            When the 40 minutes are up the scorer presses "Time up": the target becomes the highest score + 1.
+            The app has no clock: the scorer presses "Start half", "Half time" and "Time up". The cap cannot change once scoring started.</div>
         </div>
 
         <div id="streamGroup">

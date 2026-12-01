@@ -6,7 +6,7 @@ let session = JSON.parse(localStorage.getItem(SKEY) || "null");
 let overview = { matches: [], users: [], teams: [], competitions: [] };
 let editingId = null;
 
-const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", handball: "Handball", tug_of_war: "Tug of War", badminton: "Badminton", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
+const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", handball: "Handball", frisbee: "Frisbee", tug_of_war: "Tug of War", badminton: "Badminton", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
 // live stream only (no scorer, no score): the form asks for a YouTube link instead of scorers
 const STREAM_SPORTS = ["valorant", "bgmi"];
 const isStream = (sport) => STREAM_SPORTS.includes(sport);
@@ -123,6 +123,7 @@ function renderMatches() {
     if (m.sport === "kabaddi" && m.config) bits.push("2 x " + m.config.halfMinutes + " min");
     if (m.sport === "football" && m.config) bits.push(m.config.players + "-a-side, 2 x " + m.config.halfMinutes + " min");
     if (m.sport === "handball" && m.config) bits.push("2 x " + m.config.halfMinutes + " min");
+    if (m.sport === "frisbee" && m.config) bits.push("game to " + m.config.cap);
     if (m.teamA) bits.push(m.teamA + " vs " + m.teamB);
     if (m.startTime) bits.push(new Date(m.startTime).toLocaleString([], timeFmt));
     if (m.venue) bits.push(m.venue);
@@ -195,6 +196,7 @@ function sportChanged() {
   $("kbGroup").style.display = s === "kabaddi" ? "block" : "none";
   $("fbGroup").style.display = s === "football" ? "block" : "none";
   $("hbGroup").style.display = s === "handball" ? "block" : "none";
+  $("frGroup").style.display = s === "frisbee" ? "block" : "none";
   $("twGroup").style.display = s === "tug_of_war" ? "block" : "none";
   $("bdGroup").style.display = s === "badminton" ? "block" : "none";
   // badminton is one player against one player: "Name (Institute)" in the two boxes
@@ -260,6 +262,14 @@ function showHandballHint() {
   $("hbHint").className = warn ? "small warn" : "small";
 }
 
+// Frisbee: Boys, Girls and Mix only (the server refuses the others).
+function showFrisbeeHint() {
+  const cat = $("fCat").value;
+  const warn = !!cat && cat !== "boys" && cat !== "girls" && cat !== "mix";
+  $("frHint").textContent = warn ? "Frisbee is only for Student Boys, Student Girls and Mix" : "College rule: point cap 9";
+  $("frHint").className = warn ? "small warn" : "small";
+}
+
 // Badminton: every category except Mix (the server refuses Mix).
 function showBadmintonHint() {
   const warn = $("fCat").value === "mix";
@@ -289,6 +299,7 @@ function showOversHint() {
   showKabaddiHint();
   showFootballHint();
   showHandballHint();
+  showFrisbeeHint();
   showBadmintonHint();
 }
 
@@ -326,11 +337,12 @@ function openForm(m) {
   $("fFree").value = String(c.freeHit);
   $("fBest").value = String(m ? m.bestOf : 3);
   $("fVbBest").value = String(m && m.sport === "volleyball" ? m.config.bestOf : 3);
+  $("fFrCap").value = String(m && m.sport === "frisbee" ? m.config.cap : 9);
   sportChanged();
 
   const locked = !!(m && m.events > 0);
   $("lockNote").style.display = locked ? "block" : "none";
-  for (const id of ["fSport", "fOvers", "fPlayers", "fFree", "fBest", "fVbBest"]) $(id).disabled = locked;
+  for (const id of ["fSport", "fOvers", "fPlayers", "fFree", "fBest", "fVbBest", "fFrCap"]) $(id).disabled = locked;
   showOversHint();                     // an existing match keeps its saved overs; only the hint is shown
 
   const box = $("fScorers");
@@ -383,6 +395,7 @@ function readForm() {
   if (isStream(sport)) body.streamUrl = $("fStream").value.trim();
   if (sport === "table_tennis") body.bestOf = parseInt($("fBest").value, 10);
   if (sport === "volleyball") body.config = { bestOf: parseInt($("fVbBest").value, 10) };
+  if (sport === "frisbee") body.config = { cap: Number($("fFrCap").value) };
   return body;
 }
 

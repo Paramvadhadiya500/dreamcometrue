@@ -123,7 +123,7 @@ test.describe("admin page (today's behaviour)", () => {
     await page.getByRole("button", { name: "+ New match" }).click();
     await expect(page.locator("#formBox")).toBeVisible();
     await expect(page.locator("#lockNote")).toBeHidden();
-    const groups = { cricket: "#crGroup", table_tennis: "#ttGroup", volleyball: "#vbGroup", basketball: "#bbGroup", kabaddi: "#kbGroup", football: "#fbGroup", handball: "#hbGroup", tug_of_war: "#twGroup", badminton: "#bdGroup", simple: null };
+    const groups = { cricket: "#crGroup", table_tennis: "#ttGroup", volleyball: "#vbGroup", basketball: "#bbGroup", kabaddi: "#kbGroup", football: "#fbGroup", handball: "#hbGroup", frisbee: "#frGroup", tug_of_war: "#twGroup", badminton: "#bdGroup", simple: null };
     for (const [sport, shown] of Object.entries(groups)) {
       await page.locator("#fSport").selectOption(sport);
       for (const g of Object.values(groups).filter(Boolean)) {
