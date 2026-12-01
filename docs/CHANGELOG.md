@@ -9,6 +9,15 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Deployed 56715e6 on the server (by hand): Handball
+- **What:** on the server: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose run --rm app node migrate.js`
+  (nothing new: Handball has no migration), `docker compose up -d`. No Redis flush (new sport).
+- **Why:** the user wants Handball live for the event.
+- **Checked:** the user says it works perfectly on the server. NOT checked: Handball with real scorer phones during a real match
+  (part of the mock event, PRE_EVENT_TESTS test 5); the knockout tie rule is still a placeholder (winner buttons).
+- **Undo:** delete any Handball matches in the admin panel (after a backup), then `git checkout e9c4bba` (or revert the 3 Handball
+  commits), `docker compose build`, `docker compose up -d`. No migration to undo.
+
 ## 2026-12-01 - Pushed e9c4bba..56715e6 (Handball); all 4 CI jobs green
 - **What:** `git push` (asked by the user) of `f9496c8`, `fb02732` (changelog only) and the Handball commits `91b3478`, `a200dfe`, `56715e6`.
   NOT deployed yet.
