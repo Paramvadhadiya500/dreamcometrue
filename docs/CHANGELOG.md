@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - New sport: Ultimate Frisbee, part 1 of 3 (engine + server)
+- **What:** new `engines/frisbee.js` (Boys, Girls, Mix): START 1ST / 2ND HALF, GOAL +1, HALF TIME, TIME UP (target becomes
+  highest score + 1, never above the cap), TIMEOUT (1 per team per half, 2-minute countdown from the server time of the entry),
+  remove a wrong goal / timeout, walkover. First team to the point cap wins; no draws. Point cap = match setting, default 9
+  (admin can change it before scoring starts). Wired into `engines/index.js`, `admin.js` (prefix `fr`, Boys/Girls/Mix only,
+  cap locked once scoring started), `engine.js` (no START MATCH), `add-match.js`, `standings.js`, `audit.js`.
+  New `test-frisbee.js`; cases in `test.js` and `test-integration.js` (9i). No migration (uses existing event types; `break` = timeout).
+- **Why:** the user wants Frisbee (college rules of 2026-12-01). The college point cap is NOT clear (rules say 9, their example
+  goes to 11): user said "remind me later", so the cap is editable for now.
+- **Checked:** `node test.js` -> All tests passed. `node test-integration.js` (throwaway test DB) -> All integration tests passed.
+  NOT checked: admin form / scorer page / match page (parts 2 and 3), real phones, the server (not deployed).
+- **Undo:** `git revert <this commit>`. No migration; no server change.
+
 ## 2026-12-01 - Deployed 56715e6 on the server (by hand): Handball
 - **What:** on the server: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose run --rm app node migrate.js`
   (nothing new: Handball has no migration), `docker compose up -d`. No Redis flush (new sport).

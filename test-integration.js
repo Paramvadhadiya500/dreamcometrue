@@ -750,6 +750,40 @@ test("9h. handball: no migration needed, entry times reach the engine (2-min cou
   assert.deepStrictEqual([a.state.status, a.state.winner, a.state.ended], ["finished", "B", "tiebreak"]);
 });
 
+test("9i. frisbee: no migration needed (break = timeout), START 1ST HALF, timeout countdown from entry times, time up, cap", async () => {
+  const match = "it-" + RUN + "-fr";
+  await pool.query("INSERT INTO matches (id, name, sport, config) VALUES ($1, 'Integration fr', 'frisbee', $2)",
+    [match, JSON.stringify({ cap: 9, players: 7 })]);
+  await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ('it_scorer1', $1)", [match]);
+  const s1 = await scorer("it_scorer1");
+  const send = (type, data) => act(s1, match, { id: newId(), type, ...(data ? { data } : {}) });
+  const ok = (a, what) => assert.strictEqual(a.ok, true, what + " must be accepted by the database: " + JSON.stringify(a));
+
+  let a = await send("start");
+  assert.deepStrictEqual([a.ok, a.error], [false, "press START 1ST HALF to start"]);
+  a = await send("goal", { team: "A" });
+  assert.deepStrictEqual([a.ok, a.error], [false, "tap START 1ST HALF first"]);
+  ok(await send("period_start", { period: 1 }), "start half 1");
+  ok(await send("goal", { team: "A", junk: 1 }), "goal");
+  a = await send("break", { team: "B", kind: "x" });
+  ok(a, "timeout");
+  const left = a.state.timeout.leftMs;
+  assert.ok(left > 100000 && left <= 120000, "the countdown uses the real entry times (left " + left + " ms)");
+  assert.ok(Math.abs(a.state.clockAt - Date.now()) < 60000, "clockAt is the server time of the newest entry");
+  a = await send("break", { team: "B" });
+  assert.deepStrictEqual([a.ok, a.error], [false, "Team B already used its timeout this half"]);
+  const stored = await pool.query("SELECT data FROM events WHERE match_id = $1 AND type IN ('goal', 'break') ORDER BY seq", [match]);
+  assert.deepStrictEqual(stored.rows.map((r) => r.data), [{ team: "A" }, { team: "B" }], "cleaned: junk dropped");
+  ok(await send("end_period", { period: 1 }), "half time");
+  ok(await send("period_start", { period: 2 }), "start half 2");
+  a = await send("end_period", { period: 2 });
+  ok(a, "time up");
+  assert.deepStrictEqual([a.state.timeUp, a.state.target, a.state.status], [true, 2, "live"], "1-0 at time up: first to 2");
+  ok(await send("goal", { team: "B" }), "goal B");
+  a = await send("goal", { team: "B" });
+  assert.deepStrictEqual([a.state.status, a.state.winner, a.state.resultText], ["finished", "B", "Team B won 2-1"]);
+});
+
 async function main() {
   const watchdog = setTimeout(() => { console.error("FAIL: integration tests took over 3 minutes"); finish(1); }, 180000);
 

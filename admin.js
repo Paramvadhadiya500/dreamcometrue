@@ -9,6 +9,7 @@ const basketball = require("./engines/basketball");
 const kabaddi = require("./engines/kabaddi");
 const football = require("./engines/football");
 const handball = require("./engines/handball");
+const frisbee = require("./engines/frisbee");
 const badminton = require("./engines/badminton");
 const stream = require("./engines/stream");
 const { buildHistory } = require("./audit");
@@ -40,10 +41,11 @@ const KABADDI_MINUTES = Object.fromEntries(KABADDI_CATEGORIES.map((c) =>
 const FOOTBALL_CATEGORIES = ["boys", "girls"];
 const BADMINTON_CATEGORIES = ["boys", "girls", "male_faculty", "female_faculty"];   // no Mix
 const HANDBALL_CATEGORIES = ["boys", "girls"];
+const FRISBEE_CATEGORIES = ["boys", "girls", "mix"];
 const FOOTBALL_FORMAT = Object.fromEntries(FOOTBALL_CATEGORIES.map((c) =>
   [c, { minutes: football.collegeHalfMinutes(c), players: football.collegePlayers(c) }]));
 
-const SPORT_PREFIX = { cricket: "cr", table_tennis: "tt", volleyball: "vb", basketball: "bb", kabaddi: "kb", football: "fb", tug_of_war: "tw", badminton: "bd", handball: "hb", valorant: "va", bgmi: "bg", simple: "sm" };
+const SPORT_PREFIX = { cricket: "cr", table_tennis: "tt", volleyball: "vb", basketball: "bb", kabaddi: "kb", football: "fb", tug_of_war: "tw", badminton: "bd", handball: "hb", frisbee: "fr", valorant: "va", bgmi: "bg", simple: "sm" };
 
 class Problem extends Error {
   constructor(message, status = 400) {
@@ -94,6 +96,9 @@ function parseMatch(body) {
   }
   if (sport === "handball" && category !== "" && !HANDBALL_CATEGORIES.includes(category)) {
     throw new Problem("handball is only for Boys and Girls");
+  }
+  if (sport === "frisbee" && category !== "" && !FRISBEE_CATEGORIES.includes(category)) {
+    throw new Problem("frisbee is only for Boys, Girls and Mix");
   }
   if (sport === "badminton" && category !== "" && !BADMINTON_CATEGORIES.includes(category)) {
     throw new Problem("badminton is only for Boys, Girls, Male Faculty and Female Faculty");
@@ -182,6 +187,14 @@ function parseMatch(body) {
     // college rule 2, not editable: 2 x 15 min, 7 on court (display only, no clock);
     // knockout from the stage: a level knockout match needs a tie-break winner, a level group match is a draw.
     config = { halfMinutes: handball.collegeHalfMinutes(), players: 7, knockout: handball.isKnockoutStage(stage) };
+  } else if (sport === "frisbee") {
+    // college rule: 7 per side; the admin picks only the point cap (default 9; the college rule is not clear yet:
+    // "cap 9" but its example goes to 11). 40 minutes / half at 20 are only shown on the pages (no clock).
+    const c = body.config && typeof body.config === "object" && !Array.isArray(body.config) ? body.config : {};
+    const d = frisbee.normalizeConfig({});
+    config = { cap: c.cap === undefined || c.cap === null || c.cap === "" ? d.cap : Number(c.cap), players: d.players };
+    const problem = frisbee.checkConfig(config);
+    if (problem) throw new Problem(problem);
   } else if (sport === "badminton") {
     // college rule, not editable: best of 3 games to 15, win by 2, cap 21. Anything the page sends is ignored.
     config = badminton.normalizeConfig({});
@@ -292,7 +305,8 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
               : m.sport === "basketball" ? basketball.normalizeConfig(m.config)
               : m.sport === "kabaddi" ? kabaddi.normalizeConfig(m.config)
               : m.sport === "football" ? football.normalizeConfig(m.config)
-              : m.sport === "handball" ? handball.normalizeConfig(m.config) : {},
+              : m.sport === "handball" ? handball.normalizeConfig(m.config)
+              : m.sport === "frisbee" ? frisbee.normalizeConfig(m.config) : {},
         teamA: m.team_a,
         teamB: m.team_b,
         competition: m.competition,
@@ -381,7 +395,9 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
             // football: same rule (group = draw allowed, knockout = extra time / penalties)
             (m.sport !== "football" || football.normalizeConfig(old.config).knockout === m.config.knockout) &&
             // handball: same rule (group = draw allowed, knockout = tie-break winner)
-            (m.sport !== "handball" || handball.normalizeConfig(old.config).knockout === m.config.knockout);
+            (m.sport !== "handball" || handball.normalizeConfig(old.config).knockout === m.config.knockout) &&
+            // frisbee: the point cap decides who wins, so it must never change under a started match
+            (m.sport !== "frisbee" || JSON.stringify(frisbee.normalizeConfig(old.config)) === JSON.stringify(m.config));
           if (!sameSettings) throw new Problem("scoring has started, so the sport and its settings can no longer be changed", 409);
         }
 

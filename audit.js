@@ -80,6 +80,19 @@ function handballText(e, names) {
   return null;                      // the same words as the other sports
 }
 
+// frisbee actions in words (same wording as the scorer page)
+function frisbeeText(e, names) {
+  const d = e.data && typeof e.data === "object" ? e.data : {};
+  const n = (t) => names[t] || t;
+  if (e.type === "period_start" && (d.period === 1 || d.period === 2)) return "Start " + HB_HALVES[d.period - 1];
+  if (e.type === "end_period" && d.period === 1) return "Half time";
+  if (e.type === "end_period" && d.period === 2) return "Time up (40 min)";
+  if (e.type === "goal") return "GOAL " + n(d.team);
+  if (e.type === "break") return "Timeout " + n(d.team);
+  if (e.type === "remove") return "Remove entry #" + d.seq;
+  return null;                      // the same words as the other sports
+}
+
 function actionText(e, names, sport) {
   if (e.type === START) return "START MATCH (students see it as live)";
   if (sport === "kabaddi") {
@@ -92,6 +105,10 @@ function actionText(e, names, sport) {
   }
   if (sport === "handball") {
     const t = handballText(e, names);
+    if (t) return t;
+  }
+  if (sport === "frisbee") {
+    const t = frisbeeText(e, names);
     if (t) return t;
   }
   if (sport === "tug_of_war" && e.type === "point") {

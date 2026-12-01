@@ -1146,6 +1146,9 @@ require("./test-badminton")();
 // ======================= Handball (IHF + college: goals, warnings, 2-minute suspensions, red cards) =======================
 require("./test-handball")();
 
+// ======================= Frisbee (college: point cap, half time, time up = highest + 1, 1 timeout per half) =======================
+require("./test-frisbee")();
+
 // ======================= Startup guard: JWT_SECRET =======================
 const { checkJwtSecret, DEV_SECRET } = require("./config");
 {
@@ -1455,6 +1458,20 @@ const { createQueue } = require("./public/queue");
     "Throw-off: 1st half", "GOAL CSE", "Warning (yellow) ECE #5 Ravi", "2 min suspension ECE #6", "Red card (disqualified) CSE #7",
     "Remove entry #2", "End 1st half"]);
   assert.deepStrictEqual([hh[2].after, hh[6].after, hh[7].after], ["CSE 1-0 ECE (H1)", "CSE 0-0 ECE (H1)", "CSE 0-0 ECE (half time)"]);
+
+  // frisbee: every action in words, and the score after it
+  const frList = [{ type: "period_start", data: { period: 1 } },                                 // 1
+    { type: "goal", data: { team: "A" } },                                                      // 2
+    { type: "break", data: { team: "B" } },                                                     // 3
+    { type: "end_period", data: { period: 1 } },                                                // 4
+    { type: "period_start", data: { period: 2 } },                                              // 5
+    { type: "end_period", data: { period: 2 } },                                                // 6
+    { type: "remove", data: { seq: 2 } }];                                                      // 7
+  const fh = bySeq(hist("frisbee", frList.map((e, i) => ({ ...e, seq: String(i + 1) })), { config: { cap: 9, players: 7 } }));
+  assert.deepStrictEqual(Object.values(fh).sort((a, b) => a.seq - b.seq).map((r) => r.text), [
+    "Start 1st half", "GOAL CSE", "Timeout ECE", "Half time", "Start 2nd half", "Time up (40 min)", "Remove entry #2"]);
+  assert.deepStrictEqual([fh[2].after, fh[4].after, fh[6].after, fh[7].after],
+    ["CSE 1-0 ECE (H1)", "CSE 1-0 ECE (half time)", "CSE 1-0 ECE (time up, first to 2)", "CSE 0-0 ECE (time up, first to 1)"]);
 
   // table tennis: a point has no value
   const h5 =hist("table_tennis", [{ type: "point", team: "A" }]);
@@ -1912,6 +1929,16 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(parseMatch(hbBody({ category: "" })).config.halfMinutes, 15, "scripts may leave the category empty");
   for (const category of ["male_faculty", "female_faculty", "mix"]) {
     assert.match(problem(hbBody({ category })), /handball is only for Boys and Girls/);
+  }
+  // frisbee: Boys, Girls and Mix; the admin picks the point cap (default 9), 7 per side
+  const frBody = (o) => ({ sport: "frisbee", teamA: "CSE", teamB: "ME", category: "mix", stage: "group", ...o });
+  assert.deepStrictEqual(parseMatch(frBody({})).config, { cap: 9, players: 7 });
+  assert.deepStrictEqual(parseMatch(frBody({ category: "boys", config: { cap: 13, players: 3 } })).config, { cap: 13, players: 7 });
+  assert.deepStrictEqual(parseMatch(frBody({ category: "girls", config: { cap: "11" } })).config, { cap: 11, players: 7 }, "a number typed in the form");
+  assert.match(problem(frBody({ config: { cap: 0 } })), /point cap must be a whole number from 1 to 25/);
+  assert.match(problem(frBody({ config: { cap: "x" } })), /point cap/);
+  for (const category of ["male_faculty", "female_faculty"]) {
+    assert.match(problem(frBody({ category })), /frisbee is only for Boys, Girls and Mix/);
   }
   // bad values are refused
   assert.match(problem(crBody({ category: "staff" })), /category/);
