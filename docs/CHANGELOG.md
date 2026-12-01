@@ -9,6 +9,12 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Deployed d102844 on the server (by hand): Tug of War
+- **What:** deploy of `d102844` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` (no new migration), `docker compose up -d`). No Redis flush.
+- **Checked:** the user reports it is deployed and works fine. (Claude did not see the server output.)
+- **NOT checked:** a full Tug of War match with real scorer phones (part of the mock event, PRE_EVENT_TESTS test 5).
+- **Undo:** delete any Tug of War matches in the admin panel first, then `git revert d102844`, `docker compose build`, `docker compose up -d`.
+
 ## 2026-12-01 - Pushed 8345a75..d102844 (Tug of War + 2 changelog commits); all 4 CI jobs green
 - **What:** `git push` of `3c141cc`, `897c64c` (changelog: SSH rule, CloudWatch alarm) and `d102844` (Tug of War). NOT deployed yet.
 - **Checked:** GitHub Actions run 46642656941 for `d102844`: success; `unit`, `integration`, `image` and `e2e` all green (read from the GitHub API).
