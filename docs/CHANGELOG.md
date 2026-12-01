@@ -9,6 +9,12 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Deployed e9c4bba on the server (by hand): Badminton
+- **What:** deploy of `e9c4bba` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` (nothing new), `docker compose up -d`). No Redis flush.
+- **Checked:** the user reports it works fine. (Claude did not see the server output.)
+- **NOT checked:** Badminton with real scorer phones during a real match (part of the mock event, PRE_EVENT_TESTS test 5).
+- **Undo:** delete any Badminton matches in the admin panel (after a backup), then `git revert e9c4bba`, `docker compose build`, `docker compose up -d`. No migration to undo.
+
 ## 2026-12-01 - Pushed 5944456..e9c4bba (Badminton); all 4 CI jobs green
 - **What:** `git push` (asked by the user) of `e0b70fc`, `9b1e145` (changelog only) and `e9c4bba` (new sport Badminton). The user confirmed the cap of 21 before the commit. NOT deployed yet.
 - **Checked:** GitHub Actions run 46693211401 for `e9c4bba`: success; `unit`, `integration`, `image` and `e2e` all green (read from the GitHub API).
