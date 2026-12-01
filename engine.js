@@ -60,4 +60,30 @@ function canUndo(events) {
     return effectivePoints(events).some((e) => !NOT_UNDOABLE.has(e.type));
 }
 
-module.exports = { computeTableTennis, effectivePoints, canUndo, NOT_UNDOABLE };
+// ---- START MATCH (optional, every sport except cricket and football) ----
+// "start" = the scorer pressed START MATCH before the first score: students see the match as LIVE (0-0).
+// It never changes a score, so the sport engines never see it (scoringEvents removes it).
+// UNDO takes it back like any other entry: then the match is "not started" again.
+// Cricket has the toss and football has KICK-OFF for the same job, so there the server refuses it.
+const START = "start";
+const NO_START_BUTTON = { cricket: "record the toss to start", football: "press KICK-OFF to start" };
+
+// the entries the sport engine computes the score from (after undo, without START MATCH)
+function scoringEvents(events) {
+    return effectivePoints(events).filter((e) => e.type !== START);
+}
+
+// true when the match has begun: at least one entry still counts (START MATCH, a score, a toss, ...).
+// Everything undone again = not started.
+function hasStarted(events) {
+    return effectivePoints(events).length > 0;
+}
+
+// why START MATCH is refused now, or null when it is allowed
+function startProblem(sport, events) {
+    if (NO_START_BUTTON[sport]) return NO_START_BUTTON[sport];
+    if (hasStarted(events)) return "match already started";
+    return null;
+}
+
+module.exports = { computeTableTennis, effectivePoints, canUndo, NOT_UNDOABLE, START, scoringEvents, hasStarted, startProblem };

@@ -1895,6 +1895,82 @@ const { createQueue } = require("./public/queue");
   clock += 1; await check();
   assert.strictEqual(calls, 2, "checked again after 2 s");
 
+  // ---------- START MATCH (optional) and "Starting soon" ----------
+  {
+    const { scoringEvents, hasStarted, startProblem, effectivePoints: eff, canUndo: cu } = require("./engine");
+    const R = (list) => list.map((e, i) => ({ seq: String(i + 1), type: e.type, team: e.team || null, value: e.value === undefined ? null : e.value, data: e.data || null }));
+    const start = { type: "start" }, undo = { type: "undo" }, pA = { type: "point", team: "A", value: 1 };
+
+    // started / not started
+    assert.strictEqual(hasStarted([]), false, "no entries: not started");
+    assert.strictEqual(hasStarted(R([start])), true, "START MATCH: started");
+    assert.strictEqual(hasStarted(R([start, undo])), false, "START undone: not started again");
+    assert.strictEqual(hasStarted(R([pA])), true, "a score without START: started (START is optional)");
+    assert.strictEqual(hasStarted(R([pA, undo])), false, "the only score undone: not started");
+    assert.strictEqual(hasStarted(R([{ type: "raid_start", data: { team: "A" } }])), true, "kabaddi raid started: started");
+    assert.strictEqual(cu(R([start])), true, "UNDO can take START back");
+    // UNDO after START + a score takes the score back first, then START
+    assert.deepStrictEqual(eff(R([start, pA, undo])).map((e) => e.type), ["start"]);
+    assert.deepStrictEqual(eff(R([start, pA, undo, undo])).map((e) => e.type), []);
+
+    // when the server accepts START
+    assert.strictEqual(startProblem("basketball", []), null);
+    assert.strictEqual(startProblem("basketball", R([start, undo])), null, "again after UNDO");
+    assert.strictEqual(startProblem("basketball", R([start])), "match already started", "never twice");
+    assert.strictEqual(startProblem("simple", R([pA])), "match already started", "not after the first score");
+    assert.strictEqual(startProblem("cricket", []), "record the toss to start");
+    assert.strictEqual(startProblem("football", []), "press KICK-OFF to start");
+
+    // the engines never see START: every sport's state is the same with and without it
+    const samples = {
+      simple: [pA], table_tennis: [pA], volleyball: [pA], basketball: [{ type: "point", team: "B", value: 3 }],
+      tug_of_war: [{ type: "point", team: "A", data: { pull: 1 } }],
+      kabaddi: [{ type: "raid", data: { team: "A", out: 1, bonus: false, caught: false } }],
+    };
+    for (const [sport, list] of Object.entries(samples)) {
+      const eng = getEngine(sport);
+      const m = { config: {}, best_of: 3 };
+      assert.deepStrictEqual(eng.compute(scoringEvents(R([start, ...list])), m), eng.compute(scoringEvents(R(list)), m), sport + ": START changes nothing");
+      assert.deepStrictEqual(eng.compute(scoringEvents(R([start])), m), eng.compute([], m), sport + ": START alone = empty state");
+      assert.strictEqual(eng.validate(list[0], eng.compute(scoringEvents(R([start])), m)), null, sport + ": the first score is allowed after START");
+    }
+
+    // home page status
+    const { homeStatus } = require("./home");
+    const now = Date.parse("2026-12-01T13:25:00.000Z");          // 6:55 pm in India
+    const due = "2026-12-01T13:25:00.000Z", later = "2026-12-01T14:00:00.000Z";
+    const hs = (o) => homeStatus({ hasEvents: false, state: null, startTime: null, now, ...o });
+    assert.strictEqual(hs({}), "upcoming", "no time, nothing entered");
+    assert.strictEqual(hs({ startTime: later }), "upcoming", "time not come yet");
+    assert.strictEqual(hs({ startTime: due }), "soon", "6:55 pm reached, scorer not begun: Starting soon (not LIVE)");
+    assert.strictEqual(hs({ startTime: new Date(due) }), "soon", "a Date from the database works too");
+    assert.strictEqual(hs({ startTime: "2026-11-30T10:00:00.000Z" }), "soon", "never changes by itself: still soon a day later");
+    assert.strictEqual(hs({ hasEvents: true, state: { status: "live", started: true }, startTime: due }), "live", "START or a score: LIVE");
+    assert.strictEqual(hs({ hasEvents: true, state: { status: "live", started: true }, startTime: later }), "live", "early start: LIVE");
+    assert.strictEqual(hs({ hasEvents: true, state: { status: "live", started: false }, startTime: due }), "soon", "START undone: back to soon");
+    assert.strictEqual(hs({ hasEvents: true, state: { status: "live", started: false }, startTime: later }), "upcoming", "START undone early: upcoming");
+    assert.strictEqual(hs({ hasEvents: true, state: { status: "live" } }), "live", "old cached state without 'started': live, as before");
+    assert.strictEqual(hs({ hasEvents: true, state: null }), "live", "state could not be read: live, as before");
+    assert.strictEqual(hs({ hasEvents: true, state: { status: "finished", started: true } }), "finished");
+
+    // match page pill
+    const { statusPill } = require("./public/js/match-logic");
+    assert.strictEqual(statusPill({ status: "live", started: false }).text, "NOT STARTED YET");
+    assert.strictEqual(statusPill({ status: "live", started: true }).text, "LIVE");
+    assert.strictEqual(statusPill({ status: "live" }).text, "LIVE", "older state: LIVE");
+    assert.strictEqual(statusPill({ status: "finished", started: true }).cls, "pill finished");
+
+    // admin: live check and score history
+    const { matchIsLive } = require("./admin");
+    assert.strictEqual(matchIsLive({ sport: "basketball", config: {} }, R([start])), true, "START: live for the admin too");
+    const { buildHistory } = require("./audit");
+    const ev = R([start, pA, undo]).map((e) => ({ ...e, by_user: "rahul", created_at: "2026-12-01T13:25:00.000Z" }));
+    const h = buildHistory({ sport: "simple", team_a: "CSE", team_b: "ECE" }, ev, getEngine("simple"));
+    assert.strictEqual(h.rows[2].text, "START MATCH (students see it as live)");
+    assert.strictEqual(h.rows[2].undone, false, "the UNDO took back the point, not START");
+    assert.strictEqual(h.rows[0].text, "UNDO (cancels: +1 for CSE)");
+  }
+
   // ---------- the scorer page itself (public/scorer.html + public/queue.js), with a fake page and socket ----------
   await require("./test-scorer-page")();
 

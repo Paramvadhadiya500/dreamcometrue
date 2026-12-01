@@ -7,7 +7,7 @@ const { createAdapter } = require("@socket.io/redis-adapter");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const pool = require("./db");
-const { effectivePoints, canUndo } = require("./engine");
+const { canUndo, START, scoringEvents, hasStarted, startProblem } = require("./engine");
 const { getEngine } = require("./engines");
 const { createHome } = require("./home");
 const { competitionOf } = require("./standings");
@@ -100,10 +100,12 @@ function teamNames(match) {
 function buildState(match, events) {
   const engine = getEngine(match.sport);
   if (!engine) throw new Error("unknown sport: " + match.sport);
-  const s = engine.compute(effectivePoints(events), match);
+  const s = engine.compute(scoringEvents(events), match);         // START MATCH is not a score: the engine never sees it
   const last = events.length ? Number(events[events.length - 1].seq) : 0;
   const names = teamNames(match);
-  const state = { matchId: match.id, name: match.name, sport: match.sport, teamA: names.A, teamB: names.B, ...s, version: last };
+  // started: false = nothing counts yet (no entry, or all of them undone): pages show "not started", not LIVE
+  const state = { matchId: match.id, name: match.name, sport: match.sport, teamA: names.A, teamB: names.B, ...s, version: last,
+                  started: hasStarted(events) };
   // the cricket engine writes "Team A won by ..."; show the real team names instead
   if (typeof state.resultText === "string") {
     state.resultText = state.resultText.replace(/\bTeam ([AB])\b/g, (_, t) => names[t]);
@@ -193,6 +195,9 @@ async function applyAction({ id, matchId, type, team, value, data }, username) {
 
     if (type === "undo") {
       if (!canUndo(ev.rows)) return await fail("nothing to undo");
+    } else if (type === START) {
+      const problem = startProblem(m.rows[0].sport, ev.rows);   // only before the first entry; not cricket / football
+      if (problem) return await fail(problem);
     } else {
       const problem = engine.validate({ type, team, value, data }, state);   // the sport's own rules
       if (problem) return await fail(problem);
@@ -201,7 +206,7 @@ async function applyAction({ id, matchId, type, team, value, data }, username) {
     const savedTeam = type === "point" ? team : null;
     const savedValue = type === "point" && Number.isInteger(value) ? value : null;
     // only the engine's cleaned copy is stored, never the raw input from the phone
-    const savedData = type !== "undo" && engine.clean ? engine.clean({ type, team, value, data }) || null : null;
+    const savedData = type !== "undo" && type !== START && engine.clean ? engine.clean({ type, team, value, data }) || null : null;
     const ins = await client.query(
       "INSERT INTO events (id, match_id, type, team, value, data, by_user) VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING seq",
       [id, matchId, type, savedTeam, savedValue, savedData ? JSON.stringify(savedData) : null, username]

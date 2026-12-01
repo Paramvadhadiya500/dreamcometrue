@@ -999,5 +999,62 @@ const blockedTest = (async () => {
   ok("tug of war: pull buttons, question, pull number, double tap lock, offline, deciding pull, finish");
 }
 
+// ---- START MATCH: optional button before the first entry (not cricket, not football) ----
+{
+  const { getEngine } = require("./engines");
+  const { scoringEvents, hasStarted } = require("./engine");
+  const shown = (w, id) => w.el(id).style.display === "block";
+  const rows = (list) => list.map((e, i) => ({ seq: String(i + 1), type: e.type, team: e.team || null, value: e.value === undefined ? null : e.value, data: e.data || null }));
+  // the same state as buildState in server.js makes
+  const st = (sport, list) => ({ matchId: "m1", name: "Match 1", sport, teamA: "CSE", teamB: "ECE",
+    ...getEngine(sport).compute(scoringEvents(rows(list)), { config: {}, best_of: 3 }), version: list.length, started: hasStarted(rows(list)) });
+
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(st("basketball", []));
+  assert.ok(shown(w, "startBox"), "basketball, nothing entered: START MATCH shown");
+  assert.strictEqual(w.el("status").textContent, "NOT STARTED YET");
+  w.ctx.startClicked();
+  assert.strictEqual(w.sent.length, 1);
+  assert.strictEqual(w.sent[0].payload.type, "start");
+  assert.ok(!shown(w, "startBox"), "hidden at once while it waits on the phone");
+  w.ctx.startClicked();
+  assert.strictEqual(w.el("pending").textContent, "1 entry waiting to be sent", "a second tap adds nothing");
+  w.ack({ ok: true, state: {} });
+  w.ctx.showState(st("basketball", [{ type: "start" }]));
+  assert.ok(!shown(w, "startBox"), "started: no button");
+  assert.strictEqual(w.el("status").textContent, "LIVE");
+  w.ctx.showState(st("basketball", [{ type: "start" }, { type: "undo" }]));
+  assert.ok(shown(w, "startBox"), "START undone: the button is back");
+  assert.strictEqual(w.el("status").textContent, "NOT STARTED YET");
+  w.ctx.showState(st("basketball", [{ type: "point", team: "A", value: 2 }]));
+  assert.ok(!shown(w, "startBox"), "scoring without START also starts the match (START is optional)");
+
+  // an UNDO still waiting on the phone takes back the waiting START: the button comes back
+  w.disconnect();
+  w.ctx.showState(st("volleyball", []));
+  w.ctx.startClicked();
+  assert.ok(!shown(w, "startBox"));
+  w.ctx.act("undo");
+  assert.ok(shown(w, "startBox"), "START + UNDO both waiting: nothing counts, button shown");
+
+  for (const sport of ["cricket", "football"]) {
+    w.ctx.showState(st(sport, []));
+    assert.ok(!shown(w, "startBox"), sport + ": no START MATCH (toss / KICK-OFF does it)");
+  }
+  for (const sport of ["table_tennis", "simple", "kabaddi", "tug_of_war"]) {
+    w.ctx.showState(st(sport, []));
+    assert.ok(shown(w, "startBox"), sport + ": START MATCH shown");
+  }
+  w.ctx.showState({ ...st("simple", []), status: "finished" });
+  assert.ok(!shown(w, "startBox"), "finished: no button");
+  w.ctx.showState({ ...st("simple", []), started: undefined });
+  assert.ok(!shown(w, "startBox"), "state from an older server (no 'started'): no button");
+  assert.ok(w.ctx.entryText({ matchId: "m1", type: "start" }).endsWith("START MATCH"));
+  w.el("match").onchange();
+  assert.ok(!shown(w, "startBox"), "another match chosen: hidden until its state arrives");
+  ok("START MATCH: shown before the first entry, hidden while waiting, back after UNDO, not for cricket / football");
+}
+
 await blockedTest;
 };

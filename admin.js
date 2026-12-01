@@ -11,7 +11,7 @@ const football = require("./engines/football");
 const { buildHistory } = require("./audit");
 const { CATEGORIES, STAGES } = require("./categories");
 const { competitionOf } = require("./standings");
-const { effectivePoints } = require("./engine");
+const { scoringEvents } = require("./engine");
 
 const CRICKET_CATEGORIES = Object.keys(cricket.COLLEGE_OVERS);   // boys, girls, male_faculty
 
@@ -174,7 +174,7 @@ function matchIsLive(match, events) {
   const engine = getEngine(match.sport);
   if (!engine) return true;
   try {
-    return engine.compute(effectivePoints(events), match).status !== "finished";
+    return engine.compute(scoringEvents(events), match).status !== "finished";   // without START MATCH, like buildState
   } catch (e) {
     return true;
   }

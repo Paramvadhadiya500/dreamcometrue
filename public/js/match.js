@@ -120,8 +120,9 @@ socket.on("score:update", (s) => {
   document.title = s.name;
   $("board").hidden = false;
   const finished = s.status === "finished";
-  $("status").textContent = finished ? "FINISHED" : "LIVE";
-  $("status").className = "pill " + (finished ? "finished" : "live");
+  const pill = MatchLogic.statusPill(s);            // FINISHED / LIVE / NOT STARTED YET
+  $("status").textContent = pill.text;
+  $("status").className = pill.cls;
   $("result").textContent = finished ? resultText(s) : "";
   $("result").hidden = !finished;
 

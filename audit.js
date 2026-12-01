@@ -1,7 +1,7 @@
 // Score history for the admin page: every scoring action of one match, in plain words, with who did it,
 // when the server saved it, whether it was undone, and the score right after it.
 // Pure: no database. admin.js reads the rows and calls buildHistory().
-const { effectivePoints, NOT_UNDOABLE } = require("./engine");
+const { scoringEvents, NOT_UNDOABLE, START } = require("./engine");
 
 const KIND_NAMES = { bowled: "Bowled", caught: "Caught", lbw: "LBW", stumped: "Stumped", runout: "Run out", hitwicket: "Hit wicket" };
 
@@ -66,6 +66,7 @@ function footballText(e, names) {
 }
 
 function actionText(e, names, sport) {
+  if (e.type === START) return "START MATCH (students see it as live)";
   if (sport === "kabaddi") {
     const t = kabaddiText(e, names);
     if (t) return t;
@@ -131,7 +132,7 @@ function buildHistory(match, events, engine) {
 
     prefix.push(e);
     try {
-      row.after = engine.headline(engine.compute(effectivePoints(prefix), match), names);
+      row.after = engine.headline(engine.compute(scoringEvents(prefix), match), names);
     } catch (err) {
       row.after = null;             // a broken old row must not break the whole page
     }

@@ -6,6 +6,14 @@
   function teamName(s, t) { return (t === "A" ? s.teamA : s.teamB) || "Team " + t; }
 
   // One short sentence a screen reader reads out when the score changes.
+  // The pill at the top of the match page: FINISHED, LIVE, or NOT STARTED YET (no entry counts yet: the scorer has
+  // not pressed START MATCH / the toss / KICK-OFF or scored). A state without "started" (older server) shows LIVE.
+  function statusPill(s) {
+    if (s.status === "finished") return { text: "FINISHED", cls: "pill finished" };
+    if (s.started === false) return { text: "NOT STARTED YET", cls: "pill notstarted" };
+    return { text: "LIVE", cls: "pill live" };
+  }
+
   function scoreSentence(s) {
     var A = teamName(s, "A"), B = teamName(s, "B");
     var text;
@@ -328,7 +336,7 @@
     return line;
   }
 
-  var api = { scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
+  var api = { statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

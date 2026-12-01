@@ -589,6 +589,63 @@ test("10. SIGTERM (what Docker sends on stop/restart): the server closes cleanly
 });
 
 // ---------- run ----------
+test("9f. START MATCH: stored (migration 011), never twice, UNDO takes it back; home page soon -> live -> soon", async () => {
+  const match = "it-" + RUN + "-start";
+  await pool.query("INSERT INTO matches (id, name, sport, team_a, team_b, start_time) VALUES ($1, 'Integration start', 'basketball', 'CSE', 'ECE', now() - interval '5 minutes')", [match]);
+  await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ('it_scorer1', $1)", [match]);
+  try {
+    await startCase(match);
+  } finally {
+    // the only test match WITH a start time: remove it, or it would sit first on the Schedule tab of later e2e runs
+    // that use the same test database (wide-screen.spec.js expects its own 2 cards first)
+    await pool.query("DELETE FROM events WHERE match_id = $1", [match]);
+    await pool.query("DELETE FROM match_scorers WHERE match_id = $1", [match]);
+    await pool.query("DELETE FROM matches WHERE id = $1", [match]);
+  }
+});
+
+async function startCase(match) {
+  const s1 = await scorer("it_scorer1");
+  const v = await viewer(match);
+  assert.strictEqual(v.state.started, false, "nothing entered: not started");
+  // the home list is rebuilt at most every 3 s: ask until it shows the wanted status (8 s at most)
+  const homeStatus = async (want) => {
+    let got;
+    for (let i = 0; i < 40; i++) {
+      got = (await getJson("/api/home")).body.matches.find((m) => m.id === match);
+      if (got && got.status === want) return got;
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    assert.fail("home status of " + match + ": wanted " + want + ", got " + (got && got.status));
+  };
+  await homeStatus("soon");
+
+  let a = await act(s1, match, { id: newId(), type: "start", data: { junk: "x" } });
+  assert.strictEqual(a.ok, true, "START must be accepted by the database: " + JSON.stringify(a));
+  assert.deepStrictEqual([a.state.started, a.state.scoreA, a.state.scoreB, a.state.status], [true, 0, 0, "live"]);
+  const row = await pool.query("SELECT type, team, value, data FROM events WHERE match_id = $1", [match]);
+  assert.deepStrictEqual(row.rows, [{ type: "start", team: null, value: null, data: null }], "stored with nothing from the phone");
+  const live = await homeStatus("live");
+  assert.ok(live.headline.includes("0"), "LIVE card shows the 0-0 score line: " + live.headline);
+
+  a = await act(s1, match, { id: newId(), type: "start" });
+  assert.deepStrictEqual([a.ok, a.error], [false, "match already started"], "a second START is refused");
+  a = await act(s1, match, { id: newId(), type: "undo" });
+  assert.deepStrictEqual([a.ok, a.state.started], [true, false], "UNDO takes START back");
+  await homeStatus("soon");
+  a = await act(s1, match, { id: newId(), type: "point", team: "A", value: 2 });
+  assert.deepStrictEqual([a.ok, a.state.started, a.state.scoreA], [true, true, 2], "scoring without START also starts it");
+  await homeStatus("live");
+  a = await act(s1, match, { id: newId(), type: "start" });
+  assert.deepStrictEqual([a.ok, a.error], [false, "match already started"], "no START after the first score");
+
+  const cr = await addMatch("startcr", ["it_scorer1"]);
+  await pool.query("UPDATE matches SET sport = 'cricket' WHERE id = $1", [cr]);
+  a = await act(s1, cr, { id: newId(), type: "start" });
+  assert.deepStrictEqual([a.ok, a.error], [false, "record the toss to start"], "cricket: the toss does it");
+  assert.strictEqual(await eventsOf(cr), 0);
+}
+
 async function main() {
   const watchdog = setTimeout(() => { console.error("FAIL: integration tests took over 3 minutes"); finish(1); }, 180000);
 

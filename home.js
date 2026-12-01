@@ -15,6 +15,23 @@ function makePacket(object) {
   };
 }
 
+// Status of a match on the home page:
+//   "upcoming" = not started, its time has not come yet (or no time is set)
+//   "soon"     = not started, but its time has come ("Starting soon"): never LIVE before the scorer begins,
+//                because a match often starts late. It stays "soon" until the scorer begins (the admin deletes
+//                or moves a match that never happens).
+//   "live"     = the scorer began: START MATCH or any score (and not everything undone again)
+//   "finished" = the state says so
+// hasEvents: the database has events for it; state: its state (null if it could not be read); now: ms.
+function homeStatus({ hasEvents, state, startTime, now }) {
+  if (hasEvents) {
+    if (!state) return "live";                                 // cannot tell: as before START MATCH existed
+    if (state.status === "finished") return "finished";
+    if (state.started !== false) return "live";               // an old cached state has no "started": live, as before
+  }
+  return startTime && new Date(startTime).getTime() <= now ? "soon" : "upcoming";
+}
+
 function createHome({ pool, getState, getEngine }) {
   const TTL = 3000;
   let cache = { at: 0, promise: null };
@@ -29,6 +46,7 @@ function createHome({ pool, getState, getEngine }) {
     );
 
     const forStandings = [];
+    const now = Date.now();
     const matches = await Promise.all(
       r.rows.map(async (m) => {
         const hasTeams = m.team_a.trim() !== "" && m.team_b.trim() !== "";
@@ -36,25 +54,23 @@ function createHome({ pool, getState, getEngine }) {
         const engine = getEngine(m.sport);
         const competition = competitionOf(m);
 
-        let status = "upcoming";
         let headline = "";
         let resultText = "";
         let result = null;
+        let state = null;
 
         if (m.started) {
-          status = "live";
-          let state = null;
           try { state = await getState(m.id); } catch (e) { console.error("home: state failed for", m.id, e.message); }
-          if (state && engine) {
-            result = engine.result ? engine.result(state) : null;
-            headline = engine.headline ? engine.headline(state, names) : "";
-            if (state.status === "finished") {
-              status = "finished";
-              if (state.resultText) resultText = state.resultText;
-              else if (result && (result.winner === "A" || result.winner === "B")) resultText = names[result.winner] + " won";
-              else if (result && result.winner === "draw") resultText = "Draw";
-              else resultText = "No result";
-            }
+        }
+        const status = homeStatus({ hasEvents: m.started, state, startTime: m.start_time, now });
+        if ((status === "live" || status === "finished") && state && engine) {
+          result = engine.result ? engine.result(state) : null;
+          headline = engine.headline ? engine.headline(state, names) : "";
+          if (status === "finished") {
+            if (state.resultText) resultText = state.resultText;
+            else if (result && (result.winner === "A" || result.winner === "B")) resultText = names[result.winner] + " won";
+            else if (result && result.winner === "draw") resultText = "Draw";
+            else resultText = "No result";
           }
         }
 
@@ -101,4 +117,4 @@ function createHome({ pool, getState, getEngine }) {
   return { get, invalidate };
 }
 
-module.exports = { createHome };
+module.exports = { createHome, homeStatus };

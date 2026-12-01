@@ -17,11 +17,13 @@ main { padding: 0 12px 24px; }
 a.card { display: block; background: var(--surface); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; text-decoration: none; color: inherit; border-left: 5px solid var(--upcoming); box-shadow: var(--shadow); }
 a.card.live { border-left-color: var(--live); }
 a.card.finished { border-left-color: var(--done); }
+a.card.soon { border-left-color: var(--note); }   /* time has come, the scorer has not begun yet */
 .teams { font-weight: bold; font-size: 17px; margin-top: 2px; }
 .headline { margin-top: 4px; }
 .result { margin-top: 4px; font-weight: bold; color: var(--result); }
 .small { font-size: 14px; }
 .liveTag { color: var(--live); font-weight: bold; }
+.soonTag { color: var(--note); font-weight: bold; }   /* "STARTING SOON": same orange as the problem bar, 4.5 : 1 in both themes */
 h2.day { font-size: 16px; margin: 18px 0 0; color: var(--heading-muted); }
 h2.comp { font-size: 18px; margin: 18px 0 6px; }
 table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: var(--radius); overflow: hidden; }

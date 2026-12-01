@@ -83,6 +83,8 @@
   #twControls #twWinA, #twControls #twWinB { width: 92%; font-size: 26px; font-weight: bold; padding: 22px 8px; margin: 6px 2%; overflow-wrap: anywhere; }
   #twControls #twWinA:disabled, #twControls #twWinB:disabled { opacity: 0.45; }
   #twPull { font-size: 20px; }
+  /* START MATCH (optional): before the first entry, every sport except cricket (toss) and football (KICK-OFF) */
+  #startBtn { width: 92%; background: #cfc; font-weight: bold; }
   #fbFixList button { font-size: 16px; padding: 10px; margin: 4px 0; width: 100%; background: #fdd; text-align: left; overflow-wrap: anywhere; }
 </style>
 
@@ -170,6 +172,11 @@
       <button onclick="discardOthers()">Discard</button>
     </div>
     <p id="err" class="err"></p>
+  </div>
+
+  <div id="startBox" style="display:none">
+    <button id="startBtn" onclick="startClicked()">START MATCH</button>
+    <div class="hint">Optional. Students see the match as LIVE (0-0) at once. You can also just start scoring. Pressed by mistake? Press UNDO.</div>
   </div>
 
   <div id="ttControls" style="display:none">
@@ -459,6 +466,20 @@
     $("err").textContent = r.ok ? "" : "Not sent: 500 entries are already waiting. Wait for the network.";
     render();
     if (r.ok) flush();
+  }
+
+  // ---------- START MATCH (optional; cricket has the toss, football has KICK-OFF) ----------
+  // Shown before anything counts (state.started false) and while nothing of this match waits on the phone,
+  // so a second tap or a tap after the first score cannot send it (the server refuses it anyway).
+  const NO_START_BUTTON = ["cricket", "football"];
+  function startVisible(s) {
+    return !!s && !NO_START_BUTTON.includes(s.sport) && s.status !== "finished" && s.started === false &&
+      waitingItems(s.matchId).length === 0;
+  }
+  function updateStartUI() { $("startBox").style.display = startVisible(lastState) ? "block" : "none"; }
+  function startClicked() {
+    if (!startVisible(lastState)) return;
+    act("start");                               // act() -> render() hides the button at once
   }
 
   function finishMatch() {
@@ -1160,6 +1181,7 @@
       else if (x.type === "court" && x.data) t = "Players on court for team " + x.data.team + ": " + (x.data.change > 0 ? "+1" : "-1");
       else if (x.type === "break" && x.data) t = x.data.kind === "timeout" ? "Break: timeout team " + x.data.team : x.data.kind === "other" ? "Break: " + x.data.text : "Break over";
       else if (x.type === "undo") t = "UNDO";
+      else if (x.type === "start") t = "START MATCH";
       else if (x.type === "finish") t = "Finish match" + (x.data && x.data.winner ? " (team " + x.data.winner + " wins)" : "");
       else if (x.type === "end_innings") t = "End innings";
       else if (x.type === "end_period") t = "End quarter / overtime";
@@ -1405,6 +1427,7 @@
     updateKabaddiUI();                                         // END HALF, and the raid limits while entries wait
     updateFootballUI();                                        // KICK-OFF / END HALF / shootout turn while entries wait
     updateTugOfWarUI();                                        // the pull number while pull results wait on the phone
+    updateStartUI();                                           // START MATCH hides while it (or any entry) waits on the phone
   }
 
   function join() { if (socket && sel.value) socket.emit("join-match", sel.value); }
@@ -1413,7 +1436,7 @@
   const shortName = (name) => (name.length > 14 ? name.slice(0, 13) + "\u2026" : name);
 
   function statusText(s) {
-    if (s.status !== "finished") return "LIVE";
+    if (s.status !== "finished") return s.started === false ? "NOT STARTED YET" : "LIVE";
     if (s.resultText) return "FINISHED. " + s.resultText;
     return "FINISHED. " + (s.winner === "draw" ? "Draw" : teamName(s, s.winner) + " won");
   }
@@ -1577,10 +1600,11 @@
       $("sB").textContent = s.scoreB;
     }
     $("status").textContent = statusText(s);
+    updateStartUI();
   }
 
   function hideAllViews() {
-    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "twControls", "crToss", "crControls", "undoRow"]) {
+    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "twControls", "crToss", "crControls", "undoRow", "startBox"]) {
       $(id).style.display = "none";
     }
   }

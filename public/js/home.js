@@ -31,12 +31,15 @@ function card(m) {
   const top = el("div", undefined, "small");
   top.appendChild(document.createTextNode(m.competition + (m.stageLabel ? " \u00b7 " + m.stageLabel : "") + " \u00b7 "));
   if (m.status === "live") top.appendChild(el("span", "LIVE", "liveTag"));
-  else top.appendChild(document.createTextNode(m.status === "finished" ? "Finished" : (fmtTime(m.startTime) || "Time to be announced")));
+  else if (m.status === "soon") {              // its time has come, the scorer has not begun yet (never shown as LIVE)
+    top.appendChild(el("span", "STARTING SOON", "soonTag"));
+    if (m.startTime) top.appendChild(document.createTextNode(" · " + fmtTime(m.startTime)));
+  } else top.appendChild(document.createTextNode(m.status === "finished" ? "Finished" : (fmtTime(m.startTime) || "Time to be announced")));
   a.appendChild(top);
 
   a.appendChild(el("div", m.hasTeams ? m.teamA + " vs " + m.teamB : m.name, "teams"));
 
-  if (m.status === "upcoming") {
+  if (m.status === "upcoming" || m.status === "soon") {
     if (m.venue) a.appendChild(el("div", m.venue, "small"));
   } else {
     if (m.headline) a.appendChild(el("div", m.headline, "headline"));
@@ -160,15 +163,19 @@ function render() {
 
     if (tab === "live") {
       const live = list.filter((m) => m.status === "live");
+      const soon = list.filter((m) => m.status === "soon");   // time has come, scorer not begun yet
+      if (live.length === 0) message("No match is live right now.");
+      else live.forEach(matchCard);
+      if (soon.length) {
+        heading("Starting soon");
+        soon.forEach(matchCard);
+      }
       if (live.length === 0) {
-        message("No match is live right now.");
-        const soon = list.filter((m) => m.status === "upcoming").slice(0, 5);
-        if (soon.length) {
+        const next = list.filter((m) => m.status === "upcoming").slice(0, 5);
+        if (next.length) {
           heading("Coming up");
-          soon.forEach(matchCard);
+          next.forEach(matchCard);
         }
-      } else {
-        live.forEach(matchCard);
       }
     } else if (tab === "schedule") {
       if (list.length === 0) message("No matches yet.");
@@ -240,7 +247,8 @@ let timer = null;                // the next planned refresh
 // does not send "visibilitychange" after a pause); coming back to the tab refreshes at once (below).
 function schedule() {
   clearTimeout(timer);
-  const anyLive = home.matches.some((m) => m.status === "live");
+  // a match "starting soon" also counts: it can turn LIVE any moment, so ask every 15 s, not 60 s
+  const anyLive = home.matches.some((m) => m.status === "live" || m.status === "soon");
   const wait = HomeLogic.nextDelay(failures, anyLive, Math.random());
   timer = setTimeout(() => { if (document.visibilityState === "hidden") schedule(); else refresh(); }, wait);
 }
