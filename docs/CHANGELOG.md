@@ -9,6 +9,12 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Deployed 5944456 on the server (by hand): START MATCH + Valorant/BGMI
+- **What:** deploy of `2953571` + `5944456` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` (011_start.sql and 012_stream_link.sql), `docker compose up -d`). No Redis flush.
+- **Checked:** the user reports everything works perfectly. (Claude did not see the server output.)
+- **NOT checked:** START MATCH with real scorer phones during a real match, and a real YouTube live stream during the event (part of the mock event, PRE_EVENT_TESTS test 5).
+- **Undo:** delete any Valorant / BGMI matches in the admin panel and run `DELETE FROM events WHERE type = 'start';` (after a backup), then `git revert 5944456 2953571`, `docker compose build`, `docker compose up -d`. Leave migrations 011 and 012 applied.
+
 ## 2026-12-01 - Pushed f12ac3e..5944456 (START MATCH + Valorant/BGMI); all 4 CI jobs green
 - **What:** `git push` of `2953571` (START MATCH + "Starting soon", migration 011) and `5944456` (Valorant / BGMI live link, migration 012). NOT deployed yet.
 - **Checked:** GitHub Actions run 46677873720 for `5944456`: success; `unit`, `integration`, `image` and `e2e` all green (read from the GitHub API).
