@@ -917,5 +917,87 @@ const blockedTest = (async () => {
   ok("football: kick-off, goal / penalty / card forms, END HALF, remove, extra time, shootout double tap, offline");
 }
 
+// ---- tug of war: who won the pull, the pull number goes with it, double tap, offline, finish ----
+{
+  const tugOfWar = require("./engines/tugOfWar");
+  const { effectivePoints } = require("./engine");
+  let version = 0;
+  const twState = (events) => ({ matchId: "m1", name: "Match 1", sport: "tug_of_war", teamA: "CSE", teamB: "ECE",
+    ...tugOfWar.compute(effectivePoints(events), { config: {} }), version: ++version });
+  const P = (team, pull) => ({ type: "point", team, data: { pull } });
+  const shown = (w, id) => w.el(id).style.display === "block";
+  const text = (w, id) => w.el(id).textContent;
+
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(twState([]));
+  assert.ok(shown(w, "twView") && shown(w, "twControls") && !shown(w, "simpleControls"), "tug of war screen, not the simple one");
+  assert.deepStrictEqual([text(w, "twWinA"), text(w, "twWinB"), text(w, "twQ")], ["CSE", "ECE", "Who won PULL 1?"]);
+
+  // tap CSE: a question first, then pull 1 is sent with its number
+  w.ctx.twPullWon("A");
+  assert.ok(w.confirms.at(-1).startsWith("CSE won PULL 1? Pulls will be CSE 1 - 0 ECE."), w.confirms.at(-1));
+  assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ pull: 1 }));
+  assert.deepStrictEqual([w.sent[0].payload.type, w.sent[0].payload.team, w.sent[0].payload.value], ["point", "A", 1]);
+  assert.strictEqual(text(w, "twSent"), "Sent: pull 1 won by CSE");
+
+  // a double tap within 1.5 s sends nothing
+  const before = w.confirms.length;
+  w.ctx.twPullWon("A");
+  assert.strictEqual(w.confirms.length, before, "no second question during the lock");
+  assert.ok(w.el("twWinA").disabled, "buttons locked for a moment");
+  w.ack({ ok: true, state: {} });
+  assert.strictEqual(w.sent.length, 0);
+  w.advance(1600);
+  w.ctx.showState(twState([P("A", 1)]));
+  assert.ok(!w.el("twWinA").disabled, "unlocked again");
+  assert.strictEqual(text(w, "twQ"), "Who won PULL 2?");
+  assert.strictEqual(text(w, "twHistory"), "Pull 1: CSE");
+
+  // "No" in the question sends nothing
+  w.setConfirm(false);
+  w.ctx.twPullWon("B");
+  assert.strictEqual(w.sent.length, 0, "cancelled: nothing sent");
+  w.setConfirm(true);
+
+  // offline: pull 2 waits on the phone, the next tap is pull 3 (deciding), then the match is over on the phone
+  w.disconnect();
+  w.ctx.twPullWon("B");
+  w.advance(1600); w.render();
+  assert.strictEqual(text(w, "twQ"), "Who won PULL 3 (DECIDING PULL)?");
+  w.ctx.twPullWon("B");
+  assert.ok(w.confirms.at(-1).includes("This ENDS THE MATCH: ECE wins 2-1."), w.confirms.at(-1));
+  w.advance(1600); w.render();
+  assert.strictEqual(text(w, "twQ"), "Match over: waiting to send the last pull");
+  assert.ok(w.el("twWinA").disabled && w.el("twWinB").disabled, "no pull 4");
+  w.ctx.act("undo");                                               // takes the waiting pull 3 back
+  assert.strictEqual(text(w, "twQ"), "Who won PULL 3 (DECIDING PULL)?");
+  w.connect();
+  const sentPulls = [];
+  while (w.sent.length) { const p = w.ack({ ok: true }); sentPulls.push(p.type + (p.data && p.data.pull ? p.data.pull : "") + (p.team || "")); }
+  assert.deepStrictEqual(sentPulls, ["point2B", "point3B", "undo"], "sent in order, with the pull numbers");
+
+  // waiting / rejected entries read well
+  const et = (x) => w.ctx.entryText({ matchId: "m1", ...x });
+  assert.strictEqual(et({ type: "point", team: "B", value: 1, data: { pull: 2 } }), "Match 1: Pull 2 won by team B");
+
+  // finished: no buttons; the result line
+  w.ctx.showState({ ...twState([P("A", 1), P("B", 2), P("B", 3)]), resultText: "ECE won 2-1" });
+  assert.ok(shown(w, "twView") && !shown(w, "twControls"));
+  assert.strictEqual(text(w, "status"), "FINISHED. ECE won 2-1");
+  assert.strictEqual(text(w, "twPull"), "");
+
+  // walkover / referee decision uses the shared finish buttons
+  w.ctx.showState(twState([P("A", 1)]));
+  assert.strictEqual(text(w, "twFinB"), "Finish: ECE wins");
+  w.ctx.finishWithWinner("B");
+  assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ winner: "B" }));
+
+  // another match chosen: the tug of war screen goes away
+  w.el("match").onchange();
+  assert.ok(!shown(w, "twView") && !shown(w, "twControls"));
+  ok("tug of war: pull buttons, question, pull number, double tap lock, offline, deciding pull, finish");
+}
+
 await blockedTest;
 };

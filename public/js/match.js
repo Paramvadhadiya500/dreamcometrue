@@ -131,13 +131,14 @@ socket.on("score:update", (s) => {
   const isBB = s.sport === "basketball";
   const isKB = s.sport === "kabaddi";
   const isFB = s.sport === "football";
+  const isTW = s.sport === "tug_of_war";
   $("duel").hidden = isCR;
   $("current").hidden = !(isTT || isVB || (isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
-  $("history").hidden = !(isTT || isVB || isBB || isKB || isFB);
+  $("history").hidden = !(isTT || isVB || isBB || isKB || isFB || isTW);
   $("cricket").hidden = !isCR;
   $("kabaddi").hidden = !isKB;
   $("football").hidden = !isFB;
-  if (!isKB && !isFB) $("kbPop").hidden = true;          // the pop-up box is shared by kabaddi and football
+  if (!isKB && !isFB && !isTW) $("kbPop").hidden = true;  // the pop-up box is shared by kabaddi, football and tug of war
   if (!isKB) $("kbRaiding").hidden = true;
   if (!isFB) $("fbPenalty").hidden = true;
 
@@ -149,6 +150,8 @@ socket.on("score:update", (s) => {
     showKabaddi(s);
   } else if (isFB) {
     showFootball(s);
+  } else if (isTW) {
+    showTugOfWar(s);
   } else {
     showDuel(s, isTT, isVB);
   }
@@ -177,6 +180,21 @@ function showDuel(s, isTT, isVB) {
     setNum("sB", s.scoreB);
     $("unit").textContent = "";
   }
+}
+
+// tug of war: pulls won big, the pull being played now, then who won each pull; a pop-up for a NEW pull result
+let lastTug = null;                      // the state shown before, to find a pull result that is NEW
+function showTugOfWar(s) {
+  const pop = firstScore ? null : MatchLogic.tugOfWarPop(lastTug, s);
+  lastTug = s;
+  if (pop) showPop(pop);
+  $("nameA").textContent = teamName(s, "A");
+  $("nameB").textContent = teamName(s, "B");
+  setNum("sA", s.pullsA);
+  setNum("sB", s.pullsB);
+  $("unit").textContent = "pulls (best of " + s.bestOf + ")";
+  const lines = MatchLogic.tugOfWarLines(s);
+  $("history").textContent = [lines.now, lines.history].filter(Boolean).join(" · ");
 }
 
 // basketball: total score big, the quarter being played now below it, then the points of each finished quarter

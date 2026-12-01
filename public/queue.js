@@ -80,13 +80,15 @@
         return i < 0 ? null : items[i];
       },
 
-      // this user's waiting entries, oldest first (copies: { matchId, type }). Read only.
+      // this user's waiting entries, oldest first (copies: { matchId, type, team, data }). Read only.
       // The scorer page uses it to see if a toss is still on its way to the server.
       pending: function (user) {
         return items.filter(function (it) { return mine(it, user); })
           // data too (football follows its waiting kicks); a copy, so the page cannot change the queue
           .map(function (it) {
-            return { matchId: it.matchId, type: it.type, data: it.data === undefined || it.data === null ? null : JSON.parse(JSON.stringify(it.data)) };
+            // team too: tug of war counts the pulls still waiting on the phone
+            return { matchId: it.matchId, type: it.type, team: it.team === undefined ? null : it.team,
+              data: it.data === undefined || it.data === null ? null : JSON.parse(JSON.stringify(it.data)) };
           });
       },
 

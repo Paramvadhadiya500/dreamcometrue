@@ -7,6 +7,7 @@ const engines = {
   basketball: require("./basketball"),
   kabaddi: require("./kabaddi"),
   football: require("./football"),
+  tug_of_war: require("./tugOfWar"),
 };
 
 function getEngine(sport) {

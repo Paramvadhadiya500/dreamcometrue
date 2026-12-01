@@ -29,6 +29,9 @@
       var r = s.raidingNow;
       var raiding = r ? teamName(s, r.team) + " raiding now" + (r.doOrDie ? ", do-or-die raid" : "") : "";
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." + (s.status === "finished" ? "" : " " + (raiding || banner || s.halfName) + ".");
+    } else if (s.sport === "tug_of_war") {
+      text = "Pulls: " + A + " " + s.pullsA + ", " + B + " " + s.pullsB + "." +
+        (s.status === "finished" ? "" : " " + tugOfWarLines(s).now + ".");
     } else if (s.sport === "football") {
       var pen = s.penaltyNow ? "Penalty to " + teamName(s, s.penaltyNow.team) : "";
       var so = s.shootout ? "Penalty shootout: " + A + " " + s.shootout.scoreA + ", " + B + " " + s.shootout.scoreB : "";
@@ -305,9 +308,29 @@
     return null;
   }
 
+  // tug of war: "Deciding pull (pull 3 of 3)" while live, and who won each pull
+  function tugOfWarLines(s) {
+    var pulls = s.pulls || [];
+    var now = s.status === "finished" ? "" : s.isDeciding ? "Deciding pull (pull " + s.currentPull + " of " + s.bestOf + ")"
+      : "Pull " + s.currentPull + " of " + s.bestOf;
+    var history = pulls.map(function (t, i) { return "Pull " + (i + 1) + ": " + teamName(s, t); }).join(" · ");
+    return { now: now, history: history };
+  }
+
+  // tug of war: a big pop-up when a NEW pull result arrives (prev = the state shown before; null = page just opened)
+  function tugOfWarPop(prev, next) {
+    if (!prev || prev.matchId !== next.matchId) return null;
+    var before = (prev.pulls || []).length, pulls = next.pulls || [];
+    if (pulls.length <= before) return null;                    // nothing new (or an UNDO)
+    var t = pulls[pulls.length - 1];
+    var line = teamName(next, t).toUpperCase() + " WIN PULL " + pulls.length + "! · " + next.pullsA + "-" + next.pullsB;
+    if (next.status === "finished" && next.ended === "normal") line += " · " + teamName(next, next.winner).toUpperCase() + " WIN THE MATCH!";
+    return line;
+  }
+
   var api = { scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
-    footballLines: footballLines, footballPop: footballPop };
+    footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MatchLogic = api;
 })(this);

@@ -6,7 +6,7 @@ let session = JSON.parse(localStorage.getItem(SKEY) || "null");
 let overview = { matches: [], users: [], teams: [], competitions: [] };
 let editingId = null;
 
-const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", simple: "Other sport" };
+const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", tug_of_war: "Tug of War", simple: "Other sport" };
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -184,6 +184,7 @@ function sportChanged() {
   $("bbGroup").style.display = s === "basketball" ? "block" : "none";
   $("kbGroup").style.display = s === "kabaddi" ? "block" : "none";
   $("fbGroup").style.display = s === "football" ? "block" : "none";
+  $("twGroup").style.display = s === "tug_of_war" ? "block" : "none";
 }
 
 // Basketball: quarter length from the stage (college rule, the table comes from the server; not editable).

@@ -37,15 +37,15 @@ admin.js             admin API router (/api/admin/*): matches, scorers
 standings.js         pure points-table logic (win 2, draw/tie/no result 1, loss 0; NRR for cricket)
 db.js                Postgres pool (needs DATABASE_URL)
 engine.js            table tennis rules + effectivePoints() (undo handling)
-engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football
-engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js   (each also has result(state) and headline(state, names))
+engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war
+engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js   (each also has result(state) and headline(state, names))
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
 migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql
 categories.js        names of the 5 categories (boys, girls, male_faculty, female_faculty, mix) and stages
 seed.js              creates demo users and 2 table tennis matches (DEMO passwords: do not use on the real server)
                      (matches are now normally created in the admin panel; add-match.js still works)
 add-user.js          node add-user.js <name> <admin|scorer> <password 10+ chars>   (create or reset)
-add-match.js         node add-match.js --id .. --name ".." --sport cricket|simple|table_tennis|volleyball|basketball|kabaddi|football [--overs --players --first --freehit --bestof --scorer]
+add-match.js         node add-match.js --id .. --name ".." --sport cricket|simple|table_tennis|volleyball|basketball|kabaddi|football|tug_of_war [--overs --players --first --freehit --bestof --scorer]
 test.js              unit tests (all rules, a 400-game random cricket test, a 400-game random volleyball test)
 loadtest.js          load test (viewers); scorer login from SCORER_USER / SCORER_PASS
 loadtest-real.js     realistic traffic simulator (students arrive, browse, watch live, switch match, drop and reconnect; scorers; probes); see LESSON_13.md
@@ -166,6 +166,14 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Match page: pop-up (MatchLogic.footballPop, by seq: GOAL! / OWN GOAL! / PENALTY SAVED! / RED CARD! / shootout kicks / "... WIN ON PENALTIES!"),
   blinking PENALTY box, scorers under each team, HT/FT/AET line, shootout marks, "Match events" newest first.
   NOT supported: clock / match minute, team lists, substitutions, automatic 2nd yellow = red, players on field, corners / shots counters, 3/1/0 points.
+- tug_of_war (college rule: best of 3 pulls for ALL 5 categories and every stage; no settings, config {}; no migration: uses point + finish):
+  actions `point{team A|B (WON the pull), data:{pull 1..3}}` (pull must be the pull being played now: an old number = "pull n is already recorded",
+  so a double tap or a second scorer cannot count it twice), `finish{data:{winner}}` (walkover before pull 1, referee decision after), `undo`.
+  State: pullsA/B, pulls (winner of each pull, in order), currentPull, isDeciding (1-1), bestOf 3, pullsToWin 2, winner, ended (normal|walkover|referee), resultText.
+  No draws. Points table: forA/forB = pulls (win 2, loss 0). Scorer page: "Who won PULL n?" + two big buttons with full team names, a question
+  before every pull, 1.5 s lock after a tap, the pull number counts entries still waiting on the phone (queue.js pending() copies team for this).
+  Match page: pulls big, "Pull 2 of 3" / "Deciding pull", who won each pull, pop-up "CSE WIN PULL 2!" (MatchLogic.tugOfWarPop).
+  NOT supported: team size / weight checks, fouls or warnings, pull time limit, changing ends (all by the referee, not in the app).
 - State of every sport also has: sport, matchId, name, version, status ("live"|"finished"), winner.
 
 ## 7. Database (PostgreSQL, database `livescore`, user `livescore`)

@@ -74,6 +74,10 @@ function actionText(e, names, sport) {
     const t = footballText(e, names);
     if (t) return t;
   }
+  if (sport === "tug_of_war" && e.type === "point") {
+    const p = e.data && Number.isInteger(e.data.pull) ? "Pull " + e.data.pull : "Pull";
+    return p + " won by " + (names[e.team] || e.team);
+  }
   if (e.type === "point" && Number.isInteger(e.value) && e.value < 0) {
     return e.value + " for " + (names[e.team] || e.team) + " (correction)";             // basketball: take points away
   }

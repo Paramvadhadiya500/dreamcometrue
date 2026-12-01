@@ -7,6 +7,7 @@
 //   node add-match.js --id tt-3 --name "Table Tennis: E vs F" --sport table_tennis --bestof 5 --scorer neha
 //
 //   node add-match.js --id vb-4 --name "Volleyball: C vs D" --sport volleyball --bestof 5 --scorer neha   (--bestof 3 or 5, default 3)
+//   node add-match.js --id tw-1 --name "Tug of War: I vs J" --sport tug_of_war --scorer neha   (always best of 3 pulls)
 // Cricket options: --overs (1-50, default 10)  --players (2-11, default 11)
 //                  --first A|B (who bats first, default A)  --freehit true|false (default true)
 const pool = require("./db");
@@ -39,7 +40,7 @@ async function main() {
 
   if (!a.id || !/^[a-z0-9-]{1,30}$/.test(a.id)) throw new Error("--id is required: lowercase letters, digits and dashes, up to 30 characters");
   if (!a.name || a.name.length > 80) throw new Error("--name is required (up to 80 characters)");
-  if (!a.sport || !getEngine(a.sport)) throw new Error("--sport must be one of: table_tennis, simple, cricket, volleyball, basketball, kabaddi, football");
+  if (!a.sport || !getEngine(a.sport)) throw new Error("--sport must be one of: table_tennis, simple, cricket, volleyball, basketball, kabaddi, football, tug_of_war");
 
   let config = {};
   let bestOf = 3;

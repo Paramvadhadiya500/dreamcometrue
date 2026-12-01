@@ -38,7 +38,7 @@ const FOOTBALL_CATEGORIES = ["boys", "girls"];
 const FOOTBALL_FORMAT = Object.fromEntries(FOOTBALL_CATEGORIES.map((c) =>
   [c, { minutes: football.collegeHalfMinutes(c), players: football.collegePlayers(c) }]));
 
-const SPORT_PREFIX = { cricket: "cr", table_tennis: "tt", volleyball: "vb", basketball: "bb", kabaddi: "kb", football: "fb", simple: "sm" };
+const SPORT_PREFIX = { cricket: "cr", table_tennis: "tt", volleyball: "vb", basketball: "bb", kabaddi: "kb", football: "fb", tug_of_war: "tw", simple: "sm" };
 
 class Problem extends Error {
   constructor(message, status = 400) {

@@ -1137,6 +1137,9 @@ require("./test-kabaddi")();
 // ======================= Football (IFAB + college: goals, penalties, cards, extra time, shootout) =======================
 require("./test-football")();
 
+// ======================= Tug of War (college rule: best of 3 pulls, every category) =======================
+require("./test-tug-of-war")();
+
 // ======================= Startup guard: JWT_SECRET =======================
 const { checkJwtSecret, DEV_SECRET } = require("./config");
 {
@@ -1195,13 +1198,15 @@ const { createQueue } = require("./public/queue");
     const q2 = createQueue({ storage: memStore(), now: () => 1 });
     q2.add(E("t1", { type: "toss", matchId: "m2" }), "rahul");
     q2.add(E("t2"), "neha");
-    assert.deepStrictEqual(q2.pending("rahul"), [{ matchId: "m2", type: "toss", data: null }]);
-    assert.deepStrictEqual(q2.pending("neha"), [{ matchId: "m1", type: "point", data: null }]);
+    assert.deepStrictEqual(q2.pending("rahul"), [{ matchId: "m2", type: "toss", team: "A", data: null }]);
+    assert.deepStrictEqual(q2.pending("neha"), [{ matchId: "m1", type: "point", team: "A", data: null }]);
     q2.pending("rahul")[0].type = "changed";
     assert.strictEqual(q2.pending("rahul")[0].type, "toss", "a copy: changing it does not change the queue");
     // with the data (football follows its waiting shootout kicks), also a copy
     q2.add(E("k1", { type: "kick", data: { team: "B", outcome: "saved" } }), "rahul");
-    assert.deepStrictEqual(q2.pending("rahul")[1], { matchId: "m1", type: "kick", data: { team: "B", outcome: "saved" } });
+    assert.deepStrictEqual(q2.pending("rahul")[1], { matchId: "m1", type: "kick", team: "A", data: { team: "B", outcome: "saved" } });
+    q2.add(E("p1", { team: undefined }), "rahul");
+    assert.strictEqual(q2.pending("rahul")[2].team, null, "no team: null (tug of war counts waiting pulls by team)");
     q2.pending("rahul")[1].data.team = "A";
     assert.strictEqual(q2.pending("rahul")[1].data.team, "B", "the data is a copy too");
   }

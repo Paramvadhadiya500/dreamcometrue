@@ -20,6 +20,8 @@
   #bbFix { border: 2px solid #c33; border-radius: 6px; margin: 6px 2%; padding-bottom: 6px; }
   #finish { width: 92%; background: #def; }
   input { font-size: 20px; padding: 10px; width: 90%; }
+  /* the match list: a long match name must not make the page wider than the phone (it was 551 px on a 360 px phone) */
+  #match { max-width: 100%; box-sizing: border-box; }
   .err { color: #c33; }
   .over { font-size: 22px; letter-spacing: 2px; word-spacing: 6px; min-height: 28px; }
   .free { background: #fc0; padding: 6px 10px; font-weight: bold; text-align: center; margin: 4px 0; }
@@ -77,6 +79,10 @@
   #fbBreakNow, #fbWait, #fbPenNow { background: #fd8; padding: 6px 10px; font-weight: bold; text-align: center; margin: 4px 0; }
   #fbNext { font-size: 22px; }
   #fbFix { border: 2px solid #c33; border-radius: 6px; margin: 6px 2%; padding: 6px; }
+  /* tug of war: one big button per team ("who won this pull?"), full team names */
+  #twControls #twWinA, #twControls #twWinB { width: 92%; font-size: 26px; font-weight: bold; padding: 22px 8px; margin: 6px 2%; overflow-wrap: anywhere; }
+  #twControls #twWinA:disabled, #twControls #twWinB:disabled { opacity: 0.45; }
+  #twPull { font-size: 20px; }
   #fbFixList button { font-size: 16px; padding: 10px; margin: 4px 0; width: 100%; background: #fdd; text-align: left; overflow-wrap: anywhere; }
 </style>
 
@@ -131,6 +137,12 @@
       <div id="fbPenNow" style="display:none"></div>
       <div id="fbHalves" class="hint"></div>
       <div id="fbGoals" class="hint"></div>
+    </div>
+    <div id="twView" style="display:none">
+      <div class="vs" id="twNames"></div>
+      <h1><span id="twA">0</span> : <span id="twB">0</span> <small>pulls</small></h1>
+      <div id="twPull" class="vs"></div>
+      <div id="twHistory" class="hint"></div>
     </div>
     <div id="crView" style="display:none">
       <h1 id="crBig" style="margin:6px 0"></h1>
@@ -293,6 +305,15 @@
     </div>
     <div class="kbQ">End the match early (walkover)</div>
     <div class="kbTwo"><button id="fbFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button><button id="fbFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button></div>
+  </div>
+
+  <div id="twControls" style="display:none">
+    <div class="kbQ" id="twQ">Who won pull 1?</div>
+    <button class="teamA" id="twWinA" onclick="twPullWon('A')">Team A</button>
+    <button class="teamB" id="twWinB" onclick="twPullWon('B')">Team B</button>
+    <div id="twSent" class="hint"></div>
+    <div class="kbQ">Walkover or referee decision (match stops now)</div>
+    <div class="kbTwo"><button id="twFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button><button id="twFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button></div>
   </div>
 
   <div id="simpleControls" class="grid" style="display:none">
@@ -517,6 +538,48 @@
     if (!confirm(msg)) return;
     $("bbFix").style.display = "none";
     act("point", team, -n);
+  }
+
+  // ---------- tug of war: best of 3 pulls (rules in engines/tugOfWar.js; the server checks every entry again) ----------
+  // The pulls this phone knows: the server's pulls + pull results still waiting on this phone (offline or slow).
+  function twPhone(s) {
+    const waiting = waitingItems(s.matchId).filter((x) => x.type === "point");
+    let a = s.pullsA, b = s.pullsB;
+    for (const x of waiting) { if (x.team === "A") a++; else if (x.team === "B") b++; }
+    return { a, b, pull: s.currentPull + waiting.length, waiting: waiting.length, over: a >= s.pullsToWin || b >= s.pullsToWin };
+  }
+
+  let twLockUntil = 0;      // a double tap must not record the next pull too
+  function twPullWon(team) {
+    const s = lastState;
+    if (!s || s.sport !== "tug_of_war" || s.status === "finished") return;
+    if (Date.now() < twLockUntil) return;
+    const ph = twPhone(s);
+    if (ph.over) return;
+    const name = teamName(s, team);
+    const a = ph.a + (team === "A" ? 1 : 0), b = ph.b + (team === "B" ? 1 : 0);
+    let text = name + " won PULL " + ph.pull + "?";
+    if (a >= s.pullsToWin || b >= s.pullsToWin) text += " This ENDS THE MATCH: " + name + " wins " + Math.max(a, b) + "-" + Math.min(a, b) + ".";
+    else text += " Pulls will be " + teamName(s, "A") + " " + a + " - " + b + " " + teamName(s, "B") + ".";
+    if (!confirm(text + " You can still press UNDO afterwards.")) return;
+    twLockUntil = Date.now() + 1500;
+    act("point", team, 1, { pull: ph.pull });
+    $("twSent").textContent = "Sent: pull " + ph.pull + " won by " + name;
+    setTimeout(updateTugOfWarUI, 1600);                      // unlock the buttons again
+  }
+
+  function updateTugOfWarUI() {
+    const s = lastState;
+    if (!s || s.sport !== "tug_of_war") return;
+    const ph = twPhone(s);
+    const locked = Date.now() < twLockUntil;
+    $("twQ").textContent = ph.over ? "Match over: waiting to send the last pull"
+      : "Who won PULL " + ph.pull + (ph.a === s.pullsToWin - 1 && ph.b === s.pullsToWin - 1 ? " (DECIDING PULL)" : "") + "?";
+    $("twWinA").disabled = ph.over || locked;
+    $("twWinB").disabled = ph.over || locked;
+    if (s.status !== "finished") {
+      $("twPull").textContent = ph.over ? "" : (ph.a === s.pullsToWin - 1 && ph.b === s.pullsToWin - 1 ? "Deciding pull" : "Pull " + ph.pull) + " (best of " + s.bestOf + ")";
+    }
   }
 
   // ---------- kabaddi: one raid at a time (rules in engines/kabaddi.js; the server checks every entry again) ----------
@@ -1088,6 +1151,7 @@
       else if (x.type === "kick") t = "Shootout kick team " + d.team + ": " + d.outcome;
       else if (x.type === "remove") t = "Remove a wrong entry";
       else if (x.type === "ball" && x.data) t = describe(x.data);
+      else if (x.type === "point" && sportOf[x.matchId] === "tug_of_war") t = "Pull " + (d.pull || "?") + " won by team " + x.team;
       else if (x.type === "point" && x.value < 0) t = x.value + " for team " + x.team + " (correction)";
       else if (x.type === "point") t = "+" + (x.value || 1) + " for team " + x.team;
       else if (x.type === "end_period" && x.data && x.data.period >= 1) t = "End " + (sportOf[x.matchId] === "kabaddi" ? "Half " + x.data.period : periodNameOf(x.data.period));
@@ -1340,6 +1404,7 @@
     updateBasketballUI();                                      // an END QUARTER just pressed (or just sent) moves the button on
     updateKabaddiUI();                                         // END HALF, and the raid limits while entries wait
     updateFootballUI();                                        // KICK-OFF / END HALF / shootout turn while entries wait
+    updateTugOfWarUI();                                        // the pull number while pull results wait on the phone
   }
 
   function join() { if (socket && sel.value) socket.emit("join-match", sel.value); }
@@ -1362,7 +1427,8 @@
     const isBB = s.sport === "basketball";
     const isKB = s.sport === "kabaddi";
     const isFB = s.sport === "football";
-    const isSimple = !isTT && !isCR && !isVB && !isBB && !isKB && !isFB;
+    const isTW = s.sport === "tug_of_war";
+    const isSimple = !isTT && !isCR && !isVB && !isBB && !isKB && !isFB && !isTW;
     sportOf[s.matchId] = s.sport;
     $("ttView").style.display = isTT || isVB ? "block" : "none";
     $("simpleView").style.display = isSimple ? "block" : "none";
@@ -1375,6 +1441,8 @@
     $("kbControls").style.display = isKB && s.status !== "finished" ? "block" : "none";
     $("fbView").style.display = isFB ? "block" : "none";
     $("fbControls").style.display = isFB && s.status !== "finished" ? "block" : "none";
+    $("twView").style.display = isTW ? "block" : "none";
+    $("twControls").style.display = isTW && s.status !== "finished" ? "block" : "none";
     const needToss = isCR && s.status !== "finished" && !!s.needsToss && !tossWaiting(s.matchId);
     if (needToss && $("crToss").style.display !== "block") tossPick = { winner: null, choice: null };   // a fresh box
     $("crToss").style.display = needToss ? "block" : "none";
@@ -1479,6 +1547,17 @@
       const goals = (s.goals || []).slice(-4).reverse().map((g) => teamName(s, g.team) + " " + fbWho(g) + (FB_KIND_WORDS[g.kind] || ""));
       $("fbGoals").textContent = goals.length ? "Last goals: " + goals.join(" · ") : "";
       updateFootballUI();
+    } else if (isTW) {
+      $("twNames").textContent = nameA + " vs " + nameB;
+      $("twA").textContent = s.pullsA;
+      $("twB").textContent = s.pullsB;
+      $("twWinA").textContent = nameA;                        // full names: two similar names must stay different
+      $("twWinB").textContent = nameB;
+      $("twFinA").textContent = "Finish: " + nameA + " wins";
+      $("twFinB").textContent = "Finish: " + nameB + " wins";
+      $("twHistory").textContent = (s.pulls || []).map((t, i) => "Pull " + (i + 1) + ": " + teamName(s, t)).join(" · ");
+      if (s.status === "finished") $("twPull").textContent = "";
+      updateTugOfWarUI();
     } else if (isCR) {
       showCricket(s);
       if (needToss) {
@@ -1501,7 +1580,7 @@
   }
 
   function hideAllViews() {
-    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "crToss", "crControls", "undoRow"]) {
+    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "twControls", "crToss", "crControls", "undoRow"]) {
       $(id).style.display = "none";
     }
   }
@@ -1559,6 +1638,8 @@
     $("fbSent").textContent = "";
     $("fbKickSent").textContent = "";
     $("fbFix").style.display = "none";
+    $("twSent").textContent = "";
+    twLockUntil = 0;
     $("crLast").textContent = "";
     $("name").textContent = "Loading...";
     join();
