@@ -9,6 +9,13 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - Pushed e9c4bba..56715e6 (Handball); all 4 CI jobs green
+- **What:** `git push` (asked by the user) of `f9496c8`, `fb02732` (changelog only) and the Handball commits `91b3478`, `a200dfe`, `56715e6`.
+  NOT deployed yet.
+- **Why:** the user asked to push Handball and how to deploy it.
+- **Checked:** GitHub Actions run 46704872742: unit, integration, image, e2e all green.
+- **Undo:** see the Handball entries below (`git revert` the 3 commits). No migration.
+
 ## 2026-12-01 - New sport: Handball, part 3 of 3 (match page + browser test + docs)
 - **What:** student match page (`public/match.html`, `js/match.js`, `js/match-logic.js`, `css/match.css`): score, the half,
   HALF TIME / FULL TIME banners, "ECE plays short: 6 on court" and each 2-minute suspension with a countdown (redrawn every second
