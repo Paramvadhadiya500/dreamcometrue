@@ -6,7 +6,7 @@ let session = JSON.parse(localStorage.getItem(SKEY) || "null");
 let overview = { matches: [], users: [], teams: [], competitions: [] };
 let editingId = null;
 
-const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", tug_of_war: "Tug of War", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
+const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", tug_of_war: "Tug of War", badminton: "Badminton", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
 // live stream only (no scorer, no score): the form asks for a YouTube link instead of scorers
 const STREAM_SPORTS = ["valorant", "bgmi"];
 const isStream = (sport) => STREAM_SPORTS.includes(sport);
@@ -194,6 +194,13 @@ function sportChanged() {
   $("kbGroup").style.display = s === "kabaddi" ? "block" : "none";
   $("fbGroup").style.display = s === "football" ? "block" : "none";
   $("twGroup").style.display = s === "tug_of_war" ? "block" : "none";
+  $("bdGroup").style.display = s === "badminton" ? "block" : "none";
+  // badminton is one player against one player: "Name (Institute)" in the two boxes
+  const bd = s === "badminton";
+  $("lblTeamA").textContent = bd ? "Player A (name + institute)" : "Team A";
+  $("lblTeamB").textContent = bd ? "Player B (name + institute)" : "Team B";
+  $("fTeamA").placeholder = bd ? "e.g. Rahul (CSPIT-CE)" : "e.g. CSE";
+  $("fTeamB").placeholder = bd ? "e.g. Amit (DEPSTAR-IT)" : "e.g. ECE";
   $("streamGroup").style.display = isStream(s) ? "block" : "none";
   $("scorerGroup").style.display = isStream(s) ? "none" : "block";
   showStreamHint();
@@ -243,6 +250,13 @@ function showFootballHint() {
   $("fbHint").className = warn ? "small warn" : "small";
 }
 
+// Badminton: every category except Mix (the server refuses Mix).
+function showBadmintonHint() {
+  const warn = $("fCat").value === "mix";
+  $("bdHint").textContent = warn ? "Badminton is only for Student Boys, Student Girls, Male Faculty and Female Faculty" : "";
+  $("bdHint").className = warn ? "small warn" : "small";
+}
+
 // College rule: the overs come from the category and the stage (the table comes from the server).
 // Only fills the box when the admin changes sport, category or stage; the admin can still type another number.
 function collegeRule() {
@@ -264,6 +278,7 @@ function showOversHint() {
   showBasketballHint();
   showKabaddiHint();
   showFootballHint();
+  showBadmintonHint();
 }
 
 function fillCollegeOvers() {

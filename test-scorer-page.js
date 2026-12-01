@@ -999,6 +999,108 @@ const blockedTest = (async () => {
   ok("tug of war: pull buttons, question, pull number, double tap lock, offline, deciding pull, finish");
 }
 
+// ---- badminton: who serves first, then +1 buttons; who serves (also offline); walkover ----
+{
+  const badminton = require("./engines/badminton");
+  const { scoringEvents } = require("./engine");
+  let version = 0;
+  const bdState = (events) => ({ matchId: "m1", name: "Match 1", sport: "badminton", teamA: "Rahul (CE)", teamB: "Amit (IT)",
+    ...badminton.compute(scoringEvents(events), { config: {} }), version: ++version, started: events.length > 0 });
+  const P = (team) => ({ type: "point", team });
+  const SERVE = (server) => ({ type: "toss", data: { server } });
+  const shown = (w, id) => w.el(id).style.display === "block";
+  const hidden = (w, id) => w.el(id).style.display === "none";
+  const text = (w, id) => w.el(id).textContent;
+
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(bdState([]));
+  assert.ok(shown(w, "ttView") && shown(w, "ttControls") && !shown(w, "simpleControls"), "the games screen, not the simple one");
+  assert.ok(shown(w, "bdServe"), "first: who serves first?");
+  assert.ok(hidden(w, "ttA") && hidden(w, "ttB"), "no point buttons before the pick");
+  assert.deepStrictEqual([text(w, "bdServeA"), text(w, "bdServeB")], ["Rahul (CE)", "Amit (IT)"]);
+  assert.ok(shown(w, "vbFinish"), "walkover buttons are there from the start");
+  assert.ok(shown(w, "startBox"), "START MATCH is offered too (optional)");
+
+  // "No" in the question sends nothing
+  w.setConfirm(false);
+  w.ctx.pickServer("B");
+  assert.strictEqual(w.sent.length, 0, "cancelled: nothing sent");
+  w.setConfirm(true);
+
+  // pick Amit: sent as a toss with the server only; the point buttons come at once (before the server answers)
+  w.ctx.pickServer("B");
+  assert.ok(w.confirms.at(-1).startsWith("Amit (IT) serves first. Correct?"), w.confirms.at(-1));
+  assert.deepStrictEqual([w.sent[0].payload.type, JSON.stringify(w.sent[0].payload.data)], ["toss", JSON.stringify({ server: "B" })]);
+  assert.ok(!shown(w, "bdServe") && !hidden(w, "ttA"), "point buttons shown while the pick is being sent");
+  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT)");
+  assert.ok(w.el("ttB").className.includes("serving") && !w.el("ttA").className.includes("serving"));
+  const n = w.confirms.length;
+  w.ctx.pickServer("A");
+  assert.strictEqual(w.confirms.length, n, "a second pick while the first waits: nothing happens");
+  w.ack({ ok: true });
+
+  w.ctx.showState(bdState([SERVE("B")]));
+  assert.ok(!shown(w, "bdServe") && !hidden(w, "ttA"));
+  assert.strictEqual(text(w, "vbInfo"), "Game 1, to 15 (win by 2, max 21)");
+  assert.strictEqual(text(w, "ttA"), "+1 Rahul (CE)");
+  assert.strictEqual(w.el("ttControls").className, "bdMode", "badminton: full names that wrap");
+
+  // offline: the points wait on the phone; "Serving" follows the newest waiting rally
+  w.disconnect();
+  w.ctx.act("point", "A", 1);
+  assert.strictEqual(text(w, "bdServing"), "Serving: Rahul (CE)", "the rally winner serves next, also offline");
+  w.ctx.act("point", "B", 1);
+  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT)");
+  w.ctx.act("undo");
+  assert.strictEqual(text(w, "bdServing"), "Serving: Rahul (CE)", "a waiting UNDO takes the waiting rally back");
+  w.connect();
+  const types = [];
+  while (w.sent.length) { const p = w.ack({ ok: true }); types.push(p.type + (p.team || "")); }
+  assert.deepStrictEqual(types, ["pointA", "pointB", "undo"]);
+
+  // the pick itself waits offline, then UNDO: the question comes back
+  w.ctx.showState(bdState([]));
+  w.disconnect();
+  w.ctx.pickServer("A");
+  assert.ok(!shown(w, "bdServe"));
+  assert.strictEqual(text(w, "bdServing"), "Serving: Rahul (CE)");
+  w.ctx.act("undo");
+  assert.ok(shown(w, "bdServe") && hidden(w, "ttA"), "pick + UNDO both waiting: ask again");
+  w.connect();
+  while (w.sent.length) w.ack({ ok: true });
+
+  // game 2 + finished games in the info line
+  const g1 = [SERVE("A"), ...[...Array(15)].map(() => P("B"))];
+  w.ctx.showState(bdState(g1));
+  assert.strictEqual(text(w, "vbInfo"), "Game 2, to 15 (win by 2, max 21) · Games: 0-15");
+  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT)", "the game winner serves first in the next game");
+
+  // waiting / rejected entries read well
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "toss", data: { server: "B" } }), "Match 1: First serve: player B");
+
+  // finished: no point buttons, no serving line
+  const won = [...g1, ...[...Array(15)].map(() => P("B"))];
+  w.ctx.showState({ ...bdState(won), resultText: "Amit (IT) won 2-0" });
+  assert.ok(shown(w, "ttView") && !shown(w, "vbFinish") && !shown(w, "bdServing"));
+  assert.strictEqual(text(w, "status"), "FINISHED. Amit (IT) won 2-0");
+
+  // walkover uses the shared finish buttons
+  w.ctx.showState(bdState([]));
+  assert.strictEqual(text(w, "vbFinA"), "Finish: Rahul (CE) wins");
+  w.ctx.finishWithWinner("A");
+  assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ winner: "A" }));
+  w.ack({ ok: true });
+
+  // a table tennis match next: no serve box, plain point buttons again
+  w.ctx.showState({ matchId: "m1", name: "Match 1", sport: "table_tennis", teamA: "CSE", teamB: "ECE", pointsA: 0, pointsB: 0,
+    gamesA: 0, gamesB: 0, finishedGames: [], winner: null, status: "live", version: ++version, started: true });
+  assert.ok(!shown(w, "bdServe") && !shown(w, "bdServing") && !hidden(w, "ttA") && !hidden(w, "ttB"));
+  assert.strictEqual(w.el("ttA").className, "big names");
+  assert.strictEqual(w.el("ttControls").className, "", "table tennis: the normal buttons");
+  ok("badminton: who serves first, +1 buttons, serving (also offline), game info, walkover, back to table tennis");
+}
+
 // ---- START MATCH: optional button before the first entry (not cricket, not football) ----
 {
   const { getEngine } = require("./engines");
@@ -1042,7 +1144,7 @@ const blockedTest = (async () => {
     w.ctx.showState(st(sport, []));
     assert.ok(!shown(w, "startBox"), sport + ": no START MATCH (toss / KICK-OFF does it)");
   }
-  for (const sport of ["table_tennis", "simple", "kabaddi", "tug_of_war"]) {
+  for (const sport of ["table_tennis", "simple", "kabaddi", "tug_of_war", "badminton"]) {
     w.ctx.showState(st(sport, []));
     assert.ok(shown(w, "startBox"), sport + ": START MATCH shown");
   }

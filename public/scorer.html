@@ -46,6 +46,13 @@
   #crToss { padding: 0 6px; }
   #crToss .q { font-size: 18px; font-weight: bold; margin: 10px 6px 0; }
   #crToss button.on { background: #fc6; border: 3px solid #c80; }
+  #bdServe .q { font-size: 18px; font-weight: bold; margin: 10px 6px 0; }
+  #bdServing { font-size: 18px; font-weight: bold; }
+  #ttControls button.serving { border: 3px solid #c80; }
+  /* badminton: "Name (Institute)" is long: full names that wrap (never cut off), A left, B right */
+  #ttControls.bdMode #ttA, #ttControls.bdMode #ttB, #ttControls.bdMode #bdServeA, #ttControls.bdMode #bdServeB {
+    white-space: normal; overflow-wrap: anywhere; font-size: 20px; font-weight: bold; padding: 14px 4px; min-height: 96px; vertical-align: top; }
+  #ttControls.bdMode #vbFinA, #ttControls.bdMode #vbFinB { white-space: normal; overflow-wrap: anywhere; vertical-align: top; min-height: 48px; }
   #tossStart { width: 92%; background: #cfc; }
   /* kabaddi: the raid form (one raid = 4 taps + SAVE RAID) */
   .kbQ { font-size: 17px; font-weight: bold; margin: 12px 2% 0; }
@@ -182,6 +189,14 @@
   </div>
 
   <div id="ttControls" style="display:none">
+    <!-- badminton: who serves first (before the first point; the point buttons are hidden until it is picked) -->
+    <div id="bdServe" style="display:none">
+      <div class="q">Who serves first?</div>
+      <button class="big names" id="bdServeA" onclick="pickServer('A')">Player A</button>
+      <button class="big names" id="bdServeB" onclick="pickServer('B')">Player B</button>
+      <div class="hint">Pick after the toss. Wrong pick? Press UNDO before the first point.</div>
+    </div>
+    <div id="bdServing" class="hint" style="display:none"></div>
     <button class="big names" id="ttA" onclick="act('point','A',1)">+1 Team A</button>
     <button class="big names" id="ttB" onclick="act('point','B',1)">+1 Team B</button>
     <div id="vbFinish" style="display:none">
@@ -486,6 +501,44 @@
 
   function finishMatch() {
     if (confirm("Finish this match? You can still press UNDO afterwards.")) act("finish");
+  }
+
+  // ---------- badminton: who serves (rules in engines/badminton.js; the server checks every entry again) ----------
+  // true while "who serves first" waits on this phone (offline): the queue sends it before the points
+  function bdServeWaiting(matchId) { return waitingTypes(matchId).includes("toss"); }
+
+  // who serves on this phone: the winner of the newest rally still waiting here (also across a new game:
+  // the game winner serves first), else the first-server pick still waiting, else the server's answer
+  function bdPhoneServer(s) {
+    const items = waitingItems(s.matchId);
+    for (let i = items.length - 1; i >= 0; i--) {
+      const x = items[i];
+      if (x.type === "point" && (x.team === "A" || x.team === "B")) return x.team;
+      if (x.type === "toss" && x.data && (x.data.server === "A" || x.data.server === "B")) return x.data.server;
+    }
+    return s.server;
+  }
+
+  function updateBadmintonUI() {
+    const s = lastState;
+    if (!s || s.sport !== "badminton") return;
+    const live = s.status !== "finished";
+    const ask = live && !!s.needsServer && !bdServeWaiting(s.matchId);
+    $("bdServe").style.display = ask ? "block" : "none";
+    $("ttA").style.display = ask ? "none" : "";
+    $("ttB").style.display = ask ? "none" : "";
+    const srv = live && !ask ? bdPhoneServer(s) : null;
+    $("bdServing").style.display = srv ? "block" : "none";
+    $("bdServing").textContent = srv ? "Serving: " + teamName(s, srv) : "";
+    $("ttA").className = "big names" + (srv === "A" ? " serving" : "");
+    $("ttB").className = "big names" + (srv === "B" ? " serving" : "");
+  }
+
+  function pickServer(t) {
+    const s = lastState;
+    if (!s || s.sport !== "badminton" || !s.needsServer || bdServeWaiting(s.matchId)) return;
+    if (!confirm(teamName(s, t) + " serves first. Correct? (UNDO can take it back before the first point.)")) return;
+    act("toss", undefined, undefined, { server: t });   // act() -> render() shows the point buttons at once
   }
 
   // volleyball and basketball: end the match early (walkover or time limit). The scorer must pick the winner.
@@ -1187,6 +1240,7 @@
       else if (x.type === "finish") t = "Finish match" + (x.data && x.data.winner ? " (team " + x.data.winner + " wins)" : "");
       else if (x.type === "end_innings") t = "End innings";
       else if (x.type === "end_period") t = "End quarter / overtime";
+      else if (x.type === "toss" && x.data && sportOf[x.matchId] === "badminton") t = "First serve: player " + x.data.server;
       else if (x.type === "toss" && x.data) t = "Toss: team " + x.data.winner + " won, chose to " + x.data.choice;
       else t = String(x.type);
     } catch (e) { t = String(x.type); }
@@ -1429,6 +1483,7 @@
     updateKabaddiUI();                                         // END HALF, and the raid limits while entries wait
     updateFootballUI();                                        // KICK-OFF / END HALF / shootout turn while entries wait
     updateTugOfWarUI();                                        // the pull number while pull results wait on the phone
+    updateBadmintonUI();                                       // who serves, counting the points still waiting on the phone
     updateStartUI();                                           // START MATCH hides while it (or any entry) waits on the phone
   }
 
@@ -1453,16 +1508,17 @@
     const isKB = s.sport === "kabaddi";
     const isFB = s.sport === "football";
     const isTW = s.sport === "tug_of_war";
+    const isBD = s.sport === "badminton";
     const isStream = s.stream === true;                         // Valorant / BGMI: nothing to score
-    const isSimple = !isTT && !isCR && !isVB && !isBB && !isKB && !isFB && !isTW && !isStream;
+    const isSimple = !isTT && !isCR && !isVB && !isBB && !isKB && !isFB && !isTW && !isBD && !isStream;
     $("streamNote").style.display = isStream ? "block" : "none";
     sportOf[s.matchId] = s.sport;
-    $("ttView").style.display = isTT || isVB ? "block" : "none";
+    $("ttView").style.display = isTT || isVB || isBD ? "block" : "none";
     $("simpleView").style.display = isSimple ? "block" : "none";
     $("crView").style.display = isCR ? "block" : "none";
     $("bbView").style.display = isBB ? "block" : "none";
     $("kbView").style.display = isKB ? "block" : "none";
-    $("ttControls").style.display = isTT || isVB ? "block" : "none";
+    $("ttControls").style.display = isTT || isVB || isBD ? "block" : "none";
     $("simpleControls").style.display = isSimple ? "block" : "none";
     $("bbControls").style.display = isBB && s.status !== "finished" ? "block" : "none";
     $("kbControls").style.display = isKB && s.status !== "finished" ? "block" : "none";
@@ -1478,21 +1534,40 @@
 
     const nameA = teamName(s, "A");
     const nameB = teamName(s, "B");
-    if (isTT || isVB) {
+    if (isTT || isVB || isBD) {
       $("ttNames").textContent = nameA + " vs " + nameB;
-      $("ttA").textContent = "+1 " + shortName(nameA);
-      $("ttB").textContent = "+1 " + shortName(nameB);
+      $("ttControls").className = isBD ? "bdMode" : "";        // badminton: full names that wrap
+      $("ttA").textContent = "+1 " + (isBD ? nameA : shortName(nameA));
+      $("ttB").textContent = "+1 " + (isBD ? nameB : shortName(nameB));
       $("ttUnit").textContent = isVB ? "sets" : "games";
       $("gA").textContent = isVB ? s.setsA : s.gamesA;
       $("gB").textContent = isVB ? s.setsB : s.gamesB;
       $("pA").textContent = s.pointsA;
       $("pB").textContent = s.pointsB;
-      $("vbInfo").style.display = isVB && s.status !== "finished" ? "block" : "none";
-      $("vbFinish").style.display = isVB && s.status !== "finished" ? "block" : "none";
+      $("vbInfo").style.display = (isVB || isBD) && s.status !== "finished" ? "block" : "none";
+      $("vbFinish").style.display = (isVB || isBD) && s.status !== "finished" ? "block" : "none";
       if (isVB) {
         $("vbInfo").textContent = (s.isDeciding ? "Deciding set" : "Set " + s.currentSet) + ", to " + s.target + " (win by " + s.winBy + ")";
-        $("vbFinA").textContent = "Finish: " + shortName(nameA) + " wins";
-        $("vbFinB").textContent = "Finish: " + shortName(nameB) + " wins";
+      } else if (isBD) {
+        const done = (s.finishedGames || []).map((g) => g.join("-")).join(", ");
+        $("vbInfo").textContent = (s.isDeciding ? "Deciding game" : "Game " + s.currentGame) + ", to " + s.gamePoints +
+          " (win by 2, max " + s.cap + ")" + (done ? " · Games: " + done : "");
+        $("bdServeA").textContent = nameA;                    // full names: two similar names must stay different
+        $("bdServeB").textContent = nameB;
+      }
+      if (isVB || isBD) {
+        $("vbFinA").textContent = "Finish: " + (isBD ? nameA : shortName(nameA)) + " wins";
+        $("vbFinB").textContent = "Finish: " + (isBD ? nameB : shortName(nameB)) + " wins";
+      }
+      if (isBD) {
+        updateBadmintonUI();                                   // serve box, point buttons, who serves
+      } else {                                                  // table tennis / volleyball: no serve box, plain buttons
+        $("bdServe").style.display = "none";
+        $("bdServing").style.display = "none";
+        $("ttA").style.display = "";
+        $("ttB").style.display = "";
+        $("ttA").className = "big names";
+        $("ttB").className = "big names";
       }
     } else if (isBB) {
       $("bbNames").textContent = nameA + " vs " + nameB;

@@ -79,6 +79,10 @@ function actionText(e, names, sport) {
     const p = e.data && Number.isInteger(e.data.pull) ? "Pull " + e.data.pull : "Pull";
     return p + " won by " + (names[e.team] || e.team);
   }
+  if (sport === "badminton" && e.type === "toss") {
+    const s = e.data ? e.data.server : null;
+    return "First serve: " + (names[s] || s || "?");
+  }
   if (e.type === "point" && Number.isInteger(e.value) && e.value < 0) {
     return e.value + " for " + (names[e.team] || e.team) + " (correction)";             // basketball: take points away
   }

@@ -37,8 +37,8 @@ admin.js             admin API router (/api/admin/*): matches, scorers
 standings.js         pure points-table logic (win 2, draw/tie/no result 1, loss 0; NRR for cricket)
 db.js                Postgres pool (needs DATABASE_URL)
 engine.js            table tennis rules + effectivePoints() (undo handling)
-engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war | valorant | bgmi
-engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js   (each also has result(state) and headline(state, names))
+engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war | badminton | valorant | bgmi
+engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js   (each also has result(state) and headline(state, names))
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
 migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql
@@ -46,7 +46,7 @@ categories.js        names of the 5 categories (boys, girls, male_faculty, femal
 seed.js              creates demo users and 2 table tennis matches (DEMO passwords: do not use on the real server)
                      (matches are now normally created in the admin panel; add-match.js still works)
 add-user.js          node add-user.js <name> <admin|scorer> <password 10+ chars>   (create or reset)
-add-match.js         node add-match.js --id .. --name ".." --sport cricket|simple|table_tennis|volleyball|basketball|kabaddi|football|tug_of_war [--overs --players --first --freehit --bestof --scorer]
+add-match.js         node add-match.js --id .. --name ".." --sport cricket|simple|table_tennis|volleyball|basketball|kabaddi|football|tug_of_war|badminton [--overs --players --first --freehit --bestof --scorer]
 test.js              unit tests (all rules, a 400-game random cricket test, a 400-game random volleyball test)
 loadtest.js          load test (viewers); scorer login from SCORER_USER / SCORER_PASS
 loadtest-real.js     realistic traffic simulator (students arrive, browse, watch live, switch match, drop and reconnect; scorers; probes); see LESSON_13.md
@@ -175,6 +175,18 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   before every pull, 1.5 s lock after a tap, the pull number counts entries still waiting on the phone (queue.js pending() copies team for this).
   Match page: pulls big, "Pull 2 of 3" / "Deciding pull", who won each pull, pop-up "CSE WIN PULL 2!" (MatchLogic.tugOfWarPop).
   NOT supported: team size / weight checks, fouls or warnings, pull time limit, changing ends (all by the referee, not in the app).
+- badminton (singles; college rule for Boys, Girls, Male Faculty, Female Faculty, NOT Mix; no migration: uses toss + point + finish):
+  config fixed = badminton.normalizeConfig({}) = {bestOf 3, gamePoints 15, winBy 2, cap 21} (not editable; locked once scoring started).
+  Cap 21 confirmed by the user on 2026-12-01 (DEFAULT_CONFIG.cap in engines/badminton.js).
+  Game won at (15+ and lead 2) or at the cap (20-20 -> 21-20). Players: the admin types "Name (Institute)" in Team A / B (labels say Player);
+  pools = the Competition box ("Badminton Pool A"), the points table groups by it.
+  actions `toss{data:{server A|B}}` (who serves first; required before the first point: "pick who serves first"; only once),
+  `point{team}`, `finish{data:{winner}}` (walkover before a rally, "retired" after), `undo`.
+  State: gamesA/B, pointsA/B, currentGame, isDeciding, finishedGames, firstServer, server (rally winner serves; game winner serves first next game),
+  needsServer, gamePoints, winBy, cap, winner, ended (normal|walkover|retired), resultText. Points table: forA/forB = games.
+  Scorer page: reuses the table tennis view + volleyball finish buttons; "Who serves first?" box hides +1 until picked; ttControls.bdMode = full
+  names that wrap; "Serving: X" + orange border, counting points still waiting on the phone. Match page: MatchLogic.badmintonLines.
+  NOT supported: doubles, service court (left/right), change of ends at 8, intervals at 8/11, faults / cards.
 - START MATCH (011): optional `start` event before the first entry, every sport except cricket (toss), football (KICK-OFF) and valorant/bgmi;
   engine.js scoringEvents() removes it before any engine; UNDO takes it back. State `started` (false = nothing counts yet).
   Home status: upcoming | soon ("STARTING SOON": start time passed, nothing entered; never LIVE by the clock) | live | finished.

@@ -1140,6 +1140,9 @@ require("./test-football")();
 // ======================= Tug of War (college rule: best of 3 pulls, every category) =======================
 require("./test-tug-of-war")();
 
+// ======================= Badminton (college rule: best of 3 games to 15, win by 2, cap 21; who serves) =======================
+require("./test-badminton")();
+
 // ======================= Startup guard: JWT_SECRET =======================
 const { checkJwtSecret, DEV_SECRET } = require("./config");
 {

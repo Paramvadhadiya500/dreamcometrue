@@ -8,12 +8,14 @@
 //
 //   node add-match.js --id vb-4 --name "Volleyball: C vs D" --sport volleyball --bestof 5 --scorer neha   (--bestof 3 or 5, default 3)
 //   node add-match.js --id tw-1 --name "Tug of War: I vs J" --sport tug_of_war --scorer neha   (always best of 3 pulls)
+//   node add-match.js --id bd-1 --name "Badminton: Rahul vs Amit" --sport badminton --scorer neha (best of 3 games to 15)
 // Cricket options: --overs (1-50, default 10)  --players (2-11, default 11)
 //                  --first A|B (who bats first, default A)  --freehit true|false (default true)
 const pool = require("./db");
 const { getEngine } = require("./engines");
 const cricket = require("./engines/cricket");
 const volleyball = require("./engines/volleyball");
+const badminton = require("./engines/badminton");
 
 function readArgs(list) {
   const out = {};
@@ -41,7 +43,7 @@ async function main() {
   if (!a.id || !/^[a-z0-9-]{1,30}$/.test(a.id)) throw new Error("--id is required: lowercase letters, digits and dashes, up to 30 characters");
   if (!a.name || a.name.length > 80) throw new Error("--name is required (up to 80 characters)");
   if (a.sport === "valorant" || a.sport === "bgmi") throw new Error("Valorant / BGMI need a YouTube link: create them in the admin panel");
-  if (!a.sport || !getEngine(a.sport)) throw new Error("--sport must be one of: table_tennis, simple, cricket, volleyball, basketball, kabaddi, football, tug_of_war");
+  if (!a.sport || !getEngine(a.sport)) throw new Error("--sport must be one of: table_tennis, simple, cricket, volleyball, basketball, kabaddi, football, tug_of_war, badminton");
 
   let config = {};
   let bestOf = 3;
@@ -64,6 +66,8 @@ async function main() {
     config = { ...volleyball.normalizeConfig({}), bestOf: a.bestof === undefined ? 3 : toInt(a.bestof, "--bestof") };
     const problem = volleyball.checkConfig(config);
     if (problem) throw new Error(problem);
+  } else if (a.sport === "badminton") {
+    config = badminton.normalizeConfig({});         // college rule: best of 3 games to 15, win by 2, cap 21
   }
 
   if (a.scorer) {
@@ -81,7 +85,7 @@ async function main() {
     await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ($1, $2) ON CONFLICT DO NOTHING", [a.scorer, a.id]);
   }
   console.log("Created match", a.id, "(" + a.sport + ")" + (a.scorer ? ", scorer: " + a.scorer : ""));
-  if (a.sport === "cricket" || a.sport === "volleyball") console.log("Settings:", JSON.stringify(config));
+  if (a.sport === "cricket" || a.sport === "volleyball" || a.sport === "badminton") console.log("Settings:", JSON.stringify(config));
   await pool.end();
 }
 

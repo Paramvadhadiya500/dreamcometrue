@@ -134,9 +134,10 @@ socket.on("score:update", (s) => {
   const isKB = s.sport === "kabaddi";
   const isFB = s.sport === "football";
   const isTW = s.sport === "tug_of_war";
+  const isBD = s.sport === "badminton";
   $("duel").hidden = isCR;
-  $("current").hidden = !(isTT || isVB || (isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
-  $("history").hidden = !(isTT || isVB || isBB || isKB || isFB || isTW);
+  $("current").hidden = !(isTT || isVB || (isBD && !finished) || (isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
+  $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW);
   $("cricket").hidden = !isCR;
   $("kabaddi").hidden = !isKB;
   $("football").hidden = !isFB;
@@ -154,6 +155,8 @@ socket.on("score:update", (s) => {
     showFootball(s);
   } else if (isTW) {
     showTugOfWar(s);
+  } else if (isBD) {
+    showBadminton(s);
   } else {
     showDuel(s, isTT, isVB);
   }
@@ -182,6 +185,20 @@ function showDuel(s, isTT, isVB) {
     setNum("sB", s.scoreB);
     $("unit").textContent = "";
   }
+}
+
+// badminton: games won big, the points of the game being played now (with who serves), then the finished games
+function showBadminton(s) {
+  $("nameA").textContent = teamName(s, "A");
+  $("nameB").textContent = teamName(s, "B");
+  setNum("sA", s.gamesA);
+  setNum("sB", s.gamesB);
+  $("unit").textContent = "games (best of " + s.bestOf + ")";
+  const lines = MatchLogic.badmintonLines(s);
+  $("curLabel").textContent = [lines.now, lines.serve].filter(Boolean).join(" · ");
+  setNum("pA", s.pointsA);
+  setNum("pB", s.pointsB);
+  $("history").textContent = lines.history;
 }
 
 // tug of war: pulls won big, the pull being played now, then who won each pull; a pop-up for a NEW pull result
