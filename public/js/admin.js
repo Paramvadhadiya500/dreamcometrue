@@ -6,7 +6,7 @@ let session = JSON.parse(localStorage.getItem(SKEY) || "null");
 let overview = { matches: [], users: [], teams: [], competitions: [] };
 let editingId = null;
 
-const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", tug_of_war: "Tug of War", badminton: "Badminton", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
+const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", handball: "Handball", tug_of_war: "Tug of War", badminton: "Badminton", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
 // live stream only (no scorer, no score): the form asks for a YouTube link instead of scorers
 const STREAM_SPORTS = ["valorant", "bgmi"];
 const isStream = (sport) => STREAM_SPORTS.includes(sport);
@@ -122,6 +122,7 @@ function renderMatches() {
     if (m.sport === "basketball" && m.config) bits.push("4 x " + m.config.quarterMinutes + " min");
     if (m.sport === "kabaddi" && m.config) bits.push("2 x " + m.config.halfMinutes + " min");
     if (m.sport === "football" && m.config) bits.push(m.config.players + "-a-side, 2 x " + m.config.halfMinutes + " min");
+    if (m.sport === "handball" && m.config) bits.push("2 x " + m.config.halfMinutes + " min");
     if (m.teamA) bits.push(m.teamA + " vs " + m.teamB);
     if (m.startTime) bits.push(new Date(m.startTime).toLocaleString([], timeFmt));
     if (m.venue) bits.push(m.venue);
@@ -193,6 +194,7 @@ function sportChanged() {
   $("bbGroup").style.display = s === "basketball" ? "block" : "none";
   $("kbGroup").style.display = s === "kabaddi" ? "block" : "none";
   $("fbGroup").style.display = s === "football" ? "block" : "none";
+  $("hbGroup").style.display = s === "handball" ? "block" : "none";
   $("twGroup").style.display = s === "tug_of_war" ? "block" : "none";
   $("bdGroup").style.display = s === "badminton" ? "block" : "none";
   // badminton is one player against one player: "Name (Institute)" in the two boxes
@@ -250,6 +252,14 @@ function showFootballHint() {
   $("fbHint").className = warn ? "small warn" : "small";
 }
 
+// Handball: Boys and Girls only (the server refuses the others); 2 x 15 min for every stage (college rule 2).
+function showHandballHint() {
+  const cat = $("fCat").value;
+  const warn = !!cat && cat !== "boys" && cat !== "girls";
+  $("hbHint").textContent = warn ? "Handball is only for Student Boys and Student Girls" : "College rule: 2 halves of 15 minutes";
+  $("hbHint").className = warn ? "small warn" : "small";
+}
+
 // Badminton: every category except Mix (the server refuses Mix).
 function showBadmintonHint() {
   const warn = $("fCat").value === "mix";
@@ -278,6 +288,7 @@ function showOversHint() {
   showBasketballHint();
   showKabaddiHint();
   showFootballHint();
+  showHandballHint();
   showBadmintonHint();
 }
 

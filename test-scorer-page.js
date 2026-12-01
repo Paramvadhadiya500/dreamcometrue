@@ -1158,6 +1158,174 @@ const blockedTest = (async () => {
   ok("START MATCH: shown before the first entry, hidden while waiting, back after UNDO, not for cricket / football");
 }
 
+// ---- 13. handball: THROW-OFF, GOAL +1, card form (warning limit -> 2 min), countdown, END HALF, tie winner, remove, offline ----
+{
+  const handball = require("./engines/handball");
+  const { effectivePoints } = require("./engine");
+  let version = 0;
+  const GROUP = { halfMinutes: 15, players: 7, knockout: false };
+  const KNOCK = { halfMinutes: 15, players: 7, knockout: true };
+  // entries at given seconds (created_at), like the database gives them; t0 = the phone's fake clock now
+  const hbState = (events, config = GROUP, t0 = 1_000_000) => ({ matchId: "m1", name: "Match 1", sport: "handball", teamA: "CSE", teamB: "ECE",
+    ...handball.compute(effectivePoints(events.map((e, i) => ({ seq: i + 1, created_at: t0 + (e.at === undefined ? i : e.at) * 1000, ...e }))), { config }),
+    version: ++version });
+  const TO = (n, at) => ({ type: "period_start", data: { period: n }, at });
+  const END = (n, at) => ({ type: "end_period", data: { period: n }, at });
+  const G = (team, at) => ({ type: "goal", data: { team }, at });
+  const C = (team, color, shirt, at) => ({ type: "card", data: { team, color, shirt }, at });
+  const shown = (w, id) => w.el(id).style.display === "block";
+  const visible = (w, id) => w.el(id).style.display === "inline-block";
+  const last = (w) => JSON.stringify([w.sent[0].payload.type, w.sent[0].payload.data]);
+  const text = (w, id) => w.el(id).textContent;
+  const type = (w, shirt, name = "") => { w.el("hbShirt").value = shirt; w.el("hbPlayerName").value = name; w.ctx.updateHandballUI(); };
+
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(hbState([]));
+  assert.ok(shown(w, "hbView") && shown(w, "hbControls") && shown(w, "hbPlay") && !shown(w, "hbTie"), "handball view");
+  assert.ok(!shown(w, "fbControls") && !shown(w, "kbControls") && !shown(w, "simpleControls") && !shown(w, "simpleView"), "no other sport's buttons");
+  assert.ok(!shown(w, "startBox"), "no START MATCH: THROW-OFF does that job");
+  assert.deepStrictEqual([text(w, "hbNameA"), text(w, "hbFinB"), text(w, "hbPeriod"), text(w, "hbCourt"), text(w, "hbWarn")],
+    ["CSE", "Finish: ECE wins", "1st half (2 x 15 min): no throw-off yet", "On court: CSE 7 · ECE 7", "Warnings: CSE 0 of 3 · ECE 0 of 3"]);
+  // before the throw-off: THROW-OFF and CARD, no GOAL
+  assert.ok(visible(w, "hbThrowoff") && !visible(w, "hbEnd") && !visible(w, "hbGoalA"));
+  w.ctx.hbGoal("A");
+  assert.strictEqual(w.sent.length, 0, "no goal before the throw-off");
+  w.ctx.hbThrowoff();
+  assert.strictEqual(last(w), JSON.stringify(["period_start", { period: 1 }]));
+  assert.ok(!visible(w, "hbThrowoff") && visible(w, "hbEnd") && visible(w, "hbGoalA"), "the throw-off waiting: the phone already plays the half");
+  w.ctx.hbThrowoff();
+  assert.strictEqual(w.sent.length, 1, "a double THROW-OFF tap sends once");
+  w.ack({ ok: true });
+  w.ctx.showState(hbState([TO(1)]));
+
+  // GOAL +1 sends at once
+  w.ctx.hbGoal("B");
+  assert.deepStrictEqual([last(w), text(w, "hbSent")], [JSON.stringify(["goal", { team: "B" }]), "Sent: GOAL ECE"]);
+  w.ack({ ok: true });
+
+  // a card: CARD under CSE, colour, shirt + name, SAVE CARD
+  w.ctx.hbOpen("A");
+  assert.ok(shown(w, "hbForm") && !shown(w, "hbTeams") && !visible(w, "hbEnd"), "the card form");
+  assert.deepStrictEqual([text(w, "hbFormTitle"), text(w, "hbSummary"), w.el("hbSave").disabled], ["CARD for a CSE player", "Tap WARNING, 2 MIN or RED", true]);
+  w.ctx.hbPick("yellow");
+  assert.strictEqual(text(w, "hbSummary"), "Type the shirt number of the player");
+  type(w, "1000");
+  assert.strictEqual(text(w, "hbSummary"), "Shirt number: 1 to 999");
+  type(w, "5", "<b>");
+  assert.strictEqual(text(w, "hbSummary"), "Name: up to 20 letters, numbers, spaces and . ' -");
+  type(w, " 5 ", "  Ravi   K ");
+  assert.deepStrictEqual([text(w, "hbSummary"), w.el("hbSave").disabled, w.el("hbColor_yellow").className], ["Will send: Warning CSE #5 Ravi K", false, "on"]);
+  w.ctx.hbSave();
+  assert.strictEqual(last(w), JSON.stringify(["card", { team: "A", color: "yellow", shirt: 5, name: "Ravi K" }]));
+  assert.deepStrictEqual([shown(w, "hbForm"), text(w, "hbSent")], [false, "Sent: Warning CSE #5 Ravi K"]);
+  w.ctx.hbSave();
+  assert.strictEqual(w.sent.length, 1, "a double tap on SAVE CARD sends once (the form is closed)");
+  // the warning still WAITS on the phone: a 2nd warning for #5 already says it counts as 2 MIN
+  w.ctx.hbOpen("A");
+  w.ctx.hbPick("yellow");
+  type(w, "5");
+  assert.strictEqual(text(w, "hbSummary"), "Will send: Warning CSE #5: counts as 2 MIN (warning limit: 1 per player, 3 per team)");
+  w.ctx.hbCancel();
+  assert.deepStrictEqual([w.sent.length, shown(w, "hbForm"), shown(w, "hbTeams")], [1, false, true], "Cancel sends nothing");
+  w.ack({ ok: true });
+  // 3 team warnings: the 4th (another player) counts as 2 MIN
+  w.ctx.showState(hbState([TO(1), G("B"), C("A", "yellow", 5), C("A", "yellow", 6), C("A", "yellow", 7)]));
+  assert.strictEqual(text(w, "hbWarn"), "Warnings: CSE 3 of 3 · ECE 0 of 3");
+  w.ctx.hbOpen("A"); w.ctx.hbPick("yellow"); type(w, "8");
+  assert.ok(text(w, "hbSummary").endsWith(": counts as 2 MIN (warning limit: 1 per player, 3 per team)"));
+  w.ctx.hbPick("red");
+  assert.strictEqual(text(w, "hbSummary"), "Will send: RED card CSE #8 (disqualified)");
+  w.ctx.hbCancel();
+  // a disqualified player: SAVE CARD is off
+  w.ctx.showState(hbState([TO(1), C("B", "red", 9)]));
+  assert.strictEqual(text(w, "hbWarn"), "Warnings: CSE 0 of 3 · ECE 0 of 3 · Disqualified: ECE #9");
+  w.ctx.hbOpen("B"); w.ctx.hbPick("yellow"); type(w, "9");
+  assert.deepStrictEqual([text(w, "hbSummary"), w.el("hbSave").disabled], ["ECE #9 is disqualified: no more cards", true]);
+  w.ctx.hbCancel();
+  // the 3rd 2 MIN of a player = RED
+  w.ctx.showState(hbState([TO(1), C("B", "two_min", 4), C("B", "two_min", 4)]));
+  w.ctx.hbOpen("B"); w.ctx.hbPick("two_min"); type(w, "4");
+  assert.strictEqual(text(w, "hbSummary"), "Will send: 2 MIN ECE #4: RED, 3rd 2 MIN of this player (disqualified)");
+  w.ctx.hbCancel();
+
+  // the countdown: throw-off 100 s ago, 2 MIN 30 s ago -> 1:30 left, ticking with the phone clock
+  const t0 = w.clock - 100000;
+  w.ctx.showState(hbState([TO(1, 0), C("B", "two_min", 4, 70)], GROUP, t0));
+  assert.deepStrictEqual([text(w, "hbSusp"), text(w, "hbCourt")], ["ECE #4: 2 MIN 1:30", "On court: CSE 7 · ECE 6"]);
+  w.advance(45000); w.render();
+  assert.strictEqual(text(w, "hbSusp"), "ECE #4: 2 MIN 0:45", "counts down every second (render tick)");
+  w.advance(45000); w.render();
+  assert.deepStrictEqual([text(w, "hbSusp"), text(w, "hbCourt")], ["", "On court: CSE 7 · ECE 7"], "over: the team is complete again");
+  // a phone clock 1 minute fast: the Date header of the server fixes it
+  w.ctx.hbClockFrom({ headers: { get: (h) => (h === "Date" ? new Date(w.clock - 60000).toUTCString() : null) } });
+  w.ctx.showState(hbState([TO(1, 0), C("B", "two_min", 4, 70)], GROUP, t0));
+  const left = text(w, "hbSusp");
+  // phone now = throw-off + 190 s, server now = + 130 s: 60 s of the 2 minutes are gone
+  assert.ok(left === "ECE #4: 2 MIN 1:00" || left === "ECE #4: 2 MIN 1:01", "server clock used (" + left + ")");
+  w.ctx.hbClockFrom({ headers: { get: () => "not a date" } });            // a bad header keeps the offset
+  w.ctx.hbClockFrom(null);
+  w.ctx.hbClockFrom({ headers: { get: (h) => (h === "Date" ? new Date(w.clock).toUTCString() : null) } });
+  // at half time the countdown stops
+  const t1 = w.clock - 1000000;
+  w.ctx.showState(hbState([TO(1, 0), C("A", "two_min", 3, 800), END(1, 890)], GROUP, t1));
+  assert.strictEqual(text(w, "hbSusp"), "CSE #3: 2 MIN 0:30 (stopped: half not being played)");
+  w.advance(60000); w.render();
+  assert.strictEqual(text(w, "hbSusp"), "CSE #3: 2 MIN 0:30 (stopped: half not being played)", "half time: it does not run");
+  assert.deepStrictEqual([shown(w, "hbBreakNow"), text(w, "hbBreakNow"), text(w, "hbThrowoff"), visible(w, "hbGoalA")], [true, "HALF TIME", "THROW-OFF 2nd half", false]);
+
+  // END HALF asks first and says what happens
+  w.ctx.showState(hbState([TO(1), G("A"), END(1), TO(2), G("B")]));
+  w.setConfirm(false);
+  w.ctx.hbEndHalf();
+  assert.strictEqual(w.sent.length, 0, "Cancel: nothing sent");
+  assert.ok(w.confirms[w.confirms.length - 1].includes("The score is level: the match ends as a DRAW."));
+  w.setConfirm(true);
+  w.ctx.hbGoal("A");                                                             // waiting on the phone: counted in the question
+  w.ctx.hbEndHalf();
+  assert.ok(w.confirms[w.confirms.length - 1].includes("This ENDS THE MATCH: CSE wins 2-1."), w.confirms[w.confirms.length - 1]);
+  assert.ok(w.confirms[w.confirms.length - 1].includes("1 entries are still waiting"));
+  assert.ok(shown(w, "hbWait") && !shown(w, "hbPlay"), "the end of half 2 waits: the buttons wait for the server");
+  w.ack({ ok: true }); w.ack({ ok: true });
+
+  // level knockout: the winner buttons
+  w.ctx.showState(hbState([TO(1), G("A"), END(1), TO(2), G("B"), END(2)], KNOCK));
+  assert.ok(shown(w, "hbTie") && !shown(w, "hbPlay"), "tie: only the winner (and walkover / fix)");
+  assert.deepStrictEqual([text(w, "hbTieA"), text(w, "hbBreakNow")], ["CSE", "FULL TIME: LEVEL"]);
+  w.ctx.hbTieWinner("B");
+  assert.ok(w.confirms[w.confirms.length - 1].startsWith("ECE is the winner (referee / Sports Committee decision)?"));
+  assert.strictEqual(last(w), JSON.stringify(["finish", { winner: "B" }]));
+  w.ack({ ok: true });
+
+  // fix a mistake: goals and cards, newest first
+  w.ctx.showState(hbState([TO(1), G("A"), C("B", "yellow", 5), C("B", "yellow", 5)]));
+  w.ctx.toggleHbFix();
+  assert.deepStrictEqual(w.el("hbFixList").children.map((c) => c.textContent), [
+    "Remove: Warning ECE #5: counts as 2 MIN (warning limit: 1 per player, 3 per team) (1st half)",
+    "Remove: Warning ECE #5 (1st half)", "Remove: GOAL CSE (1st half, 1-0)"]);
+  w.el("hbFixList").children[2].onclick();
+  assert.strictEqual(last(w), JSON.stringify(["remove", { seq: 2 }]));
+  assert.ok(!shown(w, "hbFix"));
+  w.ack({ ok: true });
+
+  // finished: no buttons; entry words for the waiting list
+  w.ctx.showState(hbState([TO(1), G("A"), END(1), TO(2), END(2)]));
+  assert.ok(!shown(w, "hbControls") && shown(w, "hbView"));
+  assert.strictEqual(text(w, "status"), "FINISHED. Team A won 1-0");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "card", data: { team: "B", color: "two_min", shirt: 4, name: "Ravi" } }), "Match 1: 2 MIN team B #4 Ravi");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "period_start", data: { period: 2 } }), "Match 1: Throw-off 2nd half");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "end_period", data: { period: 1 } }), "Match 1: End 1st half");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "goal", data: { team: "A" } }), "Match 1: GOAL team A");
+  // another match chosen: the form and fix list are reset
+  w.ctx.showState(hbState([TO(1)]));
+  w.ctx.hbOpen("A");
+  w.el("match").onchange();
+  assert.ok(!shown(w, "hbView") && !shown(w, "hbControls"));
+  w.ctx.showState(hbState([TO(1)]));
+  assert.ok(!shown(w, "hbForm") && shown(w, "hbTeams"), "the old card form is gone");
+  ok("handball: throw-off, goals, card form with the warning limit, countdown, END HALF, tie winner, remove");
+}
+
 // ---- Valorant / BGMI on the scorer page (an admin sees every match): a note, no buttons, no UNDO ----
 {
   const shown = (w, id) => w.el(id).style.display === "block";
@@ -1165,7 +1333,7 @@ const blockedTest = (async () => {
   w.connect();
   w.ctx.showState({ matchId: "m1", name: "Valorant Final", sport: "valorant", teamA: "CSE", teamB: "ECE", stream: true, status: "live", winner: null, version: 0, started: false });
   assert.ok(shown(w, "streamNote"), "the 'live stream only' note");
-  for (const id of ["simpleView", "simpleControls", "ttControls", "bbControls", "kbControls", "fbControls", "twControls", "crControls", "crToss", "undoRow", "startBox"]) {
+  for (const id of ["simpleView", "simpleControls", "ttControls", "bbControls", "kbControls", "fbControls", "hbControls", "twControls", "crControls", "crToss", "undoRow", "startBox"]) {
     assert.ok(!shown(w, id), "valorant: " + id + " hidden");
   }
   assert.strictEqual(w.el("status").textContent, "LIVE STREAM ONLY: no scoring");

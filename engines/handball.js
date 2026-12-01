@@ -8,7 +8,7 @@
 //   yellow  = warning. ONE per player and THREE per team. A yellow beyond these limits is counted as a 2-minute suspension
 //             (auto "warning_limit"); the scorer sees it at once.
 //   two_min = 2-minute suspension: the team plays one short for 2 minutes of playing time.
-//   red     = disqualification: the player is out for the rest of the match; the team plays short for 2 minutes, then replaces him.
+//   red     = disqualification: the player is out for the rest of the match; the team plays short for 2 minutes, then a substitute comes on.
 //   The 3rd 2-minute suspension of the same player is a disqualification (IHF 16:6, auto "third_suspension").
 //   A disqualified player gets no more cards.
 //   Not built: "exclusion" (short for the rest of the game; removed by the IHF in 2016), team timeouts, 7-metre counts.
@@ -233,7 +233,7 @@ function compute(events, match) {
       if (x.to <= playedNow) continue;
       const s = { seq: x.seq, team: x.team, shirt: x.shirt, kind: x.kind, leftMs: x.to - playedNow };
       if (x.name) s.name = x.name;
-      if (x.from > playedNow) s.startsInMs = x.from - playedNow;     // waits for his earlier suspension to end
+      if (x.from > playedNow) s.startsInMs = x.from - playedNow;     // waits for the earlier suspension of the same player to end
       suspensions.push(s);
     }
   }

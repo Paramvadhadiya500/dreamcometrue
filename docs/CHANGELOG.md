@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - New sport: Handball, part 2 of 3 (admin form + scorer page)
+- **What:** admin form: "Handball" in the sport list, a settings box (2 x 15 min, warning rule, tie rule) and a warning when the
+  category is not Boys / Girls. Scorer page (`public/scorer.html`): THROW-OFF, GOAL +1 and CARD under each team (full names),
+  card form WARNING / 2 MIN / RED + shirt number + optional name; the summary says when a card counts as 2 MIN (warning limit)
+  or RED (3rd 2 MIN), also counting cards still waiting on the phone; a disqualified player gets no SAVE. END HALF asks and says what
+  happens (goals waiting on the phone counted). Level knockout: winner buttons (referee / Sports Committee). Fix a mistake = remove
+  list. The 2-minute countdown and "On court: CSE 6" tick every second; the phone uses the server time (Date header of
+  /api/my-matches), so a wrong phone clock does not matter. No START MATCH for handball (THROW-OFF does it).
+- **Why:** part 2 of the Handball plan (user's rules of 2026-12-01).
+- **Checked:** `node test.js` -> All tests passed (new scorer page section 13: forms, warning limit, countdown, half time stop,
+  server clock, END HALF texts, tie winner, remove, reset on match change). NOT checked yet: a real browser / phone (e2e comes in part 3).
+- **Undo:** `git revert <this commit>`. Nothing on the server or in the database.
+
 ## 2026-12-01 - New sport: Handball, part 1 of 3 (engine + server; no pages yet)
 - **What:** new `engines/handball.js` (IHF + college rules 1-9): THROW-OFF / END HALF (2 x 15 min, shown only), +1 goals, cards
   (warning, 2 min, red) with shirt number 1-999 + optional name, "remove" a wrong goal or card, walkover. Rule 7: one warning per

@@ -107,7 +107,7 @@ module.exports = function testHandball() {
   s = run([TO(1), C("A", "two_min", 7), C("A", "two_min", 7), C("A", "two_min", 7)]);
   assert.deepStrictEqual(kinds(s), ["two_min", "two_min", "red:third_suspension"]);
   assert.deepStrictEqual(s.disqualified.map((x) => [x.team, x.shirt]), [["A", 7]]);
-  assert.strictEqual(check([TO(1), C("A", "red", 7)], C("A", "yellow", 7)), "shirt 7 is disqualified", "no more cards for him");
+  assert.strictEqual(check([TO(1), C("A", "red", 7)], C("A", "yellow", 7)), "shirt 7 is disqualified", "no more cards for that player");
   assert.strictEqual(check([TO(1), C("A", "red", 7)], C("B", "yellow", 7)), null, "the same shirt of the other team is someone else");
   // a warning beyond the limit counts as a suspension towards the 3
   s = run([TO(1), C("A", "yellow", 8), C("A", "yellow", 8), C("A", "two_min", 8), C("A", "yellow", 8)]);
