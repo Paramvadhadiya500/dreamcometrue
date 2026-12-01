@@ -37,8 +37,8 @@ admin.js             admin API router (/api/admin/*): matches, scorers
 standings.js         pure points-table logic (win 2, draw/tie/no result 1, loss 0; NRR for cricket)
 db.js                Postgres pool (needs DATABASE_URL)
 engine.js            table tennis rules + effectivePoints() (undo handling)
-engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war | badminton | valorant | bgmi
-engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js   (each also has result(state) and headline(state, names))
+engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war | badminton | handball | valorant | bgmi
+engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js, handball.js   (each also has result(state) and headline(state, names))
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
 migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql
@@ -46,7 +46,7 @@ categories.js        names of the 5 categories (boys, girls, male_faculty, femal
 seed.js              creates demo users and 2 table tennis matches (DEMO passwords: do not use on the real server)
                      (matches are now normally created in the admin panel; add-match.js still works)
 add-user.js          node add-user.js <name> <admin|scorer> <password 10+ chars>   (create or reset)
-add-match.js         node add-match.js --id .. --name ".." --sport cricket|simple|table_tennis|volleyball|basketball|kabaddi|football|tug_of_war|badminton [--overs --players --first --freehit --bestof --scorer]
+add-match.js         node add-match.js --id .. --name ".." --sport cricket|simple|table_tennis|volleyball|basketball|kabaddi|football|tug_of_war|badminton|handball [--overs --players --first --freehit --bestof --scorer]
 test.js              unit tests (all rules, a 400-game random cricket test, a 400-game random volleyball test)
 loadtest.js          load test (viewers); scorer login from SCORER_USER / SCORER_PASS
 loadtest-real.js     realistic traffic simulator (students arrive, browse, watch live, switch match, drop and reconnect; scorers; probes); see LESSON_13.md
@@ -187,7 +187,28 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Scorer page: reuses the table tennis view + volleyball finish buttons; "Who serves first?" box hides +1 until picked; ttControls.bdMode = full
   names that wrap; "Serving: X" + orange border, counting points still waiting on the phone. Match page: MatchLogic.badmintonLines.
   NOT supported: doubles, service court (left/right), change of ends at 8, intervals at 8/11, faults / cards.
-- START MATCH (011): optional `start` event before the first entry, every sport except cricket (toss), football (KICK-OFF) and valorant/bgmi;
+- handball (college rules 1-9 of 2026-12-01 + IHF; Boys and Girls only; no migration: uses period_start, goal, card, end_period, remove, finish;
+  settings in matches.config: halfMinutes 15, players 7, knockout, always set by admin.js (2 x 15 every stage, display only; knockout = stage is not group;
+  group <-> knockout cannot change after scoring starts)). Team inside data:
+  `period_start{data:{period 1|2}}` (THROW-OFF; goals / END HALF need it), `goal{data:{team}}` (+1, no shirt), `card{data:{team, color yellow|two_min|red,
+  shirt 1-999, name? (max 20)}}`, `end_period{data:{period}}` (refused if already ended), `remove{data:{seq}}` (a wrong goal or card; the engine leaves
+  it out and counts everything after it again), `finish{data:{winner}}` (walkover, or the tie winner), `undo`. No START MATCH (THROW-OFF does it).
+  Card rules: one warning per player, three per team; a warning beyond that COUNTS as 2 min (card.kind two_min, auto "warning_limit"); the 3rd 2 min of
+  a player = red (auto "third_suspension", IHF 16:6); red = disqualified (no more cards), team short for 2 min. 2-min time runs only while a half is played
+  (between THROW-OFF and END HALF), measured from events.created_at (server.js reads it since 2026-12-01; other engines ignore it); a 2nd suspension of a
+  player still serving one starts after it. Level after half 2: group = draw; knockout = needsTiebreak, the scorer enters the winner
+  ("Team B won on tie-break (9-9)"). The college tie rule is NOT decided yet (user: "remind me later"; memory handball-engine).
+  State: scoreA/B, currentA/B, period, periodName, thrownOff, playing, halves, goals (seq, team, period, score after), cards (seq, team, color, kind, auto?,
+  shirt, name, period), warningsA/B, disqualified, suspensions (seq, team, shirt, name, kind, leftMs, startsInMs?) = still running at the newest entry,
+  onCourtA/B, clockAt (ms of the newest entry) + clockRunning (pages count down from it with the server's Date header), highlights (newest 10: goal,
+  yellow_card, two_min, red_card), removable, breakNow (half_time | full_time), needsTiebreak, knockout, ended (normal|draw|tiebreak|walkover), resultText.
+  Points table: forA/forB = goals, win 2 / draw 1 / loss 0.
+  Scorer page: THROW-OFF, GOAL +1 / CARD under each team, card form WARNING / 2 MIN / RED + shirt + name (says what it counts as, counting cards still
+  waiting on the phone), countdown + "On court", END HALF asks, tie winner buttons, Fix a mistake, walkover.
+  Match page: MatchLogic.handballLines (countdown every second while one runs, "... plays short: 6 on court", cards list) and handballPop
+  (only new 2 MINUTES / RED CARD; goals flash the score).
+  NOT supported: game clock, team timeouts (the countdown does not stop for them), 7-metre throws, "exclusion" (removed by the IHF in 2016), player lists.
+- START MATCH (011): optional `start` event before the first entry, every sport except cricket (toss), football (KICK-OFF), handball (THROW-OFF) and valorant/bgmi;
   engine.js scoringEvents() removes it before any engine; UNDO takes it back. State `started` (false = nothing counts yet).
   Home status: upcoming | soon ("STARTING SOON": start time passed, nothing entered; never LIVE by the clock) | live | finished.
 - valorant / bgmi (012, user's choices 2026-12-01): NO scorer, NO score, Boys only. The admin gives a YouTube live link (matches.stream_url,
@@ -254,6 +275,7 @@ More in DEPLOY.md. Never run `docker compose down -v` (deletes the database).
 ## 11. Status
 Done: Lessons 1-13: Socket.IO rooms, event scoring, scorer queue with retry, login/roles, PostgreSQL, Redis cache + adapter + load test,
 AWS EC2 deploy (Docker, Caddy, HTTP only), backups/runbook, multi-sport (simple + table tennis), cricket engine and cricket scorer screen, volleyball engine (best of 3/5, walkover, admin form, scorer and match pages), basketball engine (quarters, overtime, admin form, scorer and match pages), kabaddi engine (raids, all out, super tackle, breaks, admin form, scorer and match pages), football engine (goals, penalties, cards, extra time, shootout; admin form, scorer and match pages; live on the server since 2026-11-28, migration 010),
+handball engine (2026-12-01: goals, warnings, 2-minute suspensions with a countdown, red cards; admin form, scorer and match pages; NOT deployed yet),
 admin panel (matches, scorers, schedule, team names), student home page (live, schedule, results, points table), match page,
 HTTPS settings (IP address or domain certificate through Caddy), login protection, request limits, weak-password finder, automatic backups, security check script.
 Load test on AWS (500 viewers): median about 70-80 ms; one round had a worst case of about 2.5 s (not explained yet).

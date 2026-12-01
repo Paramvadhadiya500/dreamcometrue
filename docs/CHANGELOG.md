@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-01 - New sport: Handball, part 3 of 3 (match page + browser test + docs)
+- **What:** student match page (`public/match.html`, `js/match.js`, `js/match-logic.js`, `css/match.css`): score, the half,
+  HALF TIME / FULL TIME banners, "ECE plays short: 6 on court" and each 2-minute suspension with a countdown (redrawn every second
+  only while one runs, stopped at half time, corrected with the server time from the Date header of /api/match), the cards list
+  newest first (blue mark for 2 minutes), a pop-up for a NEW 2 MINUTES / RED CARD (goals only flash the score), screen-reader sentence.
+  New browser test `e2e/scorer-handball.spec.js` (admin form -> scorer on a 360 px phone -> student page). PROJECT_CONTEXT.md section 6.
+- **Why:** last part of the Handball plan (user's rules of 2026-12-01).
+- **Checked:** `node test.js` -> All tests passed (new handballLines / handballPop cases). `npx playwright test` (throwaway test
+  DB): 83 passed, 1 failed = `e2e/reconnect.spec.js` (the known timing flake); run alone with `--repeat-each=5` -> 5 passed.
+  `node test-integration.js` passed in part 1. NOT checked: real phones, a real match next to the referee's clock (the countdown
+  is approximate: it does not stop for team timeouts), the server (not deployed).
+- **Undo:** `git revert <this commit>` (and parts 2 and 1 for the whole sport). No migration; no server change yet.
+
 ## 2026-12-01 - New sport: Handball, part 2 of 3 (admin form + scorer page)
 - **What:** admin form: "Handball" in the sport list, a settings box (2 x 15 min, warning rule, tie rule) and a warning when the
   category is not Boys / Girls. Scorer page (`public/scorer.html`): THROW-OFF, GOAL +1 and CARD under each team (full names),

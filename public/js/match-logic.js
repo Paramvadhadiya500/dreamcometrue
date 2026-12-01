@@ -67,6 +67,9 @@
       var so = s.shootout ? "Penalty shootout: " + A + " " + s.shootout.scoreA + ", " + B + " " + s.shootout.scoreB : "";
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." +
         (s.status === "finished" ? "" : " " + (so || pen || footballBanner(s) || FB_PERIODS[s.period - 1]) + ".");
+    } else if (s.sport === "handball") {
+      text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." +
+        (s.status === "finished" ? "" : " " + (handballBanner(s) || HB_PERIODS[s.period - 1]) + ".");
     } else {
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + ".";
     }
@@ -371,10 +374,83 @@
     return line;
   }
 
+  // ---------- handball ----------
+  var HB_PERIODS = ["1st half", "2nd half"];
+  function hbWho(d) { return "#" + d.shirt + (d.name ? " " + d.name : ""); }
+  function hbClock(ms) {
+    var sec = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
+  }
+
+  // the banner over the score ("" = none)
+  function handballBanner(s) {
+    if (s.status === "finished") return "";
+    if (s.needsTiebreak) return "FULL TIME · level: the referee / Sports Committee decides the winner";
+    if (s.breakNow && s.breakNow.kind === "half_time") return "HALF TIME";
+    if (!s.thrownOff) return "Throw-off soon";
+    return "";
+  }
+
+  // Handball board. now = the server's time in ms (the page corrects its own clock with the server's Date header).
+  // The state says what was left of each suspension at its newest entry (clockAt); while a half is being played
+  // (clockRunning) it keeps running down here. ticking = something is counting down (the page redraws every second).
+  //   { period, banner, history: "HT 5-4 · FT 12-10", suspensions: ["ECE #4 Ravi · 2 MIN · 1:23"],
+  //     short: ["ECE plays short: 6 on court"], events: [{ text, card }], ticking }
+  function handballLines(s, now) {
+    var finished = s.status === "finished";
+    var format = "2 x " + s.halfMinutes + " min";
+    var period = null;
+    if (!finished && !s.needsTiebreak) period = s.thrownOff ? HB_PERIODS[s.period - 1] + " (" + format + ")" : format;
+    var labels = ["HT", "FT"], a = 0, b = 0;
+    var history = (s.halves || []).map(function (h, i) { a += h[0]; b += h[1]; return labels[i] + " " + a + "-" + b; }).join(" · ");
+
+    var gone = s.clockRunning && typeof s.clockAt === "number" && isFinite(now) ? Math.max(0, now - s.clockAt) : 0;
+    var suspensions = [], off = { A: 0, B: 0 };
+    if (!finished) {
+      (s.suspensions || []).forEach(function (x) {
+        var ms = x.leftMs - gone;
+        if (!(ms > 0)) return;
+        var waits = x.startsInMs ? x.startsInMs - gone > 0 : false;          // still waiting for the earlier one of this player
+        if (!waits) off[x.team] += 1;
+        suspensions.push(teamName(s, x.team) + " " + hbWho(x) + " · " + (x.kind === "red" ? "RED CARD" : "2 MIN") + " · " + hbClock(ms) +
+          (waits ? " (after the first 2 MIN)" : "") + (s.clockRunning ? "" : " (stopped)"));
+      });
+    }
+    var players = s.players || 7;
+    var short = ["A", "B"].filter(function (t) { return off[t] > 0; }).map(function (t) {
+      return teamName(s, t) + " plays short: " + Math.max(0, players - off[t]) + " on court";
+    });
+
+    var KIND = { yellow: "Warning", two_min: "2 minutes", red: "Red card (disqualified)" };
+    var events = (s.cards || []).slice().sort(function (x, y) { return y.seq - x.seq; }).slice(0, 20).map(function (c) {
+      var label = c.auto === "warning_limit" ? "Warning = 2 minutes (warning limit)"
+        : c.auto === "third_suspension" ? "3rd 2 minutes = Red card (disqualified)" : KIND[c.kind] || c.kind;
+      return { text: label + " · " + teamName(s, c.team) + " " + hbWho(c) + " · " + HB_PERIODS[c.period - 1], card: c.kind };
+    });
+    return {
+      period: period, banner: handballBanner(s), history: history, suspensions: suspensions, short: short, events: events,
+      ticking: !finished && !!s.clockRunning && suspensions.length > 0,
+    };
+  }
+
+  // The big pop-up for a NEW 2-minute suspension or red card (goals only flash the score: there are many of them).
+  // Each moment has the seq of its entry, so a resent state, an UNDO or a removed card never pops.
+  function handballPop(prev, next) {
+    if (!prev || !next || next.sport !== "handball") return null;
+    var seen = {};
+    (prev.highlights || []).forEach(function (h) { seen[h.seq] = true; });
+    var h = (next.highlights || [])[0];
+    if (!h || seen[h.seq]) return null;
+    var t = teamName(next, h.team);
+    if (h.kind === "two_min") return "2 MINUTES! " + t + " " + hbWho(h) + (h.auto === "warning_limit" ? " (warning limit)" : "") + " · " + t + " plays short";
+    if (h.kind === "red_card") return "RED CARD! " + t + " " + hbWho(h) + (h.auto === "third_suspension" ? " (3rd 2 minutes)" : "") + " · disqualified";
+    return null;
+  }
+
   var api = { streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop,
-    badmintonLines: badmintonLines };
+    badmintonLines: badmintonLines, handballLines: handballLines, handballPop: handballPop };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MatchLogic = api;
 })(this);

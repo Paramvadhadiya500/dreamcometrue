@@ -135,13 +135,16 @@ socket.on("score:update", (s) => {
   const isFB = s.sport === "football";
   const isTW = s.sport === "tug_of_war";
   const isBD = s.sport === "badminton";
+  const isHB = s.sport === "handball";
   $("duel").hidden = isCR;
   $("current").hidden = !(isTT || isVB || (isBD && !finished) || (isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
-  $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW);
+  $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW || isHB);
   $("cricket").hidden = !isCR;
   $("kabaddi").hidden = !isKB;
   $("football").hidden = !isFB;
-  if (!isKB && !isFB && !isTW) $("kbPop").hidden = true;  // the pop-up box is shared by kabaddi, football and tug of war
+  $("handball").hidden = !isHB;
+  if (!isKB && !isFB && !isTW && !isHB) $("kbPop").hidden = true;  // the pop-up box is shared by kabaddi, football, tug of war, handball
+  if (!isHB) { lastHandball = null; clearInterval(hbTimer); hbTimer = null; }
   if (!isKB) $("kbRaiding").hidden = true;
   if (!isFB) $("fbPenalty").hidden = true;
 
@@ -153,6 +156,8 @@ socket.on("score:update", (s) => {
     showKabaddi(s);
   } else if (isFB) {
     showFootball(s);
+  } else if (isHB) {
+    showHandball(s);
   } else if (isTW) {
     showTugOfWar(s);
   } else if (isBD) {
@@ -404,11 +409,64 @@ function showFootball(s) {
   $("fbEventsTitle").hidden = lines.events.length === 0;
 }
 
+// handball: total goals big, the half, a banner, who plays short with the 2-minute countdown, every card (newest first),
+// and a big pop-up for a NEW 2 minutes / red card. The countdown redraws every second only while one runs.
+let lastHandball = null;                 // the state shown now (the countdown redraws it; also finds NEW moments)
+let hbTimer = null;
+let serverOffset = 0;                    // server time - phone time, from the Date header of /api/match (a phone clock can be wrong)
+function handballClock() {
+  const s = lastHandball;
+  if (!s) return false;
+  const lines = MatchLogic.handballLines(s, Date.now() + serverOffset);
+  const short = $("hbShort");
+  short.textContent = "";
+  for (const t of lines.short) {
+    const p = document.createElement("p");
+    p.textContent = t;                   // text only: names typed by the scorer can never become HTML
+    short.appendChild(p);
+  }
+  fillList($("hbSusp"), lines.suspensions);
+  return lines;
+}
+function showHandball(s) {
+  const pop = firstScore ? null : MatchLogic.handballPop(lastHandball, s);
+  lastHandball = s;
+  if (pop) showPop(pop);
+  $("nameA").textContent = teamName(s, "A");
+  $("nameB").textContent = teamName(s, "B");
+  setNum("sA", s.scoreA);
+  setNum("sB", s.scoreB);
+  $("unit").textContent = "";
+  const lines = handballClock();
+  $("history").textContent = lines.history;
+  $("hbPeriod").textContent = lines.period || "";
+  $("hbPeriod").hidden = !lines.period;
+  $("hbBanner").textContent = lines.banner;
+  $("hbBanner").hidden = !lines.banner;
+  const list = $("hbEvents");
+  list.textContent = "";
+  for (const e of lines.events) {
+    const li = document.createElement("li");
+    const c = document.createElement("span");
+    c.className = "fb-card " + e.card;
+    c.setAttribute("aria-hidden", "true");
+    li.appendChild(c);
+    li.appendChild(document.createTextNode(e.text));
+    list.appendChild(li);
+  }
+  $("hbEventsTitle").hidden = lines.events.length === 0;
+  // tick every second while a suspension runs down; stop when nothing does
+  clearInterval(hbTimer);
+  hbTimer = lines.ticking ? setInterval(() => { const l = handballClock(); if (!l || !l.ticking) { clearInterval(hbTimer); hbTimer = null; } }, 1000) : null;
+}
+
 // place, time and competition
 async function loadMeta() {
   if (!matchId) return;
   try {
     const r = await fetch("/api/match/" + encodeURIComponent(matchId));
+    const serverDate = Date.parse(r.headers.get("Date") || "");
+    if (Number.isFinite(serverDate)) { serverOffset = serverDate + 500 - Date.now(); handballClock(); }   // whole seconds: + 0.5 s
     if (r.status === 404) { $("name").textContent = "Match not found"; return; }
     const m = await r.json();
     const parts = [m.competition];

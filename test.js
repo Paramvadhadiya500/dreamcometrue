@@ -1754,6 +1754,73 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(pops(so.slice(0, -1), so, fbK), "SAVED! CSE (penalty 1)");
   assert.strictEqual(pops(done.slice(0, -1), done, fbK), "MISSED! CSE (penalty 2) · ECE WIN ON PENALTIES!");
   assert.strictEqual(footballPop(fbSt(pk), { ...fbSt([...pk, GL("A", 9)]), sport: "kabaddi" }), null, "another sport: nothing");
+
+  // ---- handball: board lines, countdown, pop-ups, screen-reader sentence ----
+  const { handballLines, handballPop } = require("./public/js/match-logic");
+  const T0 = 5_000_000;
+  // entries at given seconds (created_at), like the database gives them
+  const hbSt = (list, knockout = false) => {
+    const rows = list.map((e, i) => ({ seq: String(i + 1), type: e.type, team: null, value: null, data: e.data, created_at: T0 + (e.at === undefined ? i : e.at) * 1000 }));
+    return { sport: "handball", matchId: "m", teamA: "CSE", teamB: "ECE", ...getEngine("handball").compute(eff(rows), { config: { halfMinutes: 15, players: 7, knockout } }) };
+  };
+  const HTO = (n, at) => ({ type: "period_start", data: { period: n }, at });
+  const HEND = (n, at) => ({ type: "end_period", data: { period: n }, at });
+  const HG = (team, at) => ({ type: "goal", data: { team }, at });
+  const HC = (team, color, shirt, at, name) => ({ type: "card", data: { team, color, shirt, ...(name ? { name } : {}) }, at });
+  let hl = handballLines(hbSt([]), T0);
+  assert.deepStrictEqual([hl.period, hl.banner, hl.history, hl.suspensions, hl.short, hl.events, hl.ticking],
+    ["2 x 15 min", "Throw-off soon", "", [], [], [], false]);
+  assert.strictEqual(scoreSentence(hbSt([])), "CSE 0, ECE 0. Throw-off soon.");
+  // a 2-minute suspension 30 s ago, the newest entry 10 s ago: 1:30 left now (it keeps running on the page)
+  const h1 = hbSt([HTO(1, 0), HG("A", 50), HC("B", "two_min", 4, 70, "Ravi"), HG("A", 90)]);
+  hl = handballLines(h1, T0 + 100000);
+  assert.deepStrictEqual([hl.period, hl.banner, hl.suspensions, hl.short, hl.ticking],
+    ["1st half (2 x 15 min)", "", ["ECE #4 Ravi · 2 MIN · 1:30"], ["ECE plays short: 6 on court"], true]);
+  assert.deepStrictEqual(handballLines(h1, T0 + 189500).suspensions, ["ECE #4 Ravi · 2 MIN · 0:01"]);
+  hl = handballLines(h1, T0 + 190000);
+  assert.deepStrictEqual([hl.suspensions, hl.short, hl.ticking], [[], [], false], "over: the team is complete, nothing ticks");
+  assert.deepStrictEqual(handballLines(h1, NaN).suspensions, ["ECE #4 Ravi · 2 MIN · 1:40"], "no clock: what the server said");
+  assert.deepStrictEqual(hl.events, [{ text: "2 minutes · ECE #4 Ravi · 1st half", card: "two_min" }]);
+  assert.strictEqual(scoreSentence(h1), "CSE 2, ECE 0. 1st half.");
+  // half time: stopped, does not run down
+  const h2 = hbSt([HTO(1, 0), HC("A", "red", 3, 880), HEND(1, 900)]);
+  hl = handballLines(h2, T0 + 2000000);
+  assert.deepStrictEqual([hl.period, hl.banner, hl.history, hl.suspensions, hl.short, hl.ticking],
+    ["2nd half (2 x 15 min)", "HALF TIME", "HT 0-0", ["CSE #3 · RED CARD · 1:40 (stopped)"], ["CSE plays short: 6 on court"], false]);
+  assert.strictEqual(scoreSentence(h2), "CSE 0, ECE 0. HALF TIME.");
+  // the warning limit and the 3rd 2 minutes in the list (newest first)
+  const h3 = hbSt([HTO(1, 0), HC("A", "yellow", 5, 1), HC("A", "yellow", 5, 2), HC("B", "two_min", 8, 3), HC("B", "two_min", 8, 4), HC("B", "two_min", 8, 5)]);
+  assert.deepStrictEqual(handballLines(h3, T0 + 5000).events.map((e) => [e.text, e.card]), [
+    ["3rd 2 minutes = Red card (disqualified) · ECE #8 · 1st half", "red"], ["2 minutes · ECE #8 · 1st half", "two_min"],
+    ["2 minutes · ECE #8 · 1st half", "two_min"], ["Warning = 2 minutes (warning limit) · CSE #5 · 1st half", "two_min"],
+    ["Warning · CSE #5 · 1st half", "yellow"]]);
+  // the same player twice: the 2nd waits, the team is one short (not hbTwo)
+  hl = handballLines(h3, T0 + 5000);
+  assert.deepStrictEqual(hl.short, ["CSE plays short: 6 on court", "ECE plays short: 6 on court"]);
+  assert.ok(hl.suspensions.some((t) => t.endsWith("(after the first 2 MIN)")));
+  // finished / level knockout
+  const hbLvl = [HTO(1), HG("A"), HEND(1), HTO(2), HG("B"), HEND(2)];
+  hl = handballLines(hbSt(hbLvl, true), T0);
+  assert.deepStrictEqual([hl.period, hl.banner, hl.history], [null, "FULL TIME · level: the referee / Sports Committee decides the winner", "HT 1-0 · FT 1-1"]);
+  const hbDone = hbSt([...hbLvl, { type: "finish", data: { winner: "B" } }], true);
+  hl = handballLines(hbDone, T0);
+  assert.deepStrictEqual([hl.period, hl.banner, hl.suspensions], [null, "", []]);
+  assert.strictEqual(scoreSentence(hbDone), "Match finished. Team B won on tie-break (1-1). CSE 1, ECE 1.");
+  // pop-ups: only a NEW 2 minutes or red card (goals flash the score)
+  const hbBase = [HTO(1, 0), HG("A", 1)];
+  assert.strictEqual(handballPop(null, hbSt(hbBase)), null, "the page just opened");
+  assert.strictEqual(handballPop(hbSt([HTO(1, 0)]), hbSt(hbBase)), null, "a goal: no pop-up");
+  assert.strictEqual(handballPop(hbSt(hbBase), hbSt([...hbBase, HC("B", "yellow", 4, 2)])), null, "a warning: no pop-up");
+  assert.strictEqual(handballPop(hbSt(hbBase), hbSt([...hbBase, HC("B", "two_min", 4, 2)])), "2 MINUTES! ECE #4 · ECE plays short");
+  assert.strictEqual(handballPop(hbSt([...hbBase, HC("B", "yellow", 4, 2)]), hbSt([...hbBase, HC("B", "yellow", 4, 2), HC("B", "yellow", 4, 3)])),
+    "2 MINUTES! ECE #4 (warning limit) · ECE plays short");
+  assert.strictEqual(handballPop(hbSt(hbBase), hbSt([...hbBase, HC("A", "red", 9, 2, "Amit")])), "RED CARD! CSE #9 Amit · disqualified");
+  const hbTwo = [...hbBase, HC("A", "two_min", 9, 2), HC("A", "two_min", 9, 3)];
+  assert.strictEqual(handballPop(hbSt(hbTwo), hbSt([...hbTwo, HC("A", "two_min", 9, 4)])), "RED CARD! CSE #9 (3rd 2 minutes) · disqualified");
+  const hbWithCard = [...hbBase, HC("B", "two_min", 4, 2)];
+  assert.strictEqual(handballPop(hbSt(hbWithCard), hbSt(hbWithCard)), null, "the same state again: nothing");
+  assert.strictEqual(handballPop(hbSt(hbWithCard), hbSt(hbBase)), null, "UNDO of the card: nothing");
+  assert.strictEqual(handballPop(hbSt(hbBase), { ...hbSt(hbWithCard), sport: "football" }), null, "another sport: nothing");
 }
 
 // ---------- student home page: "Updated ... ago" ----------

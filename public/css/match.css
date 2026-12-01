@@ -97,6 +97,10 @@ h1 { font-size: 22px; margin: 4px 0 2px; }
 .fb-card { display: inline-block; width: 10px; height: 14px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; }
 .fb-card.yellow { background: #f5c400; }
 .fb-card.red { background: #d22; }
+/* handball: 2-minute suspensions now (countdown), a blue card mark for 2 minutes */
+.hb-susp { list-style: none; margin: 6px 0 0; padding: 0; font-size: 17px; font-weight: bold; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.hb-susp li { padding: 2px 0; }
+.fb-card.two_min { background: #2b7bd6; }
 
 .result { font-size: 18px; font-weight: bold; color: var(--result); margin: 14px 0 0; }
 
