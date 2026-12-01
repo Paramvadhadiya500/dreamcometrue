@@ -112,6 +112,7 @@ function showCricket(s) {
 
 socket.on("score:update", (s) => {
   if (s.matchId !== matchId) return;
+  if (s.stream) return;                  // Valorant / BGMI: no score; the stream box (showStream) is the whole page
   if (s.version < latest) return;        // old news, ignore
   latest = s.version;
   lastScore = timeOfDay.format(new Date());
@@ -398,6 +399,31 @@ async function loadMeta() {
     if (m.venue) parts.push(m.venue);
     if (m.startTime) parts.push(new Date(m.startTime).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
     $("meta").textContent = parts.join(" · ");
+    if (m.streamUrl) showStream(m);
   } catch (e) { /* the score still works without this line */ }
+}
+
+// Valorant / BGMI: no score, only the YouTube link. LIVE / UPCOMING follows the clock (checked every 30 s).
+let streamTimer = null;
+function showStream(m) {
+  $("name").textContent = m.name;
+  document.title = m.name;
+  $("board").hidden = true;
+  $("stream").hidden = false;
+  const url = MatchLogic.safeStreamUrl(m.streamUrl);
+  $("streamLink").hidden = !url;
+  if (url) $("streamLink").href = url;
+  const when = m.startTime ? new Date(m.startTime).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
+  const update = () => {
+    const p = MatchLogic.streamPill(m.startTime, Date.now());
+    $("streamStatus").textContent = p.text;
+    $("streamStatus").className = p.cls;
+    $("streamText").textContent = !url ? "The stream link is not available."
+      : p.live ? "The match is live now. Tap the button to watch it on YouTube."
+      : "The stream starts " + (when ? "at " + when : "soon") + ". The link works from then.";
+  };
+  update();
+  clearInterval(streamTimer);
+  streamTimer = setInterval(update, 30000);
 }
 loadMeta();

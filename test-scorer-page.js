@@ -1056,5 +1056,21 @@ const blockedTest = (async () => {
   ok("START MATCH: shown before the first entry, hidden while waiting, back after UNDO, not for cricket / football");
 }
 
+// ---- Valorant / BGMI on the scorer page (an admin sees every match): a note, no buttons, no UNDO ----
+{
+  const shown = (w, id) => w.el(id).style.display === "block";
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState({ matchId: "m1", name: "Valorant Final", sport: "valorant", teamA: "CSE", teamB: "ECE", stream: true, status: "live", winner: null, version: 0, started: false });
+  assert.ok(shown(w, "streamNote"), "the 'live stream only' note");
+  for (const id of ["simpleView", "simpleControls", "ttControls", "bbControls", "kbControls", "fbControls", "twControls", "crControls", "crToss", "undoRow", "startBox"]) {
+    assert.ok(!shown(w, id), "valorant: " + id + " hidden");
+  }
+  assert.strictEqual(w.el("status").textContent, "LIVE STREAM ONLY: no scoring");
+  w.el("match").onchange();
+  assert.ok(!shown(w, "streamNote"), "another match chosen: note hidden");
+  ok("Valorant / BGMI: no buttons on the scorer page");
+}
+
 await blockedTest;
 };

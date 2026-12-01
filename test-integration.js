@@ -646,6 +646,69 @@ async function startCase(match) {
   assert.strictEqual(await eventsOf(cr), 0);
 }
 
+test("9g. Valorant / BGMI: created by the admin (migration 012), LIVE by the clock, every scoring action refused, deleted", async () => {
+  const token = (await login("it_admin")).body.token;
+  const send = async (method, path, body) => {
+    const r = await fetch(baseUrl + "/api/admin" + path, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+  const body = { sport: "valorant", category: "boys", name: "Integration Valorant", teamA: "CSE", teamB: "ECE",
+    startTime: new Date(Date.now() - 60000).toISOString(), streamUrl: "https://www.youtube.com/live/itTest123", scorers: ["it_scorer1"] };
+  let r = await send("POST", "/matches", { ...body, streamUrl: "https://evil.example/x" });
+  assert.strictEqual(r.status, 400, "a link that is not YouTube is refused");
+  r = await send("POST", "/matches", { ...body, category: "girls" });
+  assert.deepStrictEqual([r.status, r.body.error], [400, "Valorant and BGMI are only for Boys"]);
+  r = await send("POST", "/matches", body);
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  const id = r.body.id;
+  try {
+    assert.ok(/^va-[0-9a-f]{6}$/.test(id), id);
+    assert.strictEqual(await rowCount("SELECT count(*) AS n FROM match_scorers WHERE match_id = $1", [id]), 0, "no scorer kept");
+
+    // public match details carry the link; the home list shows it LIVE (start time 1 minute ago)
+    let meta = await getJson("/api/match/" + id);
+    assert.deepStrictEqual([meta.body.streamUrl, meta.body.competition], ["https://www.youtube.com/live/itTest123", "Valorant (Boys)"]);
+    let card;
+    for (let i = 0; i < 40; i++) {
+      card = (await getJson("/api/home")).body.matches.find((m) => m.id === id);
+      if (card && card.status === "live") break;
+      await new Promise((res) => setTimeout(res, 200));
+    }
+    assert.deepStrictEqual([card.status, card.headline], ["live", "Watch live on YouTube"]);
+
+    // nobody can score it, not even an admin
+    const adm = await scorer("it_admin");
+    for (const action of [point("A", 1), { id: newId(), type: "start" }, { id: newId(), type: "finish", data: { winner: "A" } }]) {
+      const a = await act(adm, id, action);
+      assert.deepStrictEqual([a.ok, a.error], [false, "no scoring for this sport: it is a live stream only"], action.type);
+    }
+    assert.deepStrictEqual([(await act(adm, id, { id: newId(), type: "undo" })).error], ["nothing to undo"]);
+    assert.strictEqual(await eventsOf(id), 0);
+
+    // the admin edits the link (allowed) and moves the time to tomorrow: upcoming again
+    r = await send("PUT", "/matches/" + id, { ...body, streamUrl: "https://youtu.be/newLink9", startTime: new Date(Date.now() + 86400000).toISOString() });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    meta = await getJson("/api/match/" + id);
+    assert.strictEqual(meta.body.streamUrl, "https://youtu.be/newLink9", "edit clears the 10 s match cache");
+    for (let i = 0; i < 40; i++) {
+      card = (await getJson("/api/home")).body.matches.find((m) => m.id === id);
+      if (card && card.status === "upcoming") break;
+      await new Promise((res) => setTimeout(res, 200));
+    }
+    assert.strictEqual(card.status, "upcoming");
+    const ov = await send("GET", "/overview");
+    assert.strictEqual(ov.body.matches.find((m) => m.id === id).streamUrl, "https://youtu.be/newLink9");
+
+    // delete = the end of the stream (no events, so no DELETE word needed)
+    r = await send("DELETE", "/matches/" + id);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    assert.strictEqual((await getJson("/api/match/" + id)).status, 404);
+  } finally {
+    await pool.query("DELETE FROM matches WHERE id = $1", [id]);          // keep the shared test database clean
+  }
+});
+
 async function main() {
   const watchdog = setTimeout(() => { console.error("FAIL: integration tests took over 3 minutes"); finish(1); }, 180000);
 

@@ -146,6 +146,8 @@
       <div id="twPull" class="vs"></div>
       <div id="twHistory" class="hint"></div>
     </div>
+    <div id="streamNote" class="note" style="display:none">Live stream only (Valorant / BGMI): no scoring here.
+      Students see it as LIVE from its start time, with the YouTube link. The admin edits or deletes it in the admin panel.</div>
     <div id="crView" style="display:none">
       <h1 id="crBig" style="margin:6px 0"></h1>
       <div id="crOvers"></div>
@@ -471,7 +473,7 @@
   // ---------- START MATCH (optional; cricket has the toss, football has KICK-OFF) ----------
   // Shown before anything counts (state.started false) and while nothing of this match waits on the phone,
   // so a second tap or a tap after the first score cannot send it (the server refuses it anyway).
-  const NO_START_BUTTON = ["cricket", "football"];
+  const NO_START_BUTTON = ["cricket", "football", "valorant", "bgmi"];
   function startVisible(s) {
     return !!s && !NO_START_BUTTON.includes(s.sport) && s.status !== "finished" && s.started === false &&
       waitingItems(s.matchId).length === 0;
@@ -1451,7 +1453,9 @@
     const isKB = s.sport === "kabaddi";
     const isFB = s.sport === "football";
     const isTW = s.sport === "tug_of_war";
-    const isSimple = !isTT && !isCR && !isVB && !isBB && !isKB && !isFB && !isTW;
+    const isStream = s.stream === true;                         // Valorant / BGMI: nothing to score
+    const isSimple = !isTT && !isCR && !isVB && !isBB && !isKB && !isFB && !isTW && !isStream;
+    $("streamNote").style.display = isStream ? "block" : "none";
     sportOf[s.matchId] = s.sport;
     $("ttView").style.display = isTT || isVB ? "block" : "none";
     $("simpleView").style.display = isSimple ? "block" : "none";
@@ -1470,7 +1474,7 @@
     if (needToss && $("crToss").style.display !== "block") tossPick = { winner: null, choice: null };   // a fresh box
     $("crToss").style.display = needToss ? "block" : "none";
     $("crControls").style.display = isCR && s.status !== "finished" && !needToss ? "block" : "none";
-    $("undoRow").style.display = "block";
+    $("undoRow").style.display = isStream ? "none" : "block";
 
     const nameA = teamName(s, "A");
     const nameB = teamName(s, "B");
@@ -1590,7 +1594,7 @@
         $("crOvers").textContent = s.maxOvers + " overs per innings. Record the toss to start.";
         updateTossUI();
       }
-    } else {
+    } else if (!isStream) {
       $("simpleNames").textContent = nameA + " vs " + nameB;
       for (const n of [1, 2, 3]) {
         $("sA" + n).textContent = shortName(nameA) + " +" + n;
@@ -1599,12 +1603,12 @@
       $("sA").textContent = s.scoreA;
       $("sB").textContent = s.scoreB;
     }
-    $("status").textContent = statusText(s);
+    $("status").textContent = isStream ? "LIVE STREAM ONLY: no scoring" : statusText(s);
     updateStartUI();
   }
 
   function hideAllViews() {
-    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "twControls", "crToss", "crControls", "undoRow", "startBox"]) {
+    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "twControls", "crToss", "crControls", "undoRow", "startBox", "streamNote"]) {
       $(id).style.display = "none";
     }
   }

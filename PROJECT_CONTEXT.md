@@ -37,10 +37,11 @@ admin.js             admin API router (/api/admin/*): matches, scorers
 standings.js         pure points-table logic (win 2, draw/tie/no result 1, loss 0; NRR for cricket)
 db.js                Postgres pool (needs DATABASE_URL)
 engine.js            table tennis rules + effectivePoints() (undo handling)
-engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war
+engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cricket | volleyball | basketball | kabaddi | football | tug_of_war | valorant | bgmi
 engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js   (each also has result(state) and headline(state, names))
+engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
-migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql
+migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql
 categories.js        names of the 5 categories (boys, girls, male_faculty, female_faculty, mix) and stages
 seed.js              creates demo users and 2 table tennis matches (DEMO passwords: do not use on the real server)
                      (matches are now normally created in the admin panel; add-match.js still works)
@@ -174,15 +175,23 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   before every pull, 1.5 s lock after a tap, the pull number counts entries still waiting on the phone (queue.js pending() copies team for this).
   Match page: pulls big, "Pull 2 of 3" / "Deciding pull", who won each pull, pop-up "CSE WIN PULL 2!" (MatchLogic.tugOfWarPop).
   NOT supported: team size / weight checks, fouls or warnings, pull time limit, changing ends (all by the referee, not in the app).
-- State of every sport also has: sport, matchId, name, version, status ("live"|"finished"), winner.
+- START MATCH (011): optional `start` event before the first entry, every sport except cricket (toss), football (KICK-OFF) and valorant/bgmi;
+  engine.js scoringEvents() removes it before any engine; UNDO takes it back. State `started` (false = nothing counts yet).
+  Home status: upcoming | soon ("STARTING SOON": start time passed, nothing entered; never LIVE by the clock) | live | finished.
+- valorant / bgmi (012, user's choices 2026-12-01): NO scorer, NO score, Boys only. The admin gives a YouTube live link (matches.stream_url,
+  https on youtube.com / www / m / youtu.be only, checked in admin.js and again in the page; editable) and a start time (required).
+  LIVE from the start time until the admin DELETES the match (no end time, no result, never in the points table).
+  Home card: LIVE + "Watch live on YouTube". Match page: only a "Watch live on YouTube" button (opens YouTube; no embed, CSP unchanged).
+  Every scoring action is refused ("no scoring for this sport: it is a live stream only"). add-match.js refuses them (use the admin panel).
+- State of every sport also has: sport, matchId, name, version, status ("live"|"finished"), winner, started.
 
 ## 7. Database (PostgreSQL, database `livescore`, user `livescore`)
 - users(username PK, password_hash, role admin|scorer, active)
-- matches(id PK, name, best_of, sport, config jsonb, team_a, team_b, competition, category (''|boys|girls|male_faculty|female_faculty|mix), stage group|quarter_final|semi_final|final|knockout (old), venue, start_time timestamptz, created_at)
+- matches(id PK, name, best_of, sport, config jsonb, team_a, team_b, competition, category (''|boys|girls|male_faculty|female_faculty|mix), stage group|quarter_final|semi_final|final|knockout (old), venue, start_time timestamptz, created_at, stream_url ('' except valorant/bgmi))
 - match_scorers(username, match_id)  PK(both)
 - events(seq bigserial PK, id unique, match_id, type, team, value, data jsonb, by_user, created_at)
   type in: point, undo, finish, ball, end_innings, toss, end_period, raid, court, break, raid_start,
-           goal, card, penalty_start, penalty, period_start, extra_time, shootout_start, kick, remove (football, 010)
+           goal, card, penalty_start, penalty, period_start, extra_time, shootout_start, kick, remove (football, 010), start (011)
 - schema_migrations(name PK, applied_at)
 Rules: NEVER edit a migration that was already applied. Add a new numbered file (004_...sql). Write migrations so they can run twice (IF NOT EXISTS).
 

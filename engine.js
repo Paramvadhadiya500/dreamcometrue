@@ -65,8 +65,10 @@ function canUndo(events) {
 // It never changes a score, so the sport engines never see it (scoringEvents removes it).
 // UNDO takes it back like any other entry: then the match is "not started" again.
 // Cricket has the toss and football has KICK-OFF for the same job, so there the server refuses it.
+// Valorant / BGMI have no scoring at all (live by the clock, engines/stream.js).
 const START = "start";
-const NO_START_BUTTON = { cricket: "record the toss to start", football: "press KICK-OFF to start" };
+const NO_SCORING = "no scoring for this sport: it is a live stream only";
+const NO_START_BUTTON = { cricket: "record the toss to start", football: "press KICK-OFF to start", valorant: NO_SCORING, bgmi: NO_SCORING };
 
 // the entries the sport engine computes the score from (after undo, without START MATCH)
 function scoringEvents(events) {

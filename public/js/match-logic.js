@@ -14,6 +14,24 @@
     return { text: "LIVE", cls: "pill live" };
   }
 
+  // Valorant / BGMI (live stream only): LIVE from the start time on, until the admin deletes the match.
+  // startTime: ISO text or null; now: ms. Same rule as engines/stream.js streamStatus on the server.
+  function streamPill(startTime, now) {
+    var live = !!startTime && new Date(startTime).getTime() <= now;
+    return live ? { live: true, text: "LIVE", cls: "pill live" } : { live: false, text: "UPCOMING", cls: "pill notstarted" };
+  }
+
+  // The link is checked by the server already; checked again here so the page never opens anything but
+  // a YouTube https link. Returns the link, or "" (then no button is shown).
+  var YOUTUBE_HOSTS = ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"];
+  function safeStreamUrl(url) {
+    if (typeof url !== "string" || !url) return "";
+    var u;
+    try { u = new URL(url); } catch (e) { return ""; }
+    if (u.protocol !== "https:" || u.username || u.password || u.port) return "";
+    return YOUTUBE_HOSTS.indexOf(u.hostname.toLowerCase()) >= 0 ? u.href : "";
+  }
+
   function scoreSentence(s) {
     var A = teamName(s, "A"), B = teamName(s, "B");
     var text;
@@ -336,7 +354,7 @@
     return line;
   }
 
-  var api = { statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
+  var api = { streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

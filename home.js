@@ -4,6 +4,7 @@ const zlib = require("zlib");
 const crypto = require("crypto");
 const { buildStandings, competitionOf, POINTS } = require("./standings");
 const { stageLabel } = require("./categories");
+const stream = require("./engines/stream");
 
 // The JSON text, its compressed copy and an ETag are made once per rebuild, not once per student.
 function makePacket(object) {
@@ -22,8 +23,10 @@ function makePacket(object) {
 //                or moves a match that never happens).
 //   "live"     = the scorer began: START MATCH or any score (and not everything undone again)
 //   "finished" = the state says so
+//   Valorant / BGMI (live stream only, no scorer): LIVE from the start time until the admin deletes it.
 // hasEvents: the database has events for it; state: its state (null if it could not be read); now: ms.
-function homeStatus({ hasEvents, state, startTime, now }) {
+function homeStatus({ sport, hasEvents, state, startTime, now }) {
+  if (stream.isStreamSport(sport)) return stream.streamStatus(startTime, now);
   if (hasEvents) {
     if (!state) return "live";                                 // cannot tell: as before START MATCH existed
     if (state.status === "finished") return "finished";
@@ -59,10 +62,12 @@ function createHome({ pool, getState, getEngine }) {
         let result = null;
         let state = null;
 
-        if (m.started) {
+        const isStream = stream.isStreamSport(m.sport);
+        if (m.started && !isStream) {
           try { state = await getState(m.id); } catch (e) { console.error("home: state failed for", m.id, e.message); }
         }
-        const status = homeStatus({ hasEvents: m.started, state, startTime: m.start_time, now });
+        const status = homeStatus({ sport: m.sport, hasEvents: m.started, state, startTime: m.start_time, now });
+        if (isStream && status === "live") headline = stream.headline();   // no score: the card says where to watch
         if ((status === "live" || status === "finished") && state && engine) {
           result = engine.result ? engine.result(state) : null;
           headline = engine.headline ? engine.headline(state, names) : "";

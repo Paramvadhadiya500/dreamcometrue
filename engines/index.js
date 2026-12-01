@@ -8,6 +8,8 @@ const engines = {
   kabaddi: require("./kabaddi"),
   football: require("./football"),
   tug_of_war: require("./tugOfWar"),
+  valorant: require("./stream"),     // live stream link only, no scoring
+  bgmi: require("./stream"),         // live stream link only, no scoring
 };
 
 function getEngine(sport) {

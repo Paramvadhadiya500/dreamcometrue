@@ -48,6 +48,8 @@
               <option value="kabaddi">Kabaddi</option>
               <option value="football">Football</option>
               <option value="tug_of_war">Tug of War</option>
+              <option value="valorant">Valorant (live stream link only)</option>
+              <option value="bgmi">BGMI (live stream link only)</option>
               <option value="simple">Other sport (simple score)</option>
             </select></div>
           <div><label for="fCat">Category</label>
@@ -141,8 +143,17 @@
             The app has no clock: the scorer presses "Kick-off" and "End half".</div>
         </div>
 
-        <label>Scorers for this match</label>
-        <div id="fScorers" class="checks"></div>
+        <div id="streamGroup">
+          <label for="fStream">YouTube live link</label>
+          <input id="fStream" class="wide" type="url" maxlength="300" placeholder="https://www.youtube.com/live/..." autocapitalize="none" spellcheck="false">
+          <div id="streamHint" class="small">No scorer and no score. Students see the match as LIVE from the date and time above,
+            with one button that opens this link. It stays LIVE until you delete the match. Only for Student Boys.</div>
+        </div>
+
+        <div id="scorerGroup">
+          <label>Scorers for this match</label>
+          <div id="fScorers" class="checks"></div>
+        </div>
 
         <div id="fErr" class="err"></div>
         <div class="actions">

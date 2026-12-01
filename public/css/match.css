@@ -17,6 +17,12 @@ h1 { font-size: 22px; margin: 4px 0 2px; }
 .pill.finished { color: var(--result); }
 .pill.notstarted { color: var(--text-muted); }   /* before START MATCH / the toss / KICK-OFF / the first score */
 
+/* Valorant / BGMI: one big link to the YouTube live stream (navy like the header: white text on it 4.5 : 1+ in both themes) */
+.stream-text { font-size: 17px; margin: 14px 0 0; }
+.stream-btn { display: block; margin: 16px auto 4px; max-width: 360px; padding: 16px 12px; border-radius: var(--radius);
+              background: var(--brand); color: var(--on-brand); font-size: 20px; font-weight: bold; text-decoration: none; }
+.stream-btn:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
 /* names left and right, big numbers in the middle (simple sport, table tennis, volleyball) */
 .duel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 10px; margin: 14px 0 0; }
 .team { font-weight: bold; font-size: 17px; overflow-wrap: anywhere; }

@@ -8,6 +8,7 @@ const volleyball = require("./engines/volleyball");
 const basketball = require("./engines/basketball");
 const kabaddi = require("./engines/kabaddi");
 const football = require("./engines/football");
+const stream = require("./engines/stream");
 const { buildHistory } = require("./audit");
 const { CATEGORIES, STAGES } = require("./categories");
 const { competitionOf } = require("./standings");
@@ -38,7 +39,7 @@ const FOOTBALL_CATEGORIES = ["boys", "girls"];
 const FOOTBALL_FORMAT = Object.fromEntries(FOOTBALL_CATEGORIES.map((c) =>
   [c, { minutes: football.collegeHalfMinutes(c), players: football.collegePlayers(c) }]));
 
-const SPORT_PREFIX = { cricket: "cr", table_tennis: "tt", volleyball: "vb", basketball: "bb", kabaddi: "kb", football: "fb", tug_of_war: "tw", simple: "sm" };
+const SPORT_PREFIX = { cricket: "cr", table_tennis: "tt", volleyball: "vb", basketball: "bb", kabaddi: "kb", football: "fb", tug_of_war: "tw", valorant: "va", bgmi: "bg", simple: "sm" };
 
 class Problem extends Error {
   constructor(message, status = 400) {
@@ -87,6 +88,10 @@ function parseMatch(body) {
   if (sport === "football" && category !== "" && !FOOTBALL_CATEGORIES.includes(category)) {
     throw new Problem("football is only for Boys and Girls");
   }
+  const isStream = stream.isStreamSport(sport);
+  if (isStream && !stream.STREAM_CATEGORIES.includes(category)) {
+    throw new Problem("Valorant and BGMI are only for Boys");
+  }
 
   const teamA = text(body.teamA, "Team A");
   const teamB = text(body.teamB, "Team B");
@@ -109,6 +114,16 @@ function parseMatch(body) {
       throw new Problem("date and time is not valid");
     }
     startTime = d;
+  }
+
+  // Valorant / BGMI: a YouTube live link (required, checked) and a start time (it goes LIVE by the clock).
+  // Every other sport: no link.
+  let streamUrl = "";
+  if (isStream) {
+    const link = stream.checkStreamUrl(body.streamUrl);
+    if (link.error) throw new Problem(link.error);
+    streamUrl = link.url;
+    if (!startTime) throw new Problem("date and time is required for Valorant and BGMI (the match goes live at that time)");
   }
 
   let bestOf = 3;
@@ -162,8 +177,9 @@ function parseMatch(body) {
     }
     scorers = [...new Set(body.scorers)];
   }
+  if (isStream) scorers = [];              // nobody scores a live-stream match (also removes old assignments)
 
-  return { name, sport, competition, category, stage, teamA, teamB, venue, startTime, bestOf, config, scorers };
+  return { name, sport, competition, category, stage, teamA, teamB, venue, startTime, bestOf, config, scorers, streamUrl };
 }
 
 // A match is LIVE when scoring has begun (any event) and its state is not finished.
@@ -227,6 +243,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
   router.get("/overview", wrap(async (req, res) => {
     const matches = await pool.query(
       `SELECT m.id, m.name, m.sport, m.best_of, m.config, m.team_a, m.team_b, m.competition, m.category, m.stage, m.venue, m.start_time,
+              m.stream_url,
               (SELECT count(*) FROM events e WHERE e.match_id = m.id)::int AS events
        FROM matches m
        ORDER BY m.start_time ASC NULLS LAST, m.created_at ASC, m.id ASC
@@ -265,6 +282,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
         stage: m.stage,
         venue: m.venue,
         startTime: m.start_time ? new Date(m.start_time).toISOString() : null,
+        streamUrl: m.stream_url || "",
         events: m.events,
         scorers: byMatch[m.id] || [],
       };
@@ -296,9 +314,9 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
         try {
           await checkScorers(client, m.scorers);
           await client.query(
-            `INSERT INTO matches (id, name, sport, best_of, config, team_a, team_b, competition, stage, venue, start_time, category)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-            [candidate, m.name, m.sport, m.bestOf, JSON.stringify(m.config), m.teamA, m.teamB, m.competition, m.stage, m.venue, m.startTime, m.category]
+            `INSERT INTO matches (id, name, sport, best_of, config, team_a, team_b, competition, stage, venue, start_time, category, stream_url)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+            [candidate, m.name, m.sport, m.bestOf, JSON.stringify(m.config), m.teamA, m.teamB, m.competition, m.stage, m.venue, m.startTime, m.category, m.streamUrl]
           );
           if (m.scorers) await setScorers(client, candidate, m.scorers);
           await client.query("COMMIT");
@@ -348,9 +366,9 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
         await checkScorers(client, m.scorers);
         await client.query(
           `UPDATE matches SET name = $2, sport = $3, best_of = $4, config = $5, team_a = $6, team_b = $7,
-                  competition = $8, stage = $9, venue = $10, start_time = $11, category = $12
+                  competition = $8, stage = $9, venue = $10, start_time = $11, category = $12, stream_url = $13
            WHERE id = $1`,
-          [id, m.name, m.sport, m.bestOf, JSON.stringify(m.config), m.teamA, m.teamB, m.competition, m.stage, m.venue, m.startTime, m.category]
+          [id, m.name, m.sport, m.bestOf, JSON.stringify(m.config), m.teamA, m.teamB, m.competition, m.stage, m.venue, m.startTime, m.category, m.streamUrl]
         );
         if (m.scorers) await setScorers(client, id, m.scorers);
         await client.query("COMMIT");

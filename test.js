@@ -1971,6 +1971,76 @@ const { createQueue } = require("./public/queue");
     assert.strictEqual(h.rows[0].text, "UNDO (cancels: +1 for CSE)");
   }
 
+  // ---------- Valorant / BGMI: live stream link only (engines/stream.js) ----------
+  {
+    const stream = require("./engines/stream");
+    const { checkStreamUrl, streamStatus } = stream;
+    const okUrl = (u) => { const r = checkStreamUrl(u); assert.ok(r.url, u + " should be allowed: " + JSON.stringify(r)); return r.url; };
+    const badUrl = (u) => assert.ok(checkStreamUrl(u).error, JSON.stringify(u) + " must be refused");
+    okUrl("https://www.youtube.com/live/abc123XYZ_-");
+    okUrl("https://youtube.com/watch?v=abc123");
+    okUrl("https://m.youtube.com/watch?v=abc123&t=5");
+    okUrl("https://youtu.be/abc123?si=xyz");
+    okUrl("https://WWW.YouTube.com/live/abc");
+    assert.strictEqual(okUrl("  https://youtu.be/abc  "), "https://youtu.be/abc", "spaces around are removed");
+    for (const u of ["", "   ", null, undefined, 42, {}, "http://www.youtube.com/live/abc", "javascript:alert(1)",
+      "https://www.youtube.com.evil.example/live/abc", "https://evil.example/?u=https://youtube.com", "https://youtube.com@evil.example/",
+      "https://user:pw@youtube.com/live/abc", "https://youtube.com:8443/live/abc", "https://notyoutube.com/live/abc",
+      "www.youtube.com/live/abc", "https://www.youtube.com/live/a b", "https://youtu.be/" + "a".repeat(300),
+      "data:text/html,hi", "//youtube.com/live/abc"]) badUrl(u);
+    assert.strictEqual(checkStreamUrl("").error, "YouTube link is required for this sport");
+
+    const now = Date.parse("2026-12-05T12:00:00.000Z");
+    assert.strictEqual(streamStatus("2026-12-05T12:00:00.000Z", now), "live", "LIVE at the start time");
+    assert.strictEqual(streamStatus("2026-12-05T08:00:00.000Z", now), "live", "still LIVE hours later (until deleted)");
+    assert.strictEqual(streamStatus("2026-12-05T12:01:00.000Z", now), "upcoming");
+    assert.strictEqual(streamStatus(null, now), "upcoming");
+
+    // the home page uses the clock for these, never the events
+    const { homeStatus } = require("./home");
+    assert.strictEqual(homeStatus({ sport: "valorant", hasEvents: false, state: null, startTime: "2026-12-05T11:00:00.000Z", now }), "live");
+    assert.strictEqual(homeStatus({ sport: "bgmi", hasEvents: false, state: null, startTime: "2026-12-05T13:00:00.000Z", now }), "upcoming");
+    assert.strictEqual(homeStatus({ sport: "simple", hasEvents: false, state: null, startTime: "2026-12-05T11:00:00.000Z", now }), "soon", "other sports unchanged");
+
+    // no scoring at all
+    for (const sport of ["valorant", "bgmi"]) {
+      const eng = getEngine(sport);
+      assert.ok(eng, sport + " is a known sport");
+      assert.strictEqual(eng.validate({ type: "point", team: "A", value: 1 }, eng.compute([], {})), stream.NO_SCORING);
+      assert.strictEqual(eng.validate({ type: "finish" }, eng.compute([], {})), stream.NO_SCORING);
+      assert.strictEqual(eng.compute([], {}).stream, true);
+      assert.strictEqual(eng.result(eng.compute([], {})), null, "never in the points table");
+      assert.strictEqual(require("./engine").startProblem(sport, []), stream.NO_SCORING, "no START MATCH either");
+    }
+    assert.strictEqual(competitionOf({ sport: "valorant", category: "boys", competition: "" }), "Valorant (Boys)");
+    assert.strictEqual(competitionOf({ sport: "bgmi", category: "boys", competition: "" }), "BGMI (Boys)");
+
+    // the admin form check (admin.js parseMatch)
+    const { parseMatch } = require("./admin");
+    const base = { sport: "valorant", category: "boys", name: "Valorant Final", startTime: "2026-12-05T12:00:00.000Z",
+      streamUrl: "https://www.youtube.com/live/abc", scorers: ["rahul"] };
+    const pm = parseMatch(base);
+    assert.deepStrictEqual([pm.streamUrl, pm.scorers, pm.teamA, pm.category], ["https://www.youtube.com/live/abc", [], "", "boys"],
+      "link kept, scorers removed, teams optional");
+    assert.strictEqual(parseMatch({ ...base, sport: "bgmi", name: "", teamA: "CSE", teamB: "ECE" }).name, "BGMI (Boys): CSE vs ECE");
+    const refused = (body, text) => assert.throws(() => parseMatch(body), (e) => e.message === text, JSON.stringify(body));
+    refused({ ...base, category: "girls" }, "Valorant and BGMI are only for Boys");
+    refused({ ...base, category: "" }, "Valorant and BGMI are only for Boys");
+    refused({ ...base, streamUrl: "" }, "YouTube link is required for this sport");
+    refused({ ...base, streamUrl: "https://evil.example/live" }, "YouTube link: paste the full link, starting with https:// (youtube.com or youtu.be)");
+    refused({ ...base, startTime: null }, "date and time is required for Valorant and BGMI (the match goes live at that time)");
+    assert.strictEqual(parseMatch({ sport: "simple", category: "boys", name: "x", streamUrl: "https://youtu.be/abc" }).streamUrl, "",
+      "other sports never keep a link");
+
+    // match page: pill by the clock, and the link checked again in the browser
+    const { streamPill, safeStreamUrl } = require("./public/js/match-logic");
+    assert.deepStrictEqual(streamPill("2026-12-05T11:00:00.000Z", now), { live: true, text: "LIVE", cls: "pill live" });
+    assert.deepStrictEqual(streamPill("2026-12-05T13:00:00.000Z", now), { live: false, text: "UPCOMING", cls: "pill notstarted" });
+    assert.strictEqual(streamPill(null, now).live, false);
+    assert.strictEqual(safeStreamUrl("https://youtu.be/abc"), "https://youtu.be/abc");
+    for (const u of ["javascript:alert(1)", "http://youtu.be/abc", "https://evil.example/", "", null]) assert.strictEqual(safeStreamUrl(u), "", String(u));
+  }
+
   // ---------- the scorer page itself (public/scorer.html + public/queue.js), with a fake page and socket ----------
   await require("./test-scorer-page")();
 

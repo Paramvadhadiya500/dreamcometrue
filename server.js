@@ -403,7 +403,7 @@ app.get("/api/match/:id", async (req, res) => {
     const hit = matchMetaCache.get(id);
     if (hit && Date.now() - hit.at < 10000) return res.json(hit.data);
     const r = await pool.query(
-      "SELECT id, name, sport, team_a, team_b, competition, category, stage, venue, start_time FROM matches WHERE id = $1", [id]
+      "SELECT id, name, sport, team_a, team_b, competition, category, stage, venue, start_time, stream_url FROM matches WHERE id = $1", [id]
     );
     if (r.rowCount === 0) return res.status(404).json({ error: "match not found" });
     const m = r.rows[0];
@@ -418,6 +418,7 @@ app.get("/api/match/:id", async (req, res) => {
       startTime: m.start_time ? new Date(m.start_time).toISOString() : null,
       teamA: (m.team_a || "").trim() || "Team A",
       teamB: (m.team_b || "").trim() || "Team B",
+      streamUrl: m.stream_url || "",           // Valorant / BGMI: the YouTube live link (checked by admin.js); "" otherwise
     };
     matchMetaCache.set(id, { at: Date.now(), data });
     res.json(data);

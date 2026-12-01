@@ -6,7 +6,10 @@ let session = JSON.parse(localStorage.getItem(SKEY) || "null");
 let overview = { matches: [], users: [], teams: [], competitions: [] };
 let editingId = null;
 
-const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", tug_of_war: "Tug of War", simple: "Other sport" };
+const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", tug_of_war: "Tug of War", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
+// live stream only (no scorer, no score): the form asks for a YouTube link instead of scorers
+const STREAM_SPORTS = ["valorant", "bgmi"];
+const isStream = (sport) => STREAM_SPORTS.includes(sport);
 
 function el(tag, text, cls) {
   const e = document.createElement(tag);
@@ -123,9 +126,15 @@ function renderMatches() {
     if (m.startTime) bits.push(new Date(m.startTime).toLocaleString([], timeFmt));
     if (m.venue) bits.push(m.venue);
     row.appendChild(el("div", bits.join(" \u00b7 "), "small"));
-    if (m.scorers.length) row.appendChild(el("div", "Scorers: " + m.scorers.join(", "), "small"));
-    else row.appendChild(el("div", "No scorer assigned", "small warn"));
-    row.appendChild(el("div", m.events === 0 ? "Not started" : m.events + " scoring actions", "small"));
+    if (isStream(m.sport)) {
+      // no scorer: LIVE by the clock; the link is shown as text (not a link) so the admin can check it
+      row.appendChild(el("div", "Live stream: " + (m.streamUrl || "no link"), "small"));
+      row.appendChild(el("div", "No scorer needed. LIVE from the start time until you delete this match.", "small"));
+    } else {
+      if (m.scorers.length) row.appendChild(el("div", "Scorers: " + m.scorers.join(", "), "small"));
+      else row.appendChild(el("div", "No scorer assigned", "small warn"));
+      row.appendChild(el("div", m.events === 0 ? "Not started" : m.events + " scoring actions", "small"));
+    }
 
     const actions = el("div", undefined, "actions");
     const edit = el("button", "Edit");
@@ -185,6 +194,19 @@ function sportChanged() {
   $("kbGroup").style.display = s === "kabaddi" ? "block" : "none";
   $("fbGroup").style.display = s === "football" ? "block" : "none";
   $("twGroup").style.display = s === "tug_of_war" ? "block" : "none";
+  $("streamGroup").style.display = isStream(s) ? "block" : "none";
+  $("scorerGroup").style.display = isStream(s) ? "none" : "block";
+  showStreamHint();
+}
+
+// Valorant / BGMI: only for Student Boys (the server refuses anything else)
+function showStreamHint() {
+  const cat = $("fCat").value;
+  const warn = isStream($("fSport").value) && cat !== "" && cat !== "boys";
+  $("streamHint").className = warn ? "small warn" : "small";
+  $("streamHint").textContent = warn ? "Valorant and BGMI are only for Student Boys"
+    : "No scorer and no score. Students see the match as LIVE from the date and time above, with one button that opens this link. " +
+      "It stays LIVE until you delete the match. Only for Student Boys.";
 }
 
 // Basketball: quarter length from the stage (college rule, the table comes from the server; not editable).
@@ -271,6 +293,7 @@ function openForm(m) {
   }
   $("fStage").value = stage;
   $("fName").value = m ? m.name : "";
+  $("fStream").value = m ? m.streamUrl || "" : "";
   const c = m && m.sport === "cricket" ? m.config : { overs: 12, players: 11, firstBatting: "A", freeHit: true };
   $("fOvers").value = c.overs;
   $("fPlayers").value = c.players;
@@ -331,6 +354,7 @@ function readForm() {
       freeHit: $("fFree").value === "true",
     };
   }
+  if (isStream(sport)) body.streamUrl = $("fStream").value.trim();
   if (sport === "table_tennis") body.bestOf = parseInt($("fBest").value, 10);
   if (sport === "volleyball") body.config = { bestOf: parseInt($("fVbBest").value, 10) };
   return body;
@@ -513,7 +537,7 @@ $("tabMatches").addEventListener("click", () => showTab("matches"));
 $("tabScorers").addEventListener("click", () => showTab("scorers"));
 $("newBtn").addEventListener("click", () => openForm(null));
 $("fSport").addEventListener("change", () => { sportChanged(); fillCollegeOvers(); });
-$("fCat").addEventListener("change", () => fillCollegeOvers());
+$("fCat").addEventListener("change", () => { fillCollegeOvers(); showStreamHint(); });
 $("fStage").addEventListener("change", () => fillCollegeOvers());
 $("fSave").addEventListener("click", () => saveForm());
 $("formCancel").addEventListener("click", () => closeForm());
