@@ -9,7 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
-## 2026-12-02 - Cricket Super Over, part 1 of 3: engine + server + migration 013
+## 2026-12-02 - Cricket Super Over, part 2 of 3: scorer page
+- **What:** `public/scorer.html`: in a tied knockout match the cricket view shows a red "MATCH TIED · SUPER OVER" banner
+  ("SUPER OVER 2" for the next one), the Super Over innings (score, "0.3 / 1 over   2 wickets end it", the chase), and a line
+  "Match tied: CSE 120/5, ECE 120/8 · Super Over 1: ... · ECE batted: ...". Same ball buttons. "Abandon match" in a knockout
+  match opens a box: who goes through (two team buttons) + decided by (Toss / College decision) + a confirm, then sends
+  `finish {winner, reason}`. Group matches: the old "no result" question. Tests: `test-scorer-page.js` section 9b.
+- **Why:** part 2 of the Super Over plan (user's decisions 2026-12-02).
+- **Checked:** `node test.js`: All tests passed. NOT checked on a real phone or in a browser yet (part 3 adds the e2e test).
+- **Undo:** `git revert <this commit>`.
+
+## 2026-12-02 - Cricket Super Over, part 1 of 3: engine + server + migration 013 (commit 5774b04)
 - **What:** `engines/cricket.js`: a KNOCKOUT match (stage quarter final, semi final, final, old "knockout") that ends level goes
   on with a Super Over at once, scored ball by ball with the same events (1 over, 2 wickets; the team that batted second bats
   first; a level Super Over -> another one with the order swapped, until a winner). New config key `knockout` (default false),

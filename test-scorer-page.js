@@ -274,6 +274,93 @@ const blockedTest = (async () => {
   ok("offline toss: waits in order before the balls; reload keeps it");
 }
 
+// ---- 9b. cricket Super Over (tied knockout match) + knockout abandon box (winner + reason) ----
+{
+  const cricket = require("./engines/cricket");
+  const { effectivePoints } = require("./engine");
+  let version = 0;
+  const KO = { overs: 1, players: 4, firstBatting: "A", freeHit: true, knockout: true };
+  const crState = (events, config = KO) => ({ matchId: "m1", name: "Match 1", sport: "cricket", teamA: "CSE", teamB: "ECE",
+    ...cricket.compute(effectivePoints(events), { config }), version: ++version });
+  const ball = (runs) => ({ type: "ball", data: { runs, extra: null, wicket: null } });
+  const balls = (n, runs) => Array(n).fill(0).map(() => ball(runs));
+  const tie = [{ type: "toss", data: { winner: "A", choice: "bat" } }, ...balls(6, 1), ...balls(6, 1)];
+  const shown = (w, id) => w.el(id).style.display === "block";
+
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  // the match before the tie: no banner, normal lines
+  w.ctx.showState(crState(tie.slice(0, 12)));
+  assert.ok(!shown(w, "crSuper"));
+  assert.strictEqual(w.el("crChase").textContent, "Target 7. Need 2 from 1 balls (required rate 12.00)");
+
+  // tied: the Super Over is shown at once, ECE (batted second) bats first, ball buttons stay
+  w.ctx.showState(crState(tie));
+  assert.ok(shown(w, "crSuper") && shown(w, "crControls"));
+  assert.strictEqual(w.el("crSuper").textContent, "MATCH TIED · SUPER OVER");
+  assert.strictEqual(w.el("crBig").textContent, "ECE 0/0");
+  assert.strictEqual(w.el("crOvers").textContent, "0.0 / 1 over   2 wickets end it");
+  assert.strictEqual(w.el("crChase").textContent, "");
+  assert.strictEqual(w.el("crFirst").textContent, "Match tied: CSE 6/0, ECE 6/0");
+  assert.strictEqual(w.el("status").textContent, "LIVE");
+
+  // Super Over innings 2: the chase
+  w.ctx.showState(crState([...tie, ball(4), { type: "end_innings" }, ball(1)]));
+  assert.strictEqual(w.el("crBig").textContent, "CSE 1/0");
+  assert.strictEqual(w.el("crChase").textContent, "Target 5. Need 4 from 5 balls");
+  assert.strictEqual(w.el("crFirst").textContent, "Match tied: CSE 6/0, ECE 6/0 · ECE batted: 4/0 (0.1 overs)");
+
+  // level again: Super Over 2, the first one in the summary line
+  w.ctx.showState(crState([...tie, ball(4), { type: "end_innings" }, ball(4), { type: "end_innings" }]));
+  assert.strictEqual(w.el("crSuper").textContent, "MATCH TIED · SUPER OVER 2");
+  assert.strictEqual(w.el("crBig").textContent, "CSE 0/0", "the order swaps");
+  assert.strictEqual(w.el("crFirst").textContent, "Match tied: CSE 6/0, ECE 6/0 · Super Over 1: ECE 4/0, CSE 4/0");
+
+  // won: no more buttons, the result
+  w.ctx.showState(crState([...tie, ball(4), { type: "end_innings" }, ball(6)]));
+  assert.ok(!shown(w, "crControls"));
+  assert.strictEqual(w.el("status").textContent, "FINISHED. Team A won the Super Over (match tied 6-6)");
+  ok("cricket Super Over: banner, Super Over innings, chase, summary line, result");
+
+  // ---- knockout: Abandon opens the box; nothing is sent until winner + reason + confirm ----
+  const w2 = makeWorld({ preset: { "scorer-session": session } });
+  w2.connect();
+  w2.ctx.showState(crState([tie[0], ball(1)]));
+  w2.ctx.abandonMatch();
+  assert.ok(shown(w2, "crAbandon"), "the box opens");
+  assert.strictEqual(w2.confirms.length, 0, "no 'no result' question in a knockout match");
+  assert.strictEqual(w2.el("abA").textContent, "CSE");
+  assert.strictEqual(w2.el("abGo").disabled, true);
+  w2.ctx.pickAbandon("winner", "B");
+  assert.strictEqual(w2.el("abGo").disabled, true, "needs the reason too");
+  w2.ctx.pickAbandon("reason", "toss");
+  assert.strictEqual(w2.el("abGo").disabled, false);
+  assert.strictEqual(w2.el("abSummary").textContent, "Match abandoned. ECE goes through (toss).");
+  w2.setConfirm(false); w2.ctx.abandonKnockout();
+  assert.strictEqual(w2.sent.length, 0, "Cancel in the confirm box sends nothing");
+  w2.setConfirm(true); w2.ctx.abandonKnockout();
+  assert.ok(w2.confirms.at(-1).startsWith("Match abandoned. ECE goes through (toss)."));
+  assert.strictEqual(JSON.stringify([w2.sent[0].payload.type, w2.sent[0].payload.data]), JSON.stringify(["finish", { winner: "B", reason: "toss" }]));
+  assert.ok(!shown(w2, "crAbandon"), "the box closes after sending");
+  // Cancel closes the box and forgets the choice
+  w2.ctx.abandonMatch(); w2.ctx.pickAbandon("winner", "A"); w2.ctx.closeAbandon();
+  assert.ok(!shown(w2, "crAbandon"));
+  w2.ctx.abandonMatch();
+  assert.strictEqual(w2.el("abGo").disabled, true, "opened again: empty");
+  w2.ctx.closeAbandon();
+
+  // group match: the old question, "no result", no data
+  const w3 = makeWorld({ preset: { "scorer-session": session } });
+  w3.connect();
+  w3.ctx.showState(crState([tie[0], ball(1)], { ...KO, knockout: false }));
+  w3.ctx.abandonMatch();
+  assert.ok(!shown(w3, "crAbandon"));
+  assert.ok(w3.confirms.at(-1).startsWith("Abandon the match (no result)?"));
+  assert.strictEqual(w3.sent[0].payload.type, "finish");
+  assert.ok(!w3.sent[0].payload.data, "no winner for a group match");
+  ok("cricket knockout abandon: box with winner + reason + confirm; group match unchanged");
+}
+
 // ---- 10. basketball: +1/+2/+3, End quarter asks first (and says when it ends the match or starts overtime), finish ----
 {
   const basketball = require("./engines/basketball");

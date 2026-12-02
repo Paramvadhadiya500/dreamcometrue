@@ -25,6 +25,7 @@
   .err { color: #c33; }
   .over { font-size: 22px; letter-spacing: 2px; word-spacing: 6px; min-height: 28px; }
   .free { background: #fc0; padding: 6px 10px; font-weight: bold; text-align: center; margin: 4px 0; }
+  .super { background: #b00; color: #fff; padding: 6px 10px; font-weight: bold; text-align: center; margin: 4px 0; }
   .modes button, .runs button, .picks button { margin: 3px 0.7%; }
   .modes button { width: 22%; font-size: 16px; padding: 12px 2px; }
   .modes button.on { background: #fc6; border: 3px solid #c80; }
@@ -205,6 +206,7 @@
     <div id="streamNote" class="note" style="display:none">Live stream only (Valorant / BGMI): no scoring here.
       Students see it as LIVE from its start time, with the YouTube link. The admin edits or deletes it in the admin panel.</div>
     <div id="crView" style="display:none">
+      <div id="crSuper" class="super" style="display:none"></div>
       <h1 id="crBig" style="margin:6px 0"></h1>
       <div id="crOvers"></div>
       <div id="crChase"></div>
@@ -488,6 +490,17 @@
       <button class="small" onclick="endInnings()">End innings</button>
       <button class="small" onclick="abandonMatch()">Abandon match</button>
     </div>
+  </div>
+
+  <!-- knockout match abandoned (rain, light): the next round needs a team, so the scorer picks who goes through and why -->
+  <div id="crAbandon" style="display:none">
+    <div class="q">Abandon this knockout match. Who goes through?</div>
+    <button class="big names" id="abA" onclick="pickAbandon('winner','A')">Team A</button><button class="big names" id="abB" onclick="pickAbandon('winner','B')">Team B</button>
+    <div class="q">Decided by</div>
+    <button class="big" id="abToss" onclick="pickAbandon('reason','toss')">Toss</button><button class="big" id="abCollege" onclick="pickAbandon('reason','college')">College decision</button>
+    <div id="abSummary" class="hint"></div>
+    <button id="abGo" onclick="abandonKnockout()" disabled>Abandon match</button>
+    <div><button class="small" onclick="closeAbandon()">Cancel</button></div>
   </div>
 
   <div id="undoRow" style="display:none">
@@ -1937,27 +1950,99 @@
     if (confirm("End this innings now?")) act("end_innings");
   }
 
+  // group match: no result. Knockout match: the box asks who goes through and why (the server refuses it without).
   function abandonMatch() {
+    if (lastState && lastState.knockout) {
+      abandonPick = { winner: null, reason: null };
+      $("crAbandon").style.display = "block";
+      updateAbandonUI();
+      return;
+    }
     if (confirm("Abandon the match (no result)? You can still press UNDO afterwards.")) act("finish");
   }
 
+  // ---------- knockout match abandoned: who goes through, and why ----------
+  let abandonPick = { winner: null, reason: null };
+  const ABANDON_REASONS = { toss: "toss", college: "college decision" };
+
+  function pickAbandon(key, value) {
+    abandonPick[key] = value;
+    updateAbandonUI();
+  }
+
+  function abandonSentence(s) {
+    return "Match abandoned. " + teamName(s, abandonPick.winner) + " goes through (" + ABANDON_REASONS[abandonPick.reason] + ").";
+  }
+
+  function updateAbandonUI() {
+    const s = lastState;
+    if (s) {
+      $("abA").textContent = shortName(teamName(s, "A"));
+      $("abB").textContent = shortName(teamName(s, "B"));
+    }
+    $("abA").className = "big names" + (abandonPick.winner === "A" ? " on" : "");
+    $("abB").className = "big names" + (abandonPick.winner === "B" ? " on" : "");
+    $("abToss").className = "big" + (abandonPick.reason === "toss" ? " on" : "");
+    $("abCollege").className = "big" + (abandonPick.reason === "college" ? " on" : "");
+    const ready = !!(s && abandonPick.winner && abandonPick.reason);
+    $("abGo").disabled = !ready;
+    $("abSummary").textContent = ready ? abandonSentence(s) : "";
+  }
+
+  function closeAbandon() {
+    abandonPick = { winner: null, reason: null };
+    $("crAbandon").style.display = "none";
+  }
+
+  function abandonKnockout() {
+    const s = lastState;
+    if (!s || !abandonPick.winner || !abandonPick.reason) return;
+    if (!confirm(abandonSentence(s) + "\nThis ENDS THE MATCH. You can still press UNDO afterwards.")) return;
+    act("finish", undefined, undefined, { winner: abandonPick.winner, reason: abandonPick.reason });
+    closeAbandon();
+  }
+
+  const crLine = (s, inn) => teamName(s, inn.battingTeam) + " " + inn.runs + "/" + inn.wickets;
+
   function showCricket(s) {
-    const ci = s.innings[s.inning - 1];
+    const so = s.superOver;      // a tied knockout match: the Super Over is shown instead of the match innings
+    const ci = so ? so.innings[so.inning - 1] : s.innings[s.inning - 1];
     const first = s.innings[0];
-    $("crBig").textContent = teamName(s, ci.battingTeam) + " " + ci.runs + "/" + ci.wickets;
-    $("crOvers").textContent = ci.overs + " / " + s.maxOvers + " overs   Run rate " + ci.runRate.toFixed(2);
+    $("crBig").textContent = crLine(s, ci);
+    $("crOvers").textContent = so
+      ? ci.overs + " / 1 over   " + so.maxWickets + (so.maxWickets === 1 ? " wicket ends it" : " wickets end it")
+      : ci.overs + " / " + s.maxOvers + " overs   Run rate " + ci.runRate.toFixed(2);
 
     let chase = "";
-    if (s.inning === 2 && s.status !== "finished") {
+    if (so && so.inning === 2 && s.status !== "finished") {
+      chase = "Target " + so.target + ". Need " + so.need + " from " + so.ballsLeft + " balls";
+    } else if (!so && s.inning === 2 && s.status !== "finished") {
       chase = "Target " + s.target + ". Need " + s.need + " from " + s.ballsLeft + " balls";
       if (s.requiredRate !== null) chase += " (required rate " + s.requiredRate.toFixed(2) + ")";
     }
     $("crChase").textContent = chase;
-    $("crFirst").textContent = s.inning === 2
-      ? teamName(s, first.battingTeam) + " batted: " + first.runs + "/" + first.wickets + " (" + first.overs + " overs)"
-      : s.toss ? tossSentence(s, s.toss.winner, s.toss.choice) : "";
+    if (so) {
+      // "Match tied: CSE 120/5, ECE 120/8 · Super Over 1: ECE 8/1, CSE 8/2 · ECE batted: 9/1 (1.0 overs)"
+      const lines = ["Match tied: " + crLine(s, s.innings[0]) + ", " + crLine(s, s.innings[1])];
+      for (const x of (s.superOvers || []).slice(0, -1)) {
+        lines.push("Super Over " + x.number + ": " + crLine(s, x.innings[0]) + ", " + crLine(s, x.innings[1]));
+      }
+      if (so.inning === 2) {
+        const f = so.innings[0];
+        lines.push(teamName(s, f.battingTeam) + " batted: " + f.runs + "/" + f.wickets + " (" + f.overs + " overs)");
+      }
+      $("crFirst").textContent = lines.join(" · ");
+    } else {
+      $("crFirst").textContent = s.inning === 2
+        ? teamName(s, first.battingTeam) + " batted: " + first.runs + "/" + first.wickets + " (" + first.overs + " overs)"
+        : s.toss ? tossSentence(s, s.toss.winner, s.toss.choice) : "";
+    }
+    $("crSuper").style.display = so ? "block" : "none";
+    $("crSuper").textContent = so ? "MATCH TIED · SUPER OVER" + (so.number > 1 ? " " + so.number : "") : "";
     $("crOver").textContent = ci.recent.join("  ");
     $("crFree").style.display = s.freeHit ? "block" : "none";
+    if (s.status === "finished" || !s.knockout) closeAbandon();
+    else updateAbandonUI();
     updateCricketUI();
   }
 
@@ -2269,9 +2354,10 @@
   }
 
   function hideAllViews() {
-    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "hbView", "frView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "hbControls", "frControls", "twControls", "crToss", "crControls", "undoRow", "startBox", "streamNote"]) {
+    for (const id of ["ttView", "simpleView", "crView", "bbView", "kbView", "fbView", "hbView", "frView", "twView", "ttControls", "simpleControls", "bbControls", "kbControls", "fbControls", "hbControls", "frControls", "twControls", "crToss", "crControls", "crAbandon", "undoRow", "startBox", "streamNote"]) {
       $(id).style.display = "none";
     }
+    abandonPick = { winner: null, reason: null };     // another match: the knockout abandon box starts empty
   }
 
   function start() {
