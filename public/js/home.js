@@ -413,6 +413,7 @@ async function refresh() {
     busy = false;                // always, after success AND after an error, or the page would never ask again
   }
   render();
+  restoreScroll();               // once, after the first real cards are on screen
   showUpdated();
   schedule();
 }
@@ -435,6 +436,28 @@ window.addEventListener("hashchange", () => {
   if (viewChanged) window.scrollTo(0, 0);        // a new page for the eye: start at its top
   if (r.tab === "points" && r.sport) refresh();
 });
+
+// ---------- scroll position when coming back from a match page ("← Back" or the phone's Back button) ----------
+// The browser's own scroll restore runs before our cards exist (they come after /api/home), so it often
+// lands at the top. So: remember the position per address when leaving, put it back after the first render.
+const SCROLL_KEY = "homeScroll:";
+window.addEventListener("pagehide", () => {
+  try { sessionStorage.setItem(SCROLL_KEY + location.hash, String(Math.round(window.scrollY))); } catch (e) { /* private mode: no restore */ }
+});
+let scrollRestored = false;
+function restoreScroll() {
+  if (scrollRestored || !loaded) return;
+  scrollRestored = true;
+  try {
+    const y = Number(sessionStorage.getItem(SCROLL_KEY + location.hash));
+    sessionStorage.removeItem(SCROLL_KEY + location.hash);       // only once: a later normal visit starts at the top
+    if (y > 0) window.scrollTo(0, y);
+  } catch (e) { /* private mode: no restore */ }
+}
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";   // we do it ourselves (above)
+// Page kept in the browser's memory (back/forward cache): its scroll position is still right, but the scores
+// may be old: ask at once.
+window.addEventListener("pageshow", (e) => { if (e.persisted) refresh(); });
 
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") refresh(); });
 window.addEventListener("online", () => refresh());   // the phone's network is back: do not wait up to 60 s

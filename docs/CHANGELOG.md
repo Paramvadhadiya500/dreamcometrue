@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-02 - Match page "← Back" goes back to the sport page (frontend only)
+- **What:** `public/match.html` (link text "← All matches" -> "← Back", id `back`, loads `/js/home-logic.js`),
+  `public/js/match.js` (the link's address = the match's sport page, e.g. `/#cricket/live`, from `HomeLogic.sportOf`;
+  a click when the student came from our home page = the browser's Back), `public/js/home.js` (remembers the scroll
+  position per address in sessionStorage when leaving and puts it back after the first render; refresh when the page
+  comes back from the back/forward cache). New `e2e/back-link.spec.js` (4 tests).
+- **Why:** after the redesign, "← All matches" went to the all-sports page; the user wants to return to the sport
+  (e.g. Cricket) and the exact tab, category and scroll position (user choices 2026-12-02: text "← Back", exact place).
+- **Checked:** `node test.js` all passed. E2E 94 passed. The 4 new tests fail on the old match page and pass on the new
+  one (the old page fails them early on the link text, so that run does not prove the scroll part by itself).
+  NOT checked: real phones, Safari/Firefox (their back/forward cache and referrer rules can differ).
+- **Undo:** `git revert <this commit>` (frontend only).
+
 ## 2026-12-02 - Student home page redesign: sport circles + one page per sport (frontend only)
 - **What:** `public/index.html`, `public/js/home.js`, `public/css/home.css`, `public/js/home-logic.js`, `public/css/base.css`
   (new navy palette, light + dark), `public/match.html` (only the icon and browser-bar color = new navy). No server,

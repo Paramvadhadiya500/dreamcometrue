@@ -17,7 +17,8 @@
      empty, from the start: a live region added together with its text is often not read out. -->
 <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 <div class="page">
-<a class="back" href="/">&larr; All matches</a>
+<!-- Goes back to the sport page the student came from (match.js sets it up when the match details arrive). -->
+<a class="back" id="back" href="/">&larr; Back</a>
 
 <h1 id="name">Loading...</h1>
 <p id="meta" class="small"></p>
@@ -129,6 +130,8 @@
 
 <script src="/socket.io/socket.io.min.js"></script>
 <script src="/js/match-logic.js"></script>
+<!-- the home page's logic: which sport page a match belongs to (HomeLogic.sportOf) -->
+<script src="/js/home-logic.js"></script>
 <!-- The page's code (no inline script: the Content-Security-Policy allows only script files from this site). -->
 <script src="/js/match.js"></script>
 </body>

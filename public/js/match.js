@@ -497,6 +497,8 @@ async function loadMeta() {
     if (Number.isFinite(serverDate)) { serverOffset = serverDate + 500 - Date.now(); handballClock(); frisbeeClock(); }   // whole seconds: + 0.5 s
     if (r.status === 404) { $("name").textContent = "Match not found"; return; }
     const m = await r.json();
+    // "← Back" goes to this match's sport page ("/#cricket/live"); until now it went to "/" (all sports)
+    $("back").href = "/" + HomeLogic.routeHash({ sport: HomeLogic.sportOf(m), tab: "live", cat: "" });
     const parts = [m.competition];
     if (m.stageLabel) parts.push(m.stageLabel);
     if (m.venue) parts.push(m.venue);
@@ -530,3 +532,19 @@ function showStream(m) {
   streamTimer = setInterval(update, 30000);
 }
 loadMeta();
+
+// "← Back": the student came from our home page (any sport page, tab, category) -> the same as the phone's
+// Back button: they return to exactly where they were (home.js puts the scroll position back).
+// Opened from a QR code, a shared link or a new tab -> there is no page of ours to go back to: the link's
+// address is used (this match's sport page, set in loadMeta; "/" until then).
+$("back").addEventListener("click", (e) => {
+  let fromHome = false;
+  try {
+    const ref = new URL(document.referrer);
+    fromHome = ref.origin === location.origin && (ref.pathname === "/" || ref.pathname === "/index.html");
+  } catch (x) { /* no referrer (typed, QR code, privacy setting): fromHome stays false */ }
+  if (fromHome && history.length > 1) {
+    e.preventDefault();
+    history.back();
+  }
+});
