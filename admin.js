@@ -155,6 +155,9 @@ function parseMatch(body) {
       players: c.players,
       firstBatting: c.firstBatting === undefined ? "A" : c.firstBatting,
       freeHit: c.freeHit === undefined ? true : c.freeHit,
+      // from the stage, never from the page: a tied knockout match goes to a Super Over, a tied group match stays tied.
+      // Locked once scoring started (the sameSettings check below compares the whole config).
+      knockout: cricket.isKnockoutStage(stage),
     };
     const problem = cricket.checkConfig(config);
     if (problem) throw new Problem(problem);

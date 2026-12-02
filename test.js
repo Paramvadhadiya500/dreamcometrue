@@ -286,18 +286,25 @@ assert.strictEqual(cricket.clean({ type: "finish" }), null);
 assert.strictEqual(cricket.clean({ type: "ball", data: { runs: 99 } }), null);
 
 // ---- match settings ----
-assert.strictEqual(cricket.checkConfig({ overs: 5, players: 6, firstBatting: "A", freeHit: true }), null);
-assert.ok(cricket.checkConfig({ overs: 0, players: 6, firstBatting: "A", freeHit: true }));
-assert.ok(cricket.checkConfig({ overs: 51, players: 6, firstBatting: "A", freeHit: true }));
-assert.ok(cricket.checkConfig({ overs: 5, players: 1, firstBatting: "A", freeHit: true }));
-assert.ok(cricket.checkConfig({ overs: 5, players: 12, firstBatting: "A", freeHit: true }));
-assert.ok(cricket.checkConfig({ overs: 5, players: 6, firstBatting: "C", freeHit: true }));
-assert.ok(cricket.checkConfig({ overs: 5, players: 6, firstBatting: "A", freeHit: "yes" }));
+const okCfg = { overs: 5, players: 6, firstBatting: "A", freeHit: true, knockout: false };
+assert.strictEqual(cricket.checkConfig(okCfg), null);
+assert.strictEqual(cricket.checkConfig({ ...okCfg, knockout: true }), null);
+assert.ok(cricket.checkConfig({ ...okCfg, overs: 0 }));
+assert.ok(cricket.checkConfig({ ...okCfg, overs: 51 }));
+assert.ok(cricket.checkConfig({ ...okCfg, players: 1 }));
+assert.ok(cricket.checkConfig({ ...okCfg, players: 12 }));
+assert.ok(cricket.checkConfig({ ...okCfg, firstBatting: "C" }));
+assert.ok(cricket.checkConfig({ ...okCfg, freeHit: "yes" }));
+assert.ok(cricket.checkConfig({ ...okCfg, knockout: "yes" }));
 assert.ok(cricket.checkConfig(null));
-assert.deepStrictEqual(cricket.normalizeConfig({}), { overs: 10, players: 11, firstBatting: "A", freeHit: true });
-assert.deepStrictEqual(cricket.normalizeConfig(null), { overs: 10, players: 11, firstBatting: "A", freeHit: true });
-assert.deepStrictEqual(cricket.normalizeConfig({ overs: 99 }), { overs: 10, players: 11, firstBatting: "A", freeHit: true });
-assert.deepStrictEqual(cricket.normalizeConfig({ overs: 5, hack: 1 }), { overs: 5, players: 11, firstBatting: "A", freeHit: true });
+const defCfg = { overs: 10, players: 11, firstBatting: "A", freeHit: true, knockout: false };
+assert.deepStrictEqual(cricket.normalizeConfig({}), defCfg);
+assert.deepStrictEqual(cricket.normalizeConfig(null), defCfg);
+assert.deepStrictEqual(cricket.normalizeConfig({ overs: 99 }), defCfg);
+assert.deepStrictEqual(cricket.normalizeConfig({ overs: 5, hack: 1 }), { ...defCfg, overs: 5 });
+assert.deepStrictEqual(cricket.normalizeConfig({ overs: 5, players: 11, firstBatting: "A", freeHit: true }), { ...defCfg, overs: 5 },
+  "old matches (made before the Super Over) have no knockout key: false");
+assert.deepStrictEqual(cricket.normalizeConfig({ knockout: true }), { ...defCfg, knockout: true });
 
 // ---- college rules: overs from category and stage ----
 // Boys / Male Faculty: 12 overs, Semi Final and Final 14.  Girls: 10, Semi Final and Final 12.
@@ -1131,6 +1138,9 @@ const { FailureLimiter } = require("./rateLimit");
   assert.ok(bbRefusedEnds > 100, "the random test really tried old END QUARTER presses (" + bbRefusedEnds + ")");
 }
 
+// ======================= Cricket Super Over (tied knockout match; abandoned knockout needs a winner) =======================
+require("./test-cricket-super-over")();
+
 // ======================= Kabaddi (AKFI: 2 halves, raids, all out, super tackle) =======================
 require("./test-kabaddi")();
 
@@ -1387,6 +1397,11 @@ const { createQueue } = require("./public/queue");
   // volleyball: finish with a winner (walkover)
   const h4 = hist("volleyball", [{ type: "finish", data: { winner: "B" } }], { config: { bestOf: 3 } });
   assert.deepStrictEqual([h4.rows[0].text, h4.rows[0].after], ["Finish match (ECE wins)", "ECE won (walkover), sets 0-0"]);
+
+  // cricket knockout abandoned: winner + reason
+  const hKo = hist("cricket", [{ type: "toss", data: { winner: "A", choice: "bat" } }, { type: "finish", data: { winner: "B", reason: "college" } }],
+    { config: { overs: 2, players: 4, firstBatting: "A", freeHit: true, knockout: true } });
+  assert.strictEqual(hKo.rows[0].text, "Finish match (ECE wins, college decision)");
 
   // basketball: a 3-pointer, then the end of quarter 1 (newest row first)
   const hb = hist("basketball", [{ type: "point", team: "A", value: 3 }, { type: "end_period" }], { config: { quarterMinutes: 7, overtimeMinutes: 5 } });
@@ -1917,6 +1932,14 @@ const { createQueue } = require("./public/queue");
   // old matches and scripts: no category, overs default 10 as before
   assert.strictEqual(parseMatch(crBody({ category: undefined })).config.overs, 10);
   assert.strictEqual(parseMatch(crBody({ category: "" })).category, "");
+  // knockout comes from the stage (Super Over for a tie), never from the page
+  assert.strictEqual(parseMatch(crBody({})).config.knockout, false, "group: a tie stays a tie");
+  for (const stage of ["quarter_final", "semi_final", "final", "knockout"]) {
+    assert.strictEqual(parseMatch(crBody({ stage })).config.knockout, true, stage + ": Super Over");
+  }
+  assert.strictEqual(parseMatch(crBody({ config: { players: 11, knockout: true } })).config.knockout, false, "the page cannot set it");
+  assert.deepStrictEqual(parseMatch(crBody({ stage: "final" })).config,
+    { overs: 14, players: 11, firstBatting: "A", freeHit: true, knockout: true }, "same key order as normalizeConfig (edit lock)");
 
   // cricket is only for Boys, Girls and Male Faculty
   assert.match(problem(crBody({ category: "female_faculty" })), /cricket is only for/);

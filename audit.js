@@ -128,7 +128,11 @@ function actionText(e, names, sport) {
     return "End " + (p <= 4 ? "Quarter " + p : "Overtime " + (p - 4));
   }
   if (e.type === "ball" && e.data) return ballText(e.data);
-  if (e.type === "finish") return "Finish match" + (e.data && names[e.data.winner] ? " (" + names[e.data.winner] + " wins)" : "");
+  if (e.type === "finish") {
+    // cricket knockout abandon also has a reason: "Finish match (CSE wins, toss)"
+    const why = e.data && (e.data.reason === "toss" || e.data.reason === "college") ? (e.data.reason === "toss" ? ", toss" : ", college decision") : "";
+    return "Finish match" + (e.data && names[e.data.winner] ? " (" + names[e.data.winner] + " wins" + why + ")" : "");
+  }
   if (e.type === "end_innings") return "End innings";
   if (e.type === "end_period") return "End quarter / overtime";
   if (e.type === "toss" && e.data) return "Toss: " + (names[e.data.winner] || e.data.winner) + " won, chose to " + e.data.choice;

@@ -4,14 +4,30 @@
 // Events this engine understands (undo is handled by the server before events reach here):
 //   toss         data = { winner: A|B, choice: bat|bowl }   recorded by the scorer before the first ball
 //   ball         data = { runs, extra, wicket }   one delivery (see parseBall below)
-//   end_innings  the scorer ends the current innings early
-//   finish       the scorer abandons the match (no result)
+//   end_innings  the scorer ends the current innings early (also a Super Over innings)
+//   finish       the scorer abandons the match. Group match: no data, "no result".
+//                Knockout match: data = { winner: A|B, reason: toss|college } is required (the next round needs a team).
+//
+// SUPER OVER (ICC, the user's choice 2026-12-02): a KNOCKOUT match (quarter final, semi final, final) that ends level
+// goes on with a Super Over at once (no extra button), scored ball by ball with the same events.
+// The team that batted second in the match bats first in Super Over 1; in every next Super Over the order swaps.
+// Each Super Over innings: 1 over (6 legal balls), 2 wickets end it. A level Super Over -> another one, until a winner.
+// A level GROUP match stays "Match tied" (1 point each).
 
 const KINDS = ["bowled", "caught", "lbw", "stumped", "runout", "hitwicket"];
 const EXTRAS = ["wide", "noball", "bye", "legbye"];
 const WIDE_KINDS = ["stumped", "runout", "hitwicket"];
 
-const DEFAULT_CONFIG = { overs: 10, players: 11, firstBatting: "A", freeHit: true };
+const DEFAULT_CONFIG = { overs: 10, players: 11, firstBatting: "A", freeHit: true, knockout: false };
+const KNOCKOUT_STAGES = ["quarter_final", "semi_final", "final", "knockout"];
+const SUPER_OVER_WICKETS = 2;
+const SUPER_OVER_OVERS = 1;
+const FINISH_REASONS = { toss: "toss", college: "college decision" };   // why a knockout match without a result has a winner
+
+// quarter final, semi final, final (and old "knockout" matches): a tie goes to a Super Over
+function isKnockoutStage(stage) {
+  return KNOCKOUT_STAGES.includes(stage);
+}
 
 // ---------- match settings ----------
 // Returns an error text, or null if the settings are fine. (Used when a match is created.)
@@ -21,6 +37,7 @@ function checkConfig(c) {
   if (!Number.isInteger(c.players) || c.players < 2 || c.players > 11) return "players must be a whole number from 2 to 11";
   if (c.firstBatting !== "A" && c.firstBatting !== "B") return "firstBatting must be A or B";
   if (typeof c.freeHit !== "boolean") return "freeHit must be true or false";
+  if (typeof c.knockout !== "boolean") return "knockout must be true or false";
   return null;
 }
 
@@ -49,7 +66,8 @@ function normalizeConfig(raw) {
   const given = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
   const merged = { ...DEFAULT_CONFIG, ...given };
   if (checkConfig(merged)) return { ...DEFAULT_CONFIG };
-  return { overs: merged.overs, players: merged.players, firstBatting: merged.firstBatting, freeHit: merged.freeHit };
+  return { overs: merged.overs, players: merged.players, firstBatting: merged.firstBatting, freeHit: merged.freeHit,
+    knockout: merged.knockout };
 }
 
 // ---------- one delivery ----------
@@ -94,7 +112,17 @@ function parseToss(data) {
   return { toss: { winner: data.winner, choice: data.choice } };
 }
 
+// ---------- abandoned knockout match: who goes through ----------
+// data = { winner: "A" | "B", reason: "toss" | "college" }. Returns the clean copy, or null.
+function parseFinish(data) {
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null;
+  if (data.winner !== "A" && data.winner !== "B") return null;
+  if (!Object.hasOwn(FINISH_REASONS, data.reason)) return null;
+  return { winner: data.winner, reason: data.reason };
+}
+
 const other = (team) => (team === "A" ? "B" : "A");
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
 
 // ---------- innings bookkeeping ----------
 function newInnings(battingTeam) {
@@ -217,6 +245,23 @@ function compute(events, match) {
   let target = null;
   let over = false;
   let abandoned = false;
+  let decided = null;            // knockout match abandoned: { winner, reason } chosen by the scorer
+  let mainTied = false;
+
+  // Super Overs: same innings bookkeeping, 1 over and 2 wickets (never more than the match allows)
+  const soWickets = Math.min(SUPER_OVER_WICKETS, maxWickets);
+  const soCfg = { ...cfg, overs: SUPER_OVER_OVERS, players: soWickets + 1 };
+  const superOvers = [];         // every Super Over so far: { innings: [inn, inn], cur, target }
+  let so = null;                 // the Super Over being played (or the last one)
+  let soWinner = null;
+
+  function startSuperOver() {
+    // Super Over 1: the team that batted second in the match bats first; after that the order swaps each time
+    const bats = so ? so.innings[1].battingTeam : innings[1].battingTeam;
+    so = { innings: [newInnings(bats), newInnings(other(bats))], cur: 0, target: null };
+    so.innings[0].status = "live";
+    superOvers.push(so);
+  }
 
   function closeInnings(reason) {
     innings[cur].status = "done";
@@ -225,9 +270,29 @@ function compute(events, match) {
       cur = 1;
       target = innings[0].runs + 1;
       innings[1].status = "live";
+    } else if (cfg.knockout && innings[1].runs === innings[0].runs) {
+      mainTied = true;           // knockout: a tie is not the end, the Super Over starts at once
+      startSuperOver();
     } else {
       over = true;
     }
+  }
+
+  function closeSuperOverInnings(reason) {
+    const inn = so.innings[so.cur];
+    inn.status = "done";
+    inn.endReason = reason;
+    if (so.cur === 0) {
+      so.cur = 1;
+      so.target = inn.runs + 1;
+      so.innings[1].status = "live";
+      return;
+    }
+    const r1 = so.innings[0].runs;
+    const r2 = so.innings[1].runs;
+    if (r2 === r1) { startSuperOver(); return; }          // level again: another Super Over
+    soWinner = r2 > r1 ? so.innings[1].battingTeam : so.innings[0].battingTeam;
+    over = true;
   }
 
   for (const e of events) {
@@ -235,12 +300,22 @@ function compute(events, match) {
     if (e.type === "ball") {
       const parsed = parseBall(e.data);
       if (parsed.error) continue;                       // the server never stores these
-      applyBall(innings[cur], parsed.ball, cfg);
-      const reason = endReason(innings[cur], cfg, cur === 1 ? target : null);
-      if (reason) closeInnings(reason);
+      if (so) {
+        const inn = so.innings[so.cur];
+        applyBall(inn, parsed.ball, soCfg);
+        const reason = endReason(inn, soCfg, so.cur === 1 ? so.target : null);
+        if (reason) closeSuperOverInnings(reason);
+      } else {
+        applyBall(innings[cur], parsed.ball, cfg);
+        const reason = endReason(innings[cur], cfg, cur === 1 ? target : null);
+        if (reason) closeInnings(reason);
+      }
     } else if (e.type === "end_innings") {
-      closeInnings("ended by scorer");
+      if (so) closeSuperOverInnings("ended by scorer");
+      else closeInnings("ended by scorer");
     } else if (e.type === "finish") {
+      // knockout: the winner chosen by the scorer (an old entry without one stays "no result")
+      decided = cfg.knockout ? parseFinish(e.data) : null;
       abandoned = true;
       over = true;
     }
@@ -250,7 +325,17 @@ function compute(events, match) {
   let winner = null;
   let resultText = null;
   if (over && abandoned) {
-    resultText = "Match abandoned (no result)";
+    if (decided) {
+      winner = decided.winner;
+      resultText = "Match abandoned. Team " + winner + " won (" + FINISH_REASONS[decided.reason] + ")";
+    } else {
+      resultText = "Match abandoned (no result)";
+    }
+  } else if (over && soWinner) {
+    const n = superOvers.length;
+    winner = soWinner;
+    resultText = "Team " + winner + " won the " + (n > 1 ? ordinal(n) + " " : "") + "Super Over (match tied " +
+      innings[0].runs + "-" + innings[1].runs + ")";
   } else if (over) {
     const r1 = innings[0].runs;
     const r2 = innings[1].runs;
@@ -266,15 +351,31 @@ function compute(events, match) {
     }
   }
 
-  // chase information
+  // chase information (the main match only; the Super Over has its own below)
   let need = null;
   let ballsLeft = null;
   let requiredRate = null;
-  if (cur === 1 && !over) {
+  if (cur === 1 && !over && innings[1].status === "live") {
     need = target - innings[1].runs;
     ballsLeft = cfg.overs * 6 - innings[1].legalBalls;
     requiredRate = ballsLeft > 0 ? round2((need * 6) / ballsLeft) : null;
   }
+
+  let superOver = null;
+  if (so) {
+    const chasing = so.cur === 1 && !over;
+    superOver = {
+      number: superOvers.length,
+      inning: so.cur + 1,
+      innings: [publicInnings(so.innings[0]), publicInnings(so.innings[1])],
+      target: so.target,
+      need: chasing ? so.target - so.innings[1].runs : null,
+      ballsLeft: chasing ? SUPER_OVER_OVERS * 6 - so.innings[1].legalBalls : null,
+      maxWickets: soWickets,
+    };
+  }
+  const short = (inn) => ({ battingTeam: inn.battingTeam, runs: inn.runs, wickets: inn.wickets, overs: publicInnings(inn).overs });
+  const playingNow = so ? so.innings[so.cur] : innings[cur];
 
   return {
     maxOvers: cfg.overs,
@@ -285,12 +386,16 @@ function compute(events, match) {
     need,
     ballsLeft,
     requiredRate,
-    freeHit: !over && innings[cur].freeHit,
+    freeHit: !over && playingNow.freeHit,             // the innings being played now (Super Over too)
     status: over ? "finished" : "live",
     winner,
     resultText,
     toss,                                             // { winner, choice } or null
     needsToss: !toss && !played && !over,             // true = the scorer must record the toss before the first ball
+    knockout: cfg.knockout,                           // true = a tie goes to a Super Over, an abandon needs a winner
+    mainTied,                                         // the match itself ended level (knockout: Super Over)
+    superOver,                                        // the Super Over being played (or the last one), else null
+    superOvers: superOvers.map((x, i) => ({ number: i + 1, innings: x.innings.map(short) })),
   };
 }
 
@@ -319,12 +424,19 @@ function validate(action, state) {
   }
 
   if (action.type === "end_innings") {
-    const inn = state.innings[state.inning - 1];
+    const so = state.superOver;
+    const inn = so ? so.innings[so.inning - 1] : state.innings[state.inning - 1];
     if (inn.legalBalls === 0 && inn.runs === 0) return "no balls bowled in this innings yet";
     return null;
   }
 
-  if (action.type === "finish") return null;
+  if (action.type === "finish") {
+    const d = action.data;
+    // knockout: the next round needs a team, so the scorer must say who goes through and why
+    if (state.knockout) return parseFinish(d) ? null : "knockout match: choose the winner and the reason (toss or college decision)";
+    if (d && typeof d === "object" && d.winner !== undefined) return "a group match that is abandoned has no winner";
+    return null;
+  }
   return "unknown action";
 }
 
@@ -334,6 +446,7 @@ function clean(action) {
     const t = parseToss(action.data);
     return t.error ? null : t.toss;
   }
+  if (action.type === "finish") return parseFinish(action.data);   // group match: nothing to store
   if (action.type !== "ball") return null;
   const p = parseBall(action.data);
   return p.error ? null : p.ball;
@@ -370,9 +483,19 @@ function headline(state, names) {
   if (state.needsToss) return "Waiting for the toss";
   if (state.toss && state.inning === 1 && cur.recent.length === 0) return tossText(state.toss, names);
   if (state.inning === 1) return part(cur) + " (" + cur.overs + " ov)";
+  if (state.superOver) {
+    // "CSE 120/5, ECE 120/8 (tied) · Super Over: ECE 8/1 (0.4 ov), need 3 from 2 balls"
+    const so = state.superOver;
+    const ci = so.innings[so.inning - 1];
+    let text = part(state.innings[0]) + ", " + part(state.innings[1]) + " (tied) · Super Over" +
+      (so.number > 1 ? " " + so.number : "") + ": " + part(ci) + " (" + ci.overs + " ov)";
+    if (state.status !== "finished" && so.need !== null) text += ", need " + so.need + " from " + so.ballsLeft + " balls";
+    return text;
+  }
   let text = part(state.innings[0]) + ", " + part(cur) + " (" + cur.overs + " ov)";
   if (state.status !== "finished" && state.need !== null) text += ", need " + state.need + " from " + state.ballsLeft + " balls";
   return text;
 }
 
-module.exports = { compute, validate, clean, checkConfig, normalizeConfig, parseBall, parseToss, tossText, result, headline, collegeOvers, COLLEGE_OVERS };
+module.exports = { compute, validate, clean, checkConfig, normalizeConfig, parseBall, parseToss, parseFinish, tossText, result, headline,
+  collegeOvers, COLLEGE_OVERS, isKnockoutStage, FINISH_REASONS, SUPER_OVER_WICKETS };

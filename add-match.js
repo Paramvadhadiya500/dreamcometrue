@@ -57,6 +57,7 @@ async function main() {
       players: a.players === undefined ? 11 : toInt(a.players, "--players"),
       firstBatting: a.first === undefined ? "A" : a.first,
       freeHit: a.freehit === undefined ? true : a.freehit === "true" ? true : a.freehit === "false" ? false : "invalid",
+      knockout: false,          // this script makes group matches; a knockout match (Super Over) is made in the admin panel
     };
     const problem = cricket.checkConfig(config);
     if (problem) throw new Error(problem);

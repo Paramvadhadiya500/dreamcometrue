@@ -9,7 +9,25 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
-## 2026-12-02 - Frisbee: point cap 11 (college rule decided)
+## 2026-12-02 - Cricket Super Over, part 1 of 3: engine + server + migration 013
+- **What:** `engines/cricket.js`: a KNOCKOUT match (stage quarter final, semi final, final, old "knockout") that ends level goes
+  on with a Super Over at once, scored ball by ball with the same events (1 over, 2 wickets; the team that batted second bats
+  first; a level Super Over -> another one with the order swapped, until a winner). New config key `knockout` (default false),
+  new state fields `knockout`, `mainTied`, `superOver`, `superOvers`; `freeHit` follows the innings being played. An abandoned
+  knockout match needs `finish {winner A|B, reason toss|college}` ("Match abandoned. CSE won (toss)"); a group match keeps
+  "no result" and refuses a winner. Result: "CSE won the Super Over (match tied 120-120)"; points data keeps the match runs only.
+  `admin.js` parseMatch: `knockout` from the stage (locked once scoring started by the existing settings check).
+  `add-match.js`: `knockout: false`. `audit.js`: history line shows the reason. New `migrations/013_cricket_knockout.sql`
+  (data only, safe twice): sets `config.knockout` from the stage on every cricket match that has no such key.
+  Tests: new `test-cricket-super-over.js` (called from `test.js`, includes 400 random knockout games), `test.js` config + parseMatch + history.
+  The scorer page and match page do NOT show the Super Over yet (parts 2 and 3): do not deploy part 1 alone.
+- **Why:** user's decision 2026-12-02: a tied knockout match is decided by a Super Over (ball by ball, repeated if level);
+  an abandoned knockout match gets a winner picked by the scorer (toss / college decision).
+- **Checked:** `node test.js`: All tests passed. NOT run: integration tests and e2e (need Docker); migration 013 not run on any database yet.
+  Note: an old TEST cricket match in a knockout stage that is already tied will reopen as "Super Over" after migration 013.
+- **Undo:** `git revert <this commit>`. Migration 013 only adds a key to `matches.config`; the old code ignores it, so no database undo is needed.
+
+## 2026-12-02 - Frisbee: point cap 11 (college rule decided) (commit 0ee47dc)
 - **What:** the default Frisbee point cap is now 11 (was 9): `engines/frisbee.js` (`DEFAULT_CONFIG`, comments),
   `public/admin.html` (box value), `public/js/admin.js` (new-match value, hint "College rule: point cap 11"),
   comments in `admin.js` and `add-match.js`. Tests: `test-frisbee.js` (default 11, first to 11 wins, college example
