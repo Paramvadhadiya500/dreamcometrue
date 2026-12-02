@@ -13,7 +13,7 @@ no errors, no drops, scores on phones in about 0.05 s. Details: `docs/ARCHITECTU
 
 | # | Test | Covers | Time | Status |
 |---|---|---|---|---|
-| 1 | Certificate check | HTTPS on the bare IP renews every few days | 5 min | half done 2026-11-29: renewed OK 2026-11-28 18:45 UTC, ends 2026-12-05 09:46 UTC. Run step 1 again after 2026-12-02 04:00 UTC: `notAfter` must be later than 5 Dec |
+| 1 | Certificate check | HTTPS on the bare IP renews every few days | 5 min | PASS 2026-12-02: renewed by itself (8 s, no errors), new `notAfter` 2026-12-09 00:36 UTC (was 12-05 09:46). Caddy was stopped during the renewal window (server off at night) and renewed as soon as it started. Last check: on 2026-12-06 (after the next window, 12-05 15:30-18:40 UTC) `notAfter` must be later than 12-09. Server off past `notAfter` = security warning until Caddy starts again |
 | 2 | Restore drill | Can we get the data back if the server breaks | 10 min | done 2026-11-29: local backup PASS (all row counts equal); a backup downloaded from S3 (11 Nov) PASS. Repeat before every event |
 | 3 | Long run + restart in the middle | Slow memory leak; all phones reconnecting at once | 1.5 h | not done |
 | 4 | Spike | Everybody opens the site within 15 s (a final starts) | 15 min | done 2026-11-29: survived, but both CPU cores full for ~20 s at the spike; ~0.5% first connects failed and ~1% live connections dropped and reconnected (one machine 1.10% = FAIL). See CHANGELOG |

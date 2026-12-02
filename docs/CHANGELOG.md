@@ -9,6 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-02 - Pre-event test 1 (certificate check): PASS (read-only, nothing changed)
+- **What:** on the server (user): `openssl s_client ... | openssl x509 -noout -dates` -> notBefore 2026-12-02 08:36 UTC,
+  notAfter 2026-12-09 00:36 UTC; `docker compose logs --since 168h caddy | grep ...` -> "certificate renewed successfully"
+  at 2026-12-02 09:34 UTC, no failed renewal. Also read from the laptop (same dates, issuer Let's Encrypt).
+  `docs/PRE_EVENT_TESTS.md` test 1 updated.
+- **Why:** the bare-IP certificate lasts only ~6 days; a failed renewal would break HTTPS for every phone.
+- **Checked:** the log shows Caddy was stopped from 12-01 18:11 UTC to 12-02 09:34 UTC, so it missed the renewal window
+  (12-02 00:40-03:51 UTC) and renewed 8 s after it started. Next window 12-05 15:30-18:40 UTC: check again on 12-06.
+  The "[ERROR] ... tls: protocol is shutdown" log line (info level) is a closed visitor connection, harmless.
+- **Undo:** nothing to undo (read-only checks).
+
 ## 2026-12-02 - Pushed + deployed ac610d8: Cricket Super Over and Frisbee cap 11 (by hand)
 - **What:** `git push` (asked by the user) of `0c56c56` (changelog), `0ee47dc` (Frisbee cap 11), `5774b04`, `bd6c728`, `ac610d8`
   (Cricket Super Over parts 1-3). On the server (by the user): backup, `git pull`, `docker compose build`,
