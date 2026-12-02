@@ -9,6 +9,29 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-02 - Pushed + deployed ac610d8: Cricket Super Over and Frisbee cap 11 (by hand)
+- **What:** `git push` (asked by the user) of `0c56c56` (changelog), `0ee47dc` (Frisbee cap 11), `5774b04`, `bd6c728`, `ac610d8`
+  (Cricket Super Over parts 1-3). On the server (by the user): backup, `git pull`, `docker compose build`,
+  `docker compose run --rm app node migrate.js` -> "applied 013_cricket_knockout.sql", `docker compose up -d`.
+- **Why:** the user wants the Super Over for tied knockout cricket matches and the Frisbee cap 11 live for the event.
+- **Checked:** GitHub CI run 46852011070 for `ac610d8`: unit, integration, image, e2e all success. After the deploy, from the
+  laptop: `https://<server IP>/api/matches` -> 200; the live `js/match-logic.js` has `cricketLines` and the live `scorer.html`
+  has the knockout abandon box (new code is served). NOT confirmed: the Redis `state:*` clean-up (optional, keys expire in
+  60 s), the quick check with a test Semi Final on the real server, real scorer phones (mock event, PRE_EVENT_TESTS test 5).
+- **Undo:** on the server `git checkout 0c56c56`, `docker compose build`, `docker compose up -d`. Migration 013 needs no undo
+  (the old code ignores `config.knockout`).
+
+## 2026-12-02 - AWS Security Group: HTTPS (443) open to everyone again (by hand)
+- **What:** in the AWS Console, the EC2 security group inbound rule for port 443 (HTTPS) had source "My IP" only;
+  the user changed it to `0.0.0.0/0`. Port 80 (HTTP, Caddy redirects to HTTPS) was already open to everyone.
+- **Why:** the website did not open for anyone else: port 80 answered `308` (Caddy -> https), but port 443 timed out,
+  so browsers waited and failed. Students must reach HTTPS.
+- **Checked:** from the laptop: before, port 443 "connection timed out", port 80 `308` from Caddy; after,
+  `https://<server IP>/api/matches` -> `200` in 0.28 s. The user says the site works.
+- **Undo:** set the 443 rule source back to "My IP" (this blocks every student; do not do it before or during the event).
+- **Lesson:** "My IP" rules break when the home IP changes, and for 443/80 they lock out every visitor.
+  Keep "My IP" only for SSH (22). Consider adding this check to `scripts/security-check.sh` / PRE_EVENT_TESTS.
+
 ## 2026-12-02 - Cricket Super Over, part 3 of 3: match page, admin hint, tests, docs
 - **What:** `public/js/match-logic.js`: new `cricketLines(s)` (board lines; a tied knockout match shows its Super Over:
   banner "MATCH TIED · SUPER OVER 2", the Super Over innings, "0.3 / 1 over · 2 wickets end it", the chase, "Match tied: ... ·
