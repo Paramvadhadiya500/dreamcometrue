@@ -9,6 +9,25 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-02 - Student pages: "Royal Bright" colors, light mode only, more space between sport circles (frontend only)
+- **What:**
+  - `public/css/base.css`: royal blue `#1e3a8a` (header, chosen tab, icons) fading to `#2f56c9`; new `--gold #f5b301`
+    (decoration only: logo underline, line under the chosen tab, header runner) and `--gold-icon` (small icons).
+    Also fixed: green FINISHED label was 4.1 : 1, now `--done #137a53` on `#eaf6ef` (4.8 : 1).
+  - LIGHT ONLY (user decision): the dark-mode block is removed, `color-scheme: light`, one `theme-color` meta
+    (`public/index.html`, `public/match.html`; also the tab icon color). A phone set to dark gets the light page.
+  - `public/css/home.css`: sport circles 18 px apart (columns) and 40 px (rows); the count "3 Live · 8 Total" moved
+    UNDER the circle (user choice: inside, it touched the circle's edge on "Table Football" and small phones);
+    LIVE badge on the ring, not over the icon; 320 px phones: smaller icon/name, header runner hidden (it covered the title).
+  - Tests: `e2e/smoke.spec.js` (dark phone -> light page; 1 theme-color meta), `e2e/phone-size.spec.js` (count under its
+    circle, clear of the next row). Admin and scorer pages unchanged (they do not use base.css).
+- **Why:** the user chose "Royal Bright" from palette previews, wants no dark mode, and more space between sports on phones.
+- **Checked:** all text/background pairs measured from base.css: text >= 4.5 : 1, icons/edges >= 3 : 1. Fake-data check
+  at 320/360/390/412 px: no sideways scroll, every name/icon inside its circle, counts under their circle and clear of
+  neighbours, light page on a dark phone. `node test.js` all passed; E2E 95 passed; the 2 new checks fail on the old CSS.
+  NOT checked: real phones in sunlight, the match page by eye (only by tests).
+- **Undo:** `git revert <this commit>` (frontend only).
+
 ## 2026-12-02 - Home page: an "Other sport" match also finds its circle by its match name (frontend only)
 - **What:** `public/js/home-logic.js` `sportOf`: for an "Other sport" (simple) match, when the Competition name fits no
   sport, the START of the match name decides ("Kabaddi: E vs F" -> Kabaddi). Competition still wins over the name;

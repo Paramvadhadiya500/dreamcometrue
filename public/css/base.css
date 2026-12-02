@@ -1,41 +1,45 @@
 /* Shared design for the student pages (index.html, match.html).
    Design tokens: every color is written ONCE here and used by name, e.g. color: var(--text-muted).
-   To change a color everywhere, change it here. Dark mode (bottom of this file) gives the same names other values.
+   To change a color everywhere, change it here. LIGHT ONLY (user decision 2026-12-02): there is no dark mode;
+   a phone set to dark still shows these light colors.
    Each page links this file BEFORE its own <style>, so a page rule can still override a rule from here.
-   Contrast rule (WCAG AA): text at least 4.5 : 1 against its background, in light AND dark. */
+   Contrast rule (WCAG AA): text at least 4.5 : 1 against its background. */
 
 :root {
-  /* the page supports both themes: the browser also switches its own parts
-     (default text color, dropdowns, buttons without a color, scrollbars) */
-  color-scheme: light dark;
+  /* light only: the browser's own parts (default text color, scrollbars, form controls) stay light too,
+     even on a phone set to dark */
+  color-scheme: light;
 
   /* page and text */
-  --bg: #f4f7fb;             /* home page background */
+  --bg: #f5f7fc;             /* home page background */
   --surface: #fff;           /* cards, tab bar, tables */
-  --text: #172337;
-  --text-muted: #5a687c;     /* small grey text, empty messages (design #64748b is 4.4 : 1 on --bg: a bit darker) */
-  --heading-muted: #33465e;  /* day headings in the schedule */
+  --text: #111b33;
+  --text-muted: #576377;     /* small grey text, empty messages (design #64748b is 4.4 : 1 on --bg: a bit darker) */
+  --heading-muted: #2f3f66;  /* day headings in the schedule */
 
   /* brand (UI redesign, Dec 2026: navy-and-white) */
-  --brand: #0f2d50;          /* navy BACKGROUND: header, active tab. ALSO in <meta name="theme-color"> and the
+  --brand: #1e3a8a;          /* royal blue BACKGROUND: header, active tab. ALSO in <meta name="theme-color"> and the
                                 icon of index.html and match.html (they cannot use var()): change those too */
-  --header: #0f2d50;         /* home page header background (stays navy in dark mode too) */
-  --brand-2: #1e4e8c;        /* lighter end of the header's color fade */
+  --header: #1e3a8a;         /* home page header background ALSO in <meta name="theme-color"> */
+  --brand-2: #2f56c9;        /* lighter end of the header's color fade */
   --on-brand: #fff;          /* text on navy */
-  --on-brand-muted: #c9d6e8; /* the dates under the event title (9 : 1 on navy) */
-  --accent: #1e4e8c;         /* accent blue TEXT: time box of a coming match */
-  --link: #1e4e8c;           /* link TEXT (match page back link); lighter in dark */
-  --icon: #0f2d50;           /* sport icons in the circles */
+  --on-brand-muted: #d3dcf3; /* the dates under the event title (9 : 1 on navy) */
+  --accent: #1e40af;         /* accent blue TEXT: time box of a coming match */
+  --link: #1e40af;           /* link TEXT (match page back link) */
+  --icon: #1e3a8a;           /* sport icons in the circles */
+  --gold: #f5b301;           /* GOLD accent (Royal Bright, Dec 2026): logo underline, line under the chosen tab, header runner.
+                                Decoration only: never as text on white (about 2 : 1) */
+  --gold-icon: #a87800;      /* gold for small icons on the light page (3 : 1 or more, like other icons) */
 
   /* meaning */
   --live: #d42f2f;           /* LIVE as TEXT and the LIVE badge (white on it 4.9 : 1; design red #e94444 is only 3.9) */
   --live-badge: #d42f2f;     /* LIVE badge background (white text on it) */
   --live-accent: #e94444;    /* left edge of a live card, red dot, underline in the logo (no text on it) */
-  --done: #16845b;           /* finished: left edge, FINISHED label, winner's name */
-  --done-bg: #e3f4ec;        /* FINISHED label background */
-  --result: #16845b;         /* "X won" on a finished card */
-  --upcoming: #3b82c4;       /* left edge of a coming match */
-  --upcoming-bg: #e8f1fb;    /* time box of a coming match */
+  --done: #137a53;           /* finished: left edge, FINISHED label, winner's name */
+  --done-bg: #eaf6ef;        /* FINISHED label background */
+  --result: #137a53;         /* "X won" on a finished card */
+  --upcoming: #3b6fe0;       /* left edge of a coming match */
+  --upcoming-bg: #e8eefd;    /* time box of a coming match */
   --note: #a40;              /* "Connection problem" text and the bar's left edge, on the home page */
   --note-bg: #fff1cc;        /* that bar's background (text on it 5.3 : 1) */
   --skeleton: #dfe4ea;       /* grey shapes of the skeleton cards while loading (decoration only) */
@@ -44,66 +48,22 @@
   --focus: #1a5fb4;          /* keyboard focus ring: at least 3 : 1 against page, cards and tab bar */
   --flash: #fff9d9;          /* a card that just changed, for a moment (all card text still >= 4.5 : 1 on it) */
   --highlight: #fc0;         /* FREE HIT background */
-  --on-highlight: #000;      /* text on yellow: dark in BOTH themes */
+  --on-highlight: #000;      /* text on yellow */
 
   /* lines */
   --border: #ddd;            /* line under the tab bar */
   --control-border: #ccd;    /* tab buttons */
   --line: #eee;              /* lines between table rows */
-  --table-head: #e8edf3;     /* table header background */
-  --card-border: #e3e9f1;    /* thin line around cards */
-  --tab-bg: #eef2f7;         /* tabs that are not chosen, category chips */
-  --ring: #dce5f0;           /* outer line of a sport circle */
-  --ring-soft: #e9eff7;      /* the soft second ring around it */
+  --table-head: #e8edf8;     /* table header background */
+  --card-border: #e3e8f3;    /* thin line around cards */
+  --tab-bg: #eef1f8;         /* tabs that are not chosen, category chips */
+  --ring: #dde3f1;           /* outer line of a sport circle */
+  --ring-soft: #eff2f9;      /* the soft second ring around it */
 
   /* shapes and type */
   --radius: 8px;             /* cards and tables */
-  --shadow: 0 1px 3px #0f2d5014, 0 2px 8px #0f2d500d; /* cards: very soft */
+  --shadow: 0 1px 3px #1e3a8a14, 0 2px 8px #1e3a8a0d; /* cards: very soft */
   --font: system-ui, sans-serif;   /* the phone's own font: nothing to download */
-}
-
-/* Dark mode: the phone (or computer) is set to dark. Same names, other values; nothing else changes.
-   Contrast measured for every pair (text on its background): all at least 4.5 : 1, card edges at least 3 : 1.
-   Not changed here: red alert bar and yellow FREE HIT (their text already contrasts in both themes). */
-@media (prefers-color-scheme: dark) {
-  :root {
-    /* brighter navy: the light one (#1f3a5f) is only 1.4 : 1 against the dark tab bar, so the chosen tab
-       did not stand out. This one: 3.1 : 1 against the tab bar, white text on it 5.1 : 1. */
-    --brand: #3a6fb3;
-    --bg: #0f1419;
-    --surface: #1b222b;
-    --text: #e6e9ed;
-    --text-muted: #a5afba;
-    --heading-muted: #a9bdd3;
-    --link: #8fb8ef;
-    --focus: #9ec5ff;
-    --flash: #352f12;
-    --header: #132a47;
-    --brand-2: #1f467a;
-    --on-brand-muted: #e3ebf6;
-    --accent: #9cc3f5;
-    --icon: #b9cdea;
-    --live: #ff6b6b;
-    --live-badge: #c62828;
-    --live-accent: #ff6b6b;
-    --done: #3cbf8f;
-    --done-bg: #123528;
-    --result: #5fd3b0;
-    --upcoming: #5d9ad6;
-    --upcoming-bg: #1b2d44;
-    --card-border: #2a3440;
-    --tab-bg: #232c37;
-    --ring: #313c4a;
-    --ring-soft: #1f2833;
-    --note: #ffb454;
-    --note-bg: #33270f;
-    --skeleton: #2f3843;
-    --border: #2c3540;
-    --control-border: #3a4552;
-    --line: #2a323c;
-    --table-head: #25303c;
-    --shadow: 0 1px 2px #0008;
-  }
 }
 
 body { font-family: var(--font); margin: 0; }

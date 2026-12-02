@@ -25,6 +25,14 @@ for (const url of ["/", "/match.html?id=no-such-match"]) {
   test("tab icon and browser-bar color are set on " + url, async ({ page }) => {
     await page.goto(url);
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^data:image\/svg\+xml,/);
-    await expect(page.locator('meta[name="theme-color"]')).toHaveCount(2);   // light and dark
+    await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);   // light only (no dark mode)
   });
 }
+
+// Light only (user decision 2026-12-02): a phone set to dark mode still gets the light page.
+test("a phone set to dark mode still shows the light colors", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/");
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(245, 247, 252)");    // --bg #f5f7fc
+  await expect(page.locator("a.sport").first()).toHaveCSS("background-color", "rgb(255, 255, 255)");
+});
