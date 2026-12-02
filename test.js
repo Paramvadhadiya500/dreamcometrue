@@ -1967,7 +1967,15 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(so("simple", ""), "other");
   assert.strictEqual(so("simple", undefined), "other");
   assert.strictEqual(so("curling", "Chess"), "other", "an unknown sport value: Other, never a wrong circle");
-
+  // no fitting competition name: the start of the MATCH name decides (old dev match "Kabaddi: E vs F", competition empty)
+  const son = (sport, competition, name) => H.sportOf({ sport, competition, name });
+  assert.strictEqual(son("simple", "Other", "Kabaddi: E vs F"), "kabaddi");
+  assert.strictEqual(son("simple", "Other (Boys)", "kho kho final"), "kho-kho");
+  assert.strictEqual(son("simple", "Chess (Mix)", "Kabaddi: E vs F"), "chess", "the competition name wins over the match name");
+  assert.strictEqual(son("simple", "Other", "Carrom: A vs B"), "other", "neither fits: Other");
+  assert.strictEqual(son("simple", "Other", "My Kabaddi match"), "other", "only the START of the name counts");
+  assert.strictEqual(son("cricket", "Other", "Kabaddi: E vs F"), "cricket", "own scoring: the sport decides, never the name");
+  assert.strictEqual(son("curling", "Other", "Kabaddi"), "other", "an unknown sport value: never a guess from the name");
 
   const counts = H.sportCounts([
     { sport: "cricket", competition: "Cricket (Boys)", status: "live" },

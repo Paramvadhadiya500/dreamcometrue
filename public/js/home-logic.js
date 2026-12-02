@@ -78,14 +78,18 @@
 
   // Which circle a match belongs to (its slug).
   //   a sport with its own scoring: by the sport value ("table_tennis" -> "table-tennis")
-  //   "Other sport" (simple): by the start of its competition name ("Chess (Mix)" -> "chess")
+  //   "Other sport" (simple): by the start of its competition name ("Chess (Mix)" -> "chess");
+  //     if that fits no sport, by the start of the match name ("Kabaddi: E vs F" -> "kabaddi": an old match
+  //     made as "Other sport" with an empty Competition box, found on the dev server 2026-12-02)
   //   anything else: "other"
   function sportOf(m) {
     var i;
     for (i = 0; i < SPORTS.length; i++) if (SPORTS[i].keys.indexOf(m.sport) !== -1) return SPORTS[i].slug;
     if (m.sport === "simple") {
-      var c = squash(m.competition);
-      for (i = 0; i < SPORTS.length; i++) if (c.indexOf(squash(SPORTS[i].name)) === 0) return SPORTS[i].slug;
+      var texts = [squash(m.competition), squash(m.name)];
+      for (var t = 0; t < texts.length; t++) {
+        for (i = 0; i < SPORTS.length; i++) if (texts[t].indexOf(squash(SPORTS[i].name)) === 0) return SPORTS[i].slug;
+      }
     }
     return OTHER.slug;
   }

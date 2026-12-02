@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-02 - Home page: an "Other sport" match also finds its circle by its match name (frontend only)
+- **What:** `public/js/home-logic.js` `sportOf`: for an "Other sport" (simple) match, when the Competition name fits no
+  sport, the START of the match name decides ("Kabaddi: E vs F" -> Kabaddi). Competition still wins over the name;
+  sports with their own scoring are never moved by a name. The "Other" circle stays, hidden unless a match fits nothing
+  (user decision 2026-12-02: keep it as a safety net). New cases in `test.js`.
+- **Why:** on the dev server an old match "Kabaddi: E vs F" (sport "Other sport (simple score)", Competition empty, so the
+  server names it "Other") showed an "Other" circle instead of being under Kabaddi.
+- **Checked:** `node test.js` all passed; E2E 94 passed; the dev server's `/api/home` (26 matches, read only):
+  0 matches in "Other" now, Kabaddi 2. Note: that match still uses simple +1 scoring; real Kabaddi matches must be
+  created with sport "Kabaddi" in the admin form.
+- **Undo:** `git revert <this commit>` (frontend only).
+
 ## 2026-12-02 - Match page "← Back" goes back to the sport page (frontend only)
 - **What:** `public/match.html` (link text "← All matches" -> "← Back", id `back`, loads `/js/home-logic.js`),
   `public/js/match.js` (the link's address = the match's sport page, e.g. `/#cricket/live`, from `HomeLogic.sportOf`;
