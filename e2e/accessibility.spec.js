@@ -2,8 +2,9 @@
 const { test, expect } = require("@playwright/test");
 
 test("keyboard focus shows a clear ring; a mouse click shows none", async ({ page }) => {
-  await page.goto("/");
-  await page.keyboard.press("Tab");                                   // first stop: the Live tab
+  await page.goto("/#other");
+  await page.keyboard.press("Tab");                                   // first stop: the back arrow
+  await page.keyboard.press("Tab");                                   // then the Live tab
   const live = page.getByRole("link", { exact: true, name: "Live" });
   await expect(live).toBeFocused();
   await expect(live).toHaveCSS("outline-style", "solid");
@@ -15,10 +16,14 @@ test("keyboard focus shows a clear ring; a mouse click shows none", async ({ pag
   await expect(schedule).toHaveCSS("outline-style", "none");
 });
 
-test("the sports dropdown has a name for screen readers", async ({ page }) => {
+test("icon links have names for screen readers", async ({ page }) => {
+  await page.goto("/#cricket");
+  // the back arrow is only a picture: aria-label gives it its name
+  await expect(page.getByRole("link", { name: "All sports" })).toBeVisible();
   await page.goto("/");
-  // the label is .sr-only: not on screen, but it gives the dropdown its name
-  await expect(page.getByRole("combobox", { name: "Sport" })).toBeVisible();
+  // a circle is read as its text ("Cricket 0 Live · 0 Total"); the icon inside is hidden from screen readers
+  await expect(page.locator("a.sport .ico[aria-hidden='true']")).not.toHaveCount(0);
+  await expect(page.locator('a.sport[href="#cricket"]')).toHaveAccessibleName(/^Cricket/);
 });
 
 test("phone set to reduce motion: animations end at once", async ({ page }) => {

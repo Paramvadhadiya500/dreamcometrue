@@ -145,7 +145,7 @@ test("badminton: admin creates it, scorer picks the server and scores on a 360 p
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "match page: no sideways scrolling").toBeLessThanOrEqual(360);
 
     // home page: the finished match is in the Results tab (the home list is cached for 3 s: allow time)
-    await student.goto("/#results");
+    await student.goto("/#badminton/results");
     const card = student.locator("#list a", { hasText: "E2E Badminton " + RUN });
     await expect(card).toContainText(A + " 2-0 " + B, { timeout: 20000 });
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "home page: no sideways scrolling").toBeLessThanOrEqual(360);

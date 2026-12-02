@@ -115,7 +115,7 @@ test("tug of war: admin creates it, scorer records pulls on a 360 px phone, stud
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "match page: no sideways scrolling").toBeLessThanOrEqual(360);
 
     // home page: the finished match is in the Results tab (the home list is cached for 3 s: allow time)
-    await student.goto("/#results");
+    await student.goto("/#tug-of-war/results");
     const card = student.locator("#list a", { hasText: "E2E Tug " + RUN });
     await expect(card).toContainText(A + " 2-1 " + B, { timeout: 20000 });
     await expect(card).toContainText(A + " won 2-1");

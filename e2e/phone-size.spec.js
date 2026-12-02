@@ -21,10 +21,24 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
 // the width the page is laid out for (360 = made for the phone; 980 = desktop page shrunk)
 const layoutWidth = (page) => page.evaluate(() => document.documentElement.clientWidth);
 
-test("home page fits a 360 px phone on every tab", async ({ page }) => {
+test("home page fits a 360 px phone: all sports, and a sport page on every tab", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#list")).toContainText(m.teamA);   // real content, not "Loading..."
+  await expect(page.locator("a.sport .scount").first()).toContainText("Total");   // numbers arrived
   expect(await layoutWidth(page), "home page laid out for a 360 px phone").toBe(360);
+  expect(await overflow(page), "sideways scroll on the all-sports page").toBe(0);
+  // 3 circles per row on a phone
+  const tops = await page.locator("a.sport").evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(tops[1], "2nd circle on the 1st row").toBe(tops[0]);
+  expect(tops[2], "3rd circle on the 1st row").toBe(tops[0]);
+  expect(tops[3], "4th circle on the 2nd row").toBeGreaterThan(tops[0]);
+  // every circle at least 44 px wide (easy to tap)
+  for (const w of await page.locator("a.sport").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))) {
+    expect(w).toBeGreaterThanOrEqual(44);
+  }
+
+  await page.goto("/#other");                                     // test matches are "Other sport"
+  await expect(page.locator("#list")).toContainText(m.teamA);   // real content, not "Loading..."
+  expect(await layoutWidth(page), "sport page laid out for a 360 px phone").toBe(360);
   for (const tab of ["Live", "Schedule", "Results", "Points"]) {
     await page.getByRole("link", { exact: true, name: tab }).click();
     await expect(page.locator("#list")).not.toContainText("Loading");

@@ -1,46 +1,131 @@
+/* Student home page (index.html): two views in one page.
+   body.view-home  = all sports (circles);  body.view-sport = one sport (tabs + match cards).
+   Colors come from base.css (tokens), so light and dark mode both work. Mobile first: 360 px is the base. */
 body { background: var(--bg); color: var(--text); }
-header { background: var(--brand); color: var(--on-brand); padding: 14px 16px; }
-header h1 { margin: 0; font-size: 22px; }
-.tabs { display: flex; gap: 6px; padding: 10px 12px; background: var(--surface); position: sticky; top: 0; border-bottom: 1px solid var(--border); z-index: 1; }
-/* The tabs are links (#live, #schedule, ...). The chosen one has aria-current="page": styling by that
-   attribute means the look and what a screen reader hears can never disagree. */
-.tabs a { flex: 1; font-size: 15px; padding: 10px 2px; border: 1px solid var(--control-border); background: var(--surface);
-          border-radius: 6px; color: var(--text); text-align: center; text-decoration: none; }
-.tabs a[aria-current="page"] { background: var(--brand); color: var(--on-brand); border-color: var(--brand); }
-.bar { padding: 10px 12px 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-select { font-size: 16px; padding: 6px; max-width: 100%; }
-/* a long sport name in the list ("Tug of War (Female Faculty)") must not push "Updated ..." off a 360 px phone:
-   the list may shrink (min-width 0), the "Updated" text keeps its size */
-.bar select { min-width: 0; flex: 0 1 auto; }
-.updated { color: var(--text-muted); font-size: 14px; text-align: right; flex: 0 0 auto; }
-main { padding: 0 12px 24px; }
-a.card { display: block; background: var(--surface); border-radius: var(--radius); padding: 10px 12px; margin: 10px 0; text-decoration: none; color: inherit; border-left: 5px solid var(--upcoming); box-shadow: var(--shadow); }
-a.card.live { border-left-color: var(--live); }
-a.card.finished { border-left-color: var(--done); }
-a.card.soon { border-left-color: var(--note); }   /* time has come, the scorer has not begun yet */
-.teams { font-weight: bold; font-size: 17px; margin-top: 2px; }
-.headline { margin-top: 4px; }
-.result { margin-top: 4px; font-weight: bold; color: var(--result); }
-.small { font-size: 14px; }
-.liveTag { color: var(--live); font-weight: bold; }
-.soonTag { color: var(--note); font-weight: bold; }   /* "STARTING SOON": same orange as the problem bar, 4.5 : 1 in both themes */
-h2.day { font-size: 16px; margin: 18px 0 0; color: var(--heading-muted); }
-h2.comp { font-size: 18px; margin: 18px 0 6px; }
-table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: var(--radius); overflow: hidden; }
-th, td { padding: 8px 4px; text-align: center; border-bottom: 1px solid var(--line); font-size: 15px; }
-th.team, td.team { text-align: left; padding-left: 10px; }
-th { background: var(--table-head); font-size: 13px; }
-/* Connection problem bar. role="status" in the HTML: screen readers read it out when its text changes.
+.ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+/* ---------- home view header ---------- */
+.top { background: var(--header); color: var(--on-brand); }
+.brandbar { padding: 14px 16px 10px; }
+.brand { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.3px; }
+.brand span { font-style: italic; text-decoration: underline; text-decoration-color: var(--live-accent);
+              text-decoration-thickness: 3px; text-underline-offset: 5px; }
+.hero { position: relative; overflow: hidden; padding: 14px 16px 18px; border-top: 1px solid #ffffff1f;
+        background: linear-gradient(100deg, var(--header) 45%, var(--brand-2)); }
+.event { position: relative; margin: 0; font-size: 21px; font-weight: 700; }
+.dates { position: relative; margin: 6px 0 0; display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--on-brand-muted); }
+.dates .ico { width: 18px; height: 18px; }
+/* the runner in the background: decoration only, very light, never in the way of a tap */
+.hero-art { position: absolute; right: 6px; bottom: -8px; width: 104px; height: 104px; fill: none; stroke: #fff;
+            stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.16; pointer-events: none; }
+
+/* ---------- sport view header ---------- */
+.sporthead { position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 4px;
+             padding: 10px 12px 8px 4px; background: linear-gradient(180deg, var(--surface), var(--bg)); }
+.back { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--text); border-radius: 50%; }
+.back .ico { width: 24px; height: 24px; stroke-width: 2; }
+.sh-text { position: relative; min-width: 0; }
+.sh-text h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.2; }
+/* the sport's icon, big and faint at the right (the "cricket ball" accent of the design) */
+.sh-art { position: absolute; right: -14px; top: -10px; color: var(--brand); opacity: 0.1; pointer-events: none; }
+.sh-art .ico { width: 116px; height: 116px; stroke-width: 1.4; }
+/* category chips: links (#cricket/live/girls); 44 px tall = easy to tap */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chips:empty { display: none; }
+.chip { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px;
+        border-radius: 999px; background: var(--tab-bg); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.chip[aria-current="true"] { background: var(--brand); color: var(--on-brand); }
+.chip.static { min-height: 0; padding: 2px 0; background: none; color: var(--text-muted); font-weight: 500; }
+
+/* ---------- tabs (sport view): 4 equal parts; the chosen one navy (aria-current: look = what a screen reader hears) ---------- */
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 5px; box-sizing: border-box;
+        width: min(1016px, calc(100% - 24px)); margin: 6px auto 0;
+        background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); position: sticky; top: 6px; z-index: 2; }
+.tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px;
+          padding: 6px 2px; border-radius: 10px; background: var(--tab-bg); color: var(--text); font-size: 14px;
+          font-weight: 600; text-decoration: none; }
+.tabs a[aria-current="page"] { background: var(--brand); color: var(--on-brand); }
+
+/* ---------- "Updated ... ago" and the connection problem bar ---------- */
+.bar { padding: 8px 14px 0; display: flex; justify-content: flex-end; min-height: 18px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
+.view-home .bar { max-width: 720px; }
+.updated { color: var(--text-muted); font-size: 13px; }
+/* role="status" in the HTML: screen readers read it out when its text changes.
    Empty = no problem: it takes no space, but stays in the page (a live region must exist BEFORE its message). */
 .note { color: var(--note); background: var(--note-bg); border-left: 4px solid var(--note); border-radius: 6px;
         font-size: 14px; padding: 8px 12px; margin: 10px 12px 0; }
 .note:empty { padding: 0; margin: 0; border: 0; }
-.empty { color: var(--text-muted); padding: 12px 2px; }
+
+main { padding: 0 12px 28px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
+.empty { color: var(--text-muted); padding: 10px 2px; margin: 0; }
+.small { font-size: 14px; }
+
+/* ---------- home view: sport circles, 3 per row on a phone ---------- */
+.view-home main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 10px; }
+.view-home main > :not(.sport) { grid-column: 1 / -1; }
+.secthead { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 2px; }
+.secthead h2 { margin: 0; font-size: 22px; }
+.secthead span { color: var(--text-muted); font-size: 14px; }
+/* two layers: a soft outer ring (box-shadow) around a white disc with a thin line */
+a.sport { position: relative; display: block; aspect-ratio: 1; border-radius: 50%; text-decoration: none; color: var(--text);
+          background: var(--surface); border: 1px solid var(--ring); box-shadow: 0 0 0 4px var(--ring-soft), var(--shadow); }
+.disc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px; padding: 0 6px; text-align: center; }
+.sicon { width: 30px; height: 30px; color: var(--icon); margin-bottom: 2px; }
+.sname { font-weight: 700; font-size: 13px; line-height: 1.15; }
+.scount { font-size: 11.5px; color: var(--text-muted); white-space: nowrap; }
+.badge.corner { position: absolute; top: 2%; right: -4%; }
+
+/* ---------- badges ---------- */
+.badge { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700;
+         letter-spacing: 0.4px; padding: 2px 8px; border-radius: 999px; line-height: 1.4; }
+.badge.live { background: var(--live-badge); color: #fff; }
+.badge.live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
+.badge.soon { background: var(--note-bg); color: var(--note); }
+.badge.done { background: var(--done-bg); color: var(--done); }
+
+/* ---------- sport view: section headings ---------- */
+h2.day { font-size: 16px; margin: 18px 0 0; color: var(--heading-muted); }
+h2.sec { display: flex; align-items: center; gap: 8px; font-size: 18px; color: var(--text); }
+h2.sec .ico { color: var(--accent); }
+h2.sec .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--live-accent); }
+h2.comp { font-size: 18px; margin: 18px 0 6px; }
+
+/* ---------- match cards: thin colored left edge = status ---------- */
+a.card { display: block; background: var(--surface); border-radius: 14px; padding: 11px 10px 11px 12px; margin: 10px 0;
+         text-decoration: none; color: inherit; border: 1px solid var(--card-border); border-left: 4px solid var(--upcoming);
+         box-shadow: var(--shadow); }
+a.card.live { border-left-color: var(--live-accent); }
+a.card.finished { border-left-color: var(--done); }
+a.card.soon { border-left-color: var(--note); }   /* time has come, the scorer has not begun yet */
+.ctop { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-muted); }
+.meta { min-width: 0; overflow-wrap: anywhere; }
+.cbody { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+.cmain { flex: 1; min-width: 0; }
+.teams { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+.teams .vs { font-weight: 500; font-size: 14px; color: var(--text-muted); }
+.teams .win { color: var(--done); }
+.score { margin-top: 4px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.result { margin-top: 4px; font-weight: 700; font-size: 14px; color: var(--result); }
+.venue { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 13px; color: var(--text-muted); }
+.venue .ico { width: 15px; height: 15px; }
+/* time box of a coming match: "Today / 3:30 PM" */
+.when { flex: none; display: flex; flex-direction: column; align-items: center; padding: 6px 10px; border-radius: 10px;
+        background: var(--upcoming-bg); color: var(--accent); font-size: 13px; font-weight: 600; line-height: 1.35; }
+.when .clock { font-size: 14px; font-weight: 700; }
+.chev { width: 18px; height: 18px; color: var(--text-muted); }
+
+/* ---------- points table ---------- */
+table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
+th, td { padding: 9px 4px; text-align: center; border-bottom: 1px solid var(--line); font-size: 15px; }
+th.team, td.team { text-align: left; padding-left: 12px; }
+td.pts { font-weight: 700; }
+th { background: var(--table-head); font-size: 13px; }
 
 /* Skeleton cards: grey shapes while the first answer is on its way (they are hidden from screen readers,
    which get the text "Loading..." instead). A slow pulse; "reduce motion" stops it (base.css). */
-.skeleton { background: var(--surface); border-radius: var(--radius); padding: 12px; margin: 10px 0;
-            border-left: 5px solid var(--upcoming); box-shadow: var(--shadow); animation: pulse 1.2s ease-in-out infinite alternate; }
+.skeleton { background: var(--surface); border-radius: 14px; padding: 12px; margin: 10px 0;
+            border-left: 4px solid var(--upcoming); box-shadow: var(--shadow); animation: pulse 1.2s ease-in-out infinite alternate; }
 .bone { height: 12px; border-radius: 4px; background: var(--skeleton); margin: 4px 0 10px; }
 .bone.short { width: 40%; }
 .bone.long { width: 75%; height: 16px; }
@@ -51,10 +136,13 @@ th { background: var(--table-head); font-size: 13px; }
 @keyframes changed { from { background-color: var(--flash); } }
 a.card.changed { animation: changed 1.5s ease-out; }
 
-/* Mobile first: everything above is the phone layout (1 column).
-   From 640 px wide (tablet, laptop) the match cards sit in 2 columns; headings, tables and messages
-   still use the full width. Grid margins do not collapse, so 10 px + 10 px = 20 px between rows: 20 px columns match. */
+/* From 640 px wide (tablet, laptop): 4 sport circles per row; match cards in 2 columns
+   (headings, tables and messages still use the full width; 10 px + 10 px card margins = 20 px rows, 20 px columns). */
 @media (min-width: 640px) {
-  main { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
-  main > :not(.card) { grid-column: 1 / -1; }      /* .card: match cards AND skeleton cards sit in the columns */
+  .view-home main { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px 16px; max-width: 720px; }
+  .sicon { width: 36px; height: 36px; }
+  .sname { font-size: 15px; }
+  .scount { font-size: 13px; }
+  .view-sport main { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
+  .view-sport main > :not(.card) { grid-column: 1 / -1; }   /* .card: match cards AND skeleton cards sit in the columns */
 }

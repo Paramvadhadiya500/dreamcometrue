@@ -12,7 +12,7 @@ test("a point from the scorer reaches the student's match page within 3 s", asyn
   await waitUntilOnHome(BASE_URL, m.id);
 
   // 1-2. home page, Schedule tab (no point yet = "upcoming", so it is not under Live)
-  await page.goto("/");
+  await page.goto("/#other");                       // test matches are "Other sport"
   await page.getByRole("link", { exact: true, name: "Schedule" }).click();
 
   // 3. open the card of this match (5 s at most: it must be there on the first load)

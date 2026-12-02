@@ -46,7 +46,111 @@
     return "Updated over an hour ago";
   }
 
-  var api = { nextDelay: nextDelay, cardSignature: cardSignature, CARD_FIELDS: CARD_FIELDS, agoText: agoText };
+  // ---------- sports on the home page (one circle each) ----------
+  // The fixed list (order of the circles). `keys` = the sport values in the database that belong to it.
+  // Chess, Athletics, Throwball, Kho-Kho, Table Football have no scoring of their own: the admin makes them
+  // as "Other sport" (sport "simple") and types the name in the Competition box (see sportOf).
+  var SPORTS = [
+    { slug: "cricket", name: "Cricket", keys: ["cricket"] },
+    { slug: "football", name: "Football", keys: ["football"] },
+    { slug: "kabaddi", name: "Kabaddi", keys: ["kabaddi"] },
+    { slug: "volleyball", name: "Volleyball", keys: ["volleyball"] },
+    { slug: "basketball", name: "Basketball", keys: ["basketball"] },
+    { slug: "badminton", name: "Badminton", keys: ["badminton"] },
+    { slug: "table-tennis", name: "Table Tennis", keys: ["table_tennis"] },
+    { slug: "chess", name: "Chess", keys: [] },
+    { slug: "athletics", name: "Athletics", keys: [] },
+    { slug: "handball", name: "Handball", keys: ["handball"] },
+    { slug: "throwball", name: "Throwball", keys: [] },
+    { slug: "kho-kho", name: "Kho-Kho", keys: [] },
+    { slug: "tug-of-war", name: "Tug of War", keys: ["tug_of_war"] },
+    { slug: "table-football", name: "Table Football", keys: [] },
+    { slug: "frisbee", name: "Frisbee", keys: ["frisbee"] },
+    { slug: "valorant", name: "Valorant", keys: ["valorant"] },
+    { slug: "bgmi", name: "BGMI", keys: ["bgmi"] },
+  ];
+  // Every match that fits no circle above (an "Other sport" with another name). Its circle is shown
+  // only when such a match exists, so no match is ever unreachable from the home page.
+  var OTHER = { slug: "other", name: "Other", keys: [] };
+
+  // "Kho-Kho (Boys)" -> "khokhoboys": compare names without spaces, dashes and capitals.
+  function squash(s) { return String(s === undefined || s === null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, ""); }
+
+  // Which circle a match belongs to (its slug).
+  //   a sport with its own scoring: by the sport value ("table_tennis" -> "table-tennis")
+  //   "Other sport" (simple): by the start of its competition name ("Chess (Mix)" -> "chess")
+  //   anything else: "other"
+  function sportOf(m) {
+    var i;
+    for (i = 0; i < SPORTS.length; i++) if (SPORTS[i].keys.indexOf(m.sport) !== -1) return SPORTS[i].slug;
+    if (m.sport === "simple") {
+      var c = squash(m.competition);
+      for (i = 0; i < SPORTS.length; i++) if (c.indexOf(squash(SPORTS[i].name)) === 0) return SPORTS[i].slug;
+    }
+    return OTHER.slug;
+  }
+
+  function findSport(slug) {
+    for (var i = 0; i < SPORTS.length; i++) if (SPORTS[i].slug === slug) return SPORTS[i];
+    return slug === OTHER.slug ? OTHER : null;
+  }
+
+  // Live and total matches per circle: { cricket: { live: 3, total: 8 }, ... } (every circle, also 0 / 0).
+  function sportCounts(matches) {
+    var out = {};
+    SPORTS.concat([OTHER]).forEach(function (s) { out[s.slug] = { live: 0, total: 0 }; });
+    matches.forEach(function (m) {
+      var c = out[sportOf(m)];
+      c.total++;
+      if (m.status === "live") c.live++;
+    });
+    return out;
+  }
+
+  // ---------- categories (the server adds them to the competition name: "Cricket (Boys)", see standings.js) ----------
+  var CATEGORIES = [
+    { slug: "boys", name: "Boys" },
+    { slug: "girls", name: "Girls" },
+    { slug: "male-faculty", name: "Male Faculty" },
+    { slug: "female-faculty", name: "Female Faculty" },
+    { slug: "mix", name: "Mix" },
+  ];
+
+  // "Cricket (Boys)" -> "boys"; no category -> "".
+  function categoryOf(competition) {
+    var s = String(competition === undefined || competition === null ? "" : competition).toLowerCase();
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      var tail = "(" + CATEGORIES[i].name.toLowerCase() + ")";
+      if (s.length >= tail.length && s.slice(s.length - tail.length) === tail) return CATEGORIES[i].slug;
+    }
+    return "";
+  }
+
+  // ---------- the page address ----------
+  //   #                     -> the home page (all sports)
+  //   #cricket              -> Cricket, Live tab
+  //   #cricket/schedule     -> Cricket, Schedule tab
+  //   #cricket/points/girls -> Cricket, Points tab, only Girls
+  // Anything unknown falls back: an unknown sport -> home; an unknown tab -> live; an unknown category -> all.
+  // Old links (#live, #schedule, #results, #points) open the home page.
+  var TABS = ["live", "schedule", "results", "points"];
+
+  function parseRoute(hash) {
+    var parts = String(hash || "").replace(/^#/, "").split("/");
+    if (!findSport(parts[0])) return { sport: null, tab: "live", cat: "" };
+    var cat = "";
+    for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].slug === parts[2]) cat = parts[2];
+    return { sport: parts[0], tab: TABS.indexOf(parts[1]) !== -1 ? parts[1] : "live", cat: cat };
+  }
+
+  function routeHash(r) {
+    if (!r.sport) return "#";
+    return "#" + r.sport + "/" + r.tab + (r.cat ? "/" + r.cat : "");
+  }
+
+  var api = { nextDelay: nextDelay, cardSignature: cardSignature, CARD_FIELDS: CARD_FIELDS, agoText: agoText,
+              SPORTS: SPORTS, OTHER: OTHER, sportOf: sportOf, findSport: findSport, sportCounts: sportCounts,
+              CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, parseRoute: parseRoute, routeHash: routeHash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HomeLogic = api;
 })(this);

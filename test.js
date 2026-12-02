@@ -1937,6 +1937,74 @@ const { createQueue } = require("./public/queue");
   for (const [ms, text] of cases) assert.strictEqual(agoText(ms), text, ms + " ms");
 }
 
+// ---------- student home page: sport circles, categories, address (UI redesign Dec 2026) ----------
+{
+  const H = require("./public/js/home-logic");
+  // the fixed list: the 14 sports of the design + Frisbee, Valorant, BGMI (user decision 2026-12-02)
+  assert.deepStrictEqual(H.SPORTS.map((s) => s.name), ["Cricket", "Football", "Kabaddi", "Volleyball", "Basketball",
+    "Badminton", "Table Tennis", "Chess", "Athletics", "Handball", "Throwball", "Kho-Kho", "Tug of War", "Table Football",
+    "Frisbee", "Valorant", "BGMI"]);
+  assert.strictEqual(new Set(H.SPORTS.map((s) => s.slug)).size, H.SPORTS.length, "no slug twice");
+
+  // every sport the admin can choose has a circle (a new engine without a circle would land in "Other")
+  for (const key of ["cricket", "table_tennis", "volleyball", "basketball", "kabaddi", "football", "handball", "frisbee",
+    "tug_of_war", "badminton", "valorant", "bgmi"]) {
+    assert.notStrictEqual(H.sportOf({ sport: key, competition: "Whatever" }), "other", key + " has its own circle");
+  }
+  const so = (sport, competition) => H.sportOf({ sport, competition });
+  assert.strictEqual(so("table_tennis", "Table Tennis (Boys)"), "table-tennis");
+  assert.strictEqual(so("cricket", "Inter Dept Cup (Girls)"), "cricket", "own scoring: the sport decides, not the name");
+  // "Other sport": the start of the competition name decides (no spaces, dashes or capitals needed)
+  assert.strictEqual(so("simple", "Chess (Mix)"), "chess");
+  assert.strictEqual(so("simple", "kho kho (Girls)"), "kho-kho");
+  assert.strictEqual(so("simple", "KHO-KHO"), "kho-kho");
+  assert.strictEqual(so("simple", "Table Football (Boys)"), "table-football", "not Football");
+  assert.strictEqual(so("simple", "Athletics 100m (Boys)"), "athletics");
+  assert.strictEqual(so("simple", "Throwball"), "throwball");
+  assert.strictEqual(so("simple", "Football"), "football", "an Other-sport match named Football goes to Football");
+  assert.strictEqual(so("simple", "Carrom (Mix)"), "other", "no circle for it: Other");
+  assert.strictEqual(so("simple", "My Chess"), "other", "only the START of the name counts");
+  assert.strictEqual(so("simple", ""), "other");
+  assert.strictEqual(so("simple", undefined), "other");
+  assert.strictEqual(so("curling", "Chess"), "other", "an unknown sport value: Other, never a wrong circle");
+
+
+  const counts = H.sportCounts([
+    { sport: "cricket", competition: "Cricket (Boys)", status: "live" },
+    { sport: "cricket", competition: "Cricket (Girls)", status: "finished" },
+    { sport: "cricket", competition: "Cricket (Boys)", status: "soon" },
+    { sport: "simple", competition: "Chess (Mix)", status: "live" },
+    { sport: "simple", competition: "Carrom", status: "upcoming" },
+  ]);
+  assert.deepStrictEqual(counts.cricket, { live: 1, total: 3 }, "'starting soon' is not live");
+  assert.deepStrictEqual(counts.chess, { live: 1, total: 1 });
+  assert.deepStrictEqual(counts.other, { live: 0, total: 1 });
+  assert.deepStrictEqual(counts.football, { live: 0, total: 0 }, "every circle has numbers, also with no match");
+
+  assert.strictEqual(H.categoryOf("Cricket (Boys)"), "boys");
+  assert.strictEqual(H.categoryOf("Tug of War (Female Faculty)"), "female-faculty");
+  assert.strictEqual(H.categoryOf("Chess (mix)"), "mix");
+  assert.strictEqual(H.categoryOf("Cricket"), "");
+  assert.strictEqual(H.categoryOf("Boys Cup"), "", "only a category in brackets at the end");
+  assert.strictEqual(H.categoryOf(null), "");
+
+  const r = (sport, tab, cat) => ({ sport, tab, cat });
+  assert.deepStrictEqual(H.parseRoute(""), r(null, "live", ""));
+  assert.deepStrictEqual(H.parseRoute("#"), r(null, "live", ""));
+  assert.deepStrictEqual(H.parseRoute("#cricket"), r("cricket", "live", ""));
+  assert.deepStrictEqual(H.parseRoute("#cricket/schedule"), r("cricket", "schedule", ""));
+  assert.deepStrictEqual(H.parseRoute("#tug-of-war/points/girls"), r("tug-of-war", "points", "girls"));
+  assert.deepStrictEqual(H.parseRoute("#other/results"), r("other", "results", ""));
+  assert.deepStrictEqual(H.parseRoute("#cricket/nonsense/nonsense"), r("cricket", "live", ""), "unknown tab and category fall back");
+  assert.deepStrictEqual(H.parseRoute("#points"), r(null, "live", ""), "old links (#points) open the home page");
+  assert.deepStrictEqual(H.parseRoute("#curling"), r(null, "live", ""));
+  assert.deepStrictEqual(H.parseRoute("#constructor"), r(null, "live", ""), "no object property is a sport");
+  for (const x of [r("cricket", "live", ""), r("kho-kho", "points", "mix"), r("other", "schedule", "")]) {
+    assert.deepStrictEqual(H.parseRoute(H.routeHash(x)), x, "routeHash and parseRoute agree: " + H.routeHash(x));
+  }
+  assert.strictEqual(H.routeHash(r(null, "live", "")), "#");
+}
+
 // ---------- admin API: category, stage and college overs (admin.js parseMatch) ----------
 {
   const { parseMatch } = require("./admin");

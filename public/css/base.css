@@ -10,23 +10,32 @@
   color-scheme: light dark;
 
   /* page and text */
-  --bg: #f4f6f8;             /* home page background */
+  --bg: #f4f7fb;             /* home page background */
   --surface: #fff;           /* cards, tab bar, tables */
-  --text: #111;
-  --text-muted: #555;        /* small grey text, empty messages */
-  --heading-muted: #345;     /* day headings in the schedule */
+  --text: #172337;
+  --text-muted: #5a687c;     /* small grey text, empty messages (design #64748b is 4.4 : 1 on --bg: a bit darker) */
+  --heading-muted: #33465e;  /* day headings in the schedule */
 
-  /* brand */
-  --brand: #1f3a5f;          /* navy BACKGROUND: header, active tab. ALSO in <meta name="theme-color"> and the
+  /* brand (UI redesign, Dec 2026: navy-and-white) */
+  --brand: #0f2d50;          /* navy BACKGROUND: header, active tab. ALSO in <meta name="theme-color"> and the
                                 icon of index.html and match.html (they cannot use var()): change those too */
+  --header: #0f2d50;         /* home page header background (stays navy in dark mode too) */
+  --brand-2: #1e4e8c;        /* lighter end of the header's color fade */
   --on-brand: #fff;          /* text on navy */
-  --link: #1f3a5f;           /* link TEXT (match page back link); same navy in light, lighter in dark */
+  --on-brand-muted: #c9d6e8; /* the dates under the event title (9 : 1 on navy) */
+  --accent: #1e4e8c;         /* accent blue TEXT: time box of a coming match */
+  --link: #1e4e8c;           /* link TEXT (match page back link); lighter in dark */
+  --icon: #0f2d50;           /* sport icons in the circles */
 
   /* meaning */
-  --live: #d22;              /* LIVE label, left edge of a live card */
-  --done: #2a7;              /* left edge of a finished card */
-  --result: #176;            /* "X won" on a finished card */
-  --upcoming: #bbb;          /* left edge of an upcoming card */
+  --live: #d42f2f;           /* LIVE as TEXT and the LIVE badge (white on it 4.9 : 1; design red #e94444 is only 3.9) */
+  --live-badge: #d42f2f;     /* LIVE badge background (white text on it) */
+  --live-accent: #e94444;    /* left edge of a live card, red dot, underline in the logo (no text on it) */
+  --done: #16845b;           /* finished: left edge, FINISHED label, winner's name */
+  --done-bg: #e3f4ec;        /* FINISHED label background */
+  --result: #16845b;         /* "X won" on a finished card */
+  --upcoming: #3b82c4;       /* left edge of a coming match */
+  --upcoming-bg: #e8f1fb;    /* time box of a coming match */
   --note: #a40;              /* "Connection problem" text and the bar's left edge, on the home page */
   --note-bg: #fff1cc;        /* that bar's background (text on it 5.3 : 1) */
   --skeleton: #dfe4ea;       /* grey shapes of the skeleton cards while loading (decoration only) */
@@ -42,10 +51,14 @@
   --control-border: #ccd;    /* tab buttons */
   --line: #eee;              /* lines between table rows */
   --table-head: #e8edf3;     /* table header background */
+  --card-border: #e3e9f1;    /* thin line around cards */
+  --tab-bg: #eef2f7;         /* tabs that are not chosen, category chips */
+  --ring: #dce5f0;           /* outer line of a sport circle */
+  --ring-soft: #e9eff7;      /* the soft second ring around it */
 
   /* shapes and type */
   --radius: 8px;             /* cards and tables */
-  --shadow: 0 1px 2px #0002; /* cards */
+  --shadow: 0 1px 3px #0f2d5014, 0 2px 8px #0f2d500d; /* cards: very soft */
   --font: system-ui, sans-serif;   /* the phone's own font: nothing to download */
 }
 
@@ -65,10 +78,23 @@
     --link: #8fb8ef;
     --focus: #9ec5ff;
     --flash: #352f12;
+    --header: #132a47;
+    --brand-2: #1f467a;
+    --on-brand-muted: #e3ebf6;
+    --accent: #9cc3f5;
+    --icon: #b9cdea;
     --live: #ff6b6b;
+    --live-badge: #c62828;
+    --live-accent: #ff6b6b;
     --done: #3cbf8f;
+    --done-bg: #123528;
     --result: #5fd3b0;
-    --upcoming: #77828f;
+    --upcoming: #5d9ad6;
+    --upcoming-bg: #1b2d44;
+    --card-border: #2a3440;
+    --tab-bg: #232c37;
+    --ring: #313c4a;
+    --ring-soft: #1f2833;
     --note: #ffb454;
     --note-bg: #33270f;
     --skeleton: #2f3843;

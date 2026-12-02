@@ -9,6 +9,30 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-02 - Student home page redesign: sport circles + one page per sport (frontend only)
+- **What:** `public/index.html`, `public/js/home.js`, `public/css/home.css`, `public/js/home-logic.js`, `public/css/base.css`
+  (new navy palette, light + dark), `public/match.html` (only the icon and browser-bar color = new navy). No server,
+  database or API change. The home page now has 2 views in one page:
+  - `/` = "Sports Live" header, "College Sports Month · 4 Jan – 20 Jan 2027", "All Sports" with one circle per sport
+    (icon, "3 Live · 8 Total", red LIVE badge when a match is live); 3 per row on a phone, 4 from 640 px.
+  - `/#cricket` = back arrow, sport name, category chips (All / Boys / Girls / ...), tabs Live / Schedule / Results / Points
+    (`/#cricket/schedule`, `/#cricket/points/girls`). Live tab: "Live Matches (n)", "Starting Soon", "Coming Up" (next 5).
+    Cards: competition · round, LIVE / STARTING SOON / FINISHED badge, "CSE vs MECH", the server's score line, venue,
+    time box for coming matches, winner's name in green.
+  - User decisions 2026-12-02: fixed list of 17 circles (the 14 of the design + Frisbee, Valorant, BGMI); Chess, Athletics,
+    Throwball, Kho-Kho, Table Football = an "Other sport" match whose Competition name starts with that name; an extra
+    "Other" circle only when a match fits no circle; one score line (no per-team score rows: that would need a server
+    change); dates in the HTML; no bell.
+  - The sport dropdown is gone (replaced by circles + category chips). Old links `/#live`, `/#points`, ... open the home page.
+  - Design red #e94444 is only used for edges/dots: as text or under white text it is 3.9 : 1, so text and the LIVE badge
+    use #d42f2f (4.9 : 1). Muted text #5a687c instead of #64748b (4.4 : 1 on the page background).
+- **Why:** the user wants a professional, mobile-first look before the UI freeze (21 Dec), from a reference picture.
+- **Checked:** `node test.js` all passed (new tests: sport of a match, counts, categories, addresses). E2E: 90 passed
+  (tests moved to the new addresses `/#other`, `/#football`, `/#badminton/results`, ...; new: circle -> sport page -> back,
+  old links, 3 / 4 circles per row, 44 px circles, CSP with the inline SVG icons). Screenshots at 360 px light + dark and
+  1024 px with fake data: no sideways scroll, no console error. NOT checked: real phones, Safari/Firefox, a screen reader.
+- **Undo:** `git revert <this commit>` (frontend files only; nothing to undo on the server or in the database).
+
 ## 2026-12-02 - Pre-event test 1 (certificate check): PASS (read-only, nothing changed)
 - **What:** on the server (user): `openssl s_client ... | openssl x509 -noout -dates` -> notBefore 2026-12-02 08:36 UTC,
   notAfter 2026-12-09 00:36 UTC; `docker compose logs --since 168h caddy | grep ...` -> "certificate renewed successfully"

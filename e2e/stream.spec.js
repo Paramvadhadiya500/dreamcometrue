@@ -51,7 +51,7 @@ test("Valorant: admin form, LIVE card, match page with only the YouTube button, 
     const m = home.matches.find((x) => x.id === id);
     return m && m.status;
   }, { timeout: 8000 }).toBe("live");
-  await student.goto("/");
+  await student.goto("/#valorant");
   const card = student.locator("a.card", { hasText: name });
   await expect(card).toContainText("LIVE");
   await expect(card).toContainText("Watch live on YouTube");
