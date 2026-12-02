@@ -1,6 +1,6 @@
 # PROJECT CONTEXT: College Live Score
 
-Last updated: 2026-11-28 (football built, pushed and deployed). Before: Lesson 13 (load test and capacity). Details: LESSON_12.md (HTTPS, security) and LESSON_13.md (capacity, load test).
+Last updated: 2026-12-02 (cricket Super Over for tied knockout matches; frisbee cap 11). Before: 2026-11-28 (football built, pushed and deployed). Before: Lesson 13 (load test and capacity). Details: LESSON_12.md (HTTPS, security) and LESSON_13.md (capacity, load test).
 Keep the "Status" section current. Never put passwords, tokens or the contents of .env in this file.
 
 ## 1. What this is
@@ -41,7 +41,7 @@ engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cri
 engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js, handball.js, frisbee.js   (each also has result(state) and headline(state, names))
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
-migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql
+migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage)
 categories.js        names of the 5 categories (boys, girls, male_faculty, female_faculty, mix) and stages
 seed.js              creates demo users and 2 table tennis matches (DEMO passwords: do not use on the real server)
                      (matches are now normally created in the admin panel; add-match.js still works)
@@ -99,7 +99,17 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Wide: runs = EXTRA runs (+1 penalty added by the engine). No ball: runs = bat runs (+1 penalty), next ball is a free hit (only run out).
   Bye/legbye: runs >= 1, legal ball. Wicket kinds: bowled, caught, lbw, stumped, runout, hitwicket. Max wickets = players - 1.
   Innings ends: all out, overs complete, target reached, or scorer ends it. Result text: "Team B won by 3 wickets", "... by 5 runs", tie, abandoned.
-  NOT supported: player names/stats, super over, rain/DLS, penalty runs, retired batters, byes off a no ball, over-limits per bowler. Team names are "Team A/B".
+  SUPER OVER (user's choices 2026-12-02; config.knockout, set by admin.js from the stage: quarter_final / semi_final / final / old knockout;
+  locked once scoring started; migration 013 set it on older matches): a level KNOCKOUT match goes on with Super Over 1 at once, scored
+  ball by ball with the same ball / end_innings events (no new type). 1 over, 2 wickets (1 with 2 players); the team that batted second
+  bats first; a level Super Over -> another one with the order swapped, until a winner ("CSE won the 2nd Super Over (match tied 120-120)").
+  State: knockout, mainTied, superOver {number, inning, innings[2], target, need, ballsLeft, maxWickets} (the one being played, or the
+  last), superOvers [{number, innings[2] short}]; innings/inning/need stay the MAIN match; freeHit follows the innings being played.
+  Points data (result()) = main match runs. A level GROUP match stays "Match tied" (1 point each).
+  Abandoned KNOCKOUT match: `finish{data:{winner A|B, reason toss|college}}` is required ("Match abandoned. CSE won (toss)");
+  group: `finish` without data, "no result" (a winner is refused). Scorer page: red "MATCH TIED · SUPER OVER" banner, abandon box
+  (who goes through + Toss / College decision). Match page: MatchLogic.cricketLines.
+  NOT supported: player names/stats, rain/DLS, penalty runs, retired batters, byes off a no ball, over-limits per bowler. Team names are "Team A/B".
 - volleyball (settings in matches.config: bestOf 3|5, setPoints 25, decidingPoints 15, winBy 2; the best_of column is NOT used):
   actions `point{team A|B}` (value missing or 1), `finish{data:{winner A|B}}` (scorer ends the match early and must pick the winner), `undo`.
   State: setsA/B, pointsA/B, currentSet, isDeciding, target, winBy, bestOf, setsToWin, finishedSets, winner, ended ("normal"|"walkover"), resultText, status.
@@ -209,8 +219,8 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   (only new 2 MINUTES / RED CARD; goals flash the score).
   NOT supported: game clock, team timeouts (the countdown does not stop for them), 7-metre throws, "exclusion" (removed by the IHF in 2016), player lists.
 - frisbee (Ultimate Frisbee, college rules of 2026-12-01 + WFDF; Boys, Girls and Mix only; no migration: uses period_start, goal, end_period, break, remove, finish).
-  Settings in matches.config: cap (point cap, 1-25, default 9, typed in the admin form, locked once scoring started), players 7.
-  POINT CAP NOT DECIDED: the college rules say "cap 9" but their example (10-7 -> 11) goes past 9; user: "remind me later" (memory frisbee-engine).
+  Settings in matches.config: cap (point cap, 1-25, default 11, typed in the admin form, locked once scoring started), players 7.
+  POINT CAP 11: decided by the user on 2026-12-02 (fits the college example "10-7 at time up -> game to 11").
   Team inside data: `period_start{data:{period 1|2}}` (START 1st / 2nd HALF; goals, timeouts, HALF TIME / TIME UP need it), `goal{data:{team}}` (+1, no
   shirt; the first team to the target wins at once), `end_period{data:{period:1}}` = HALF TIME, `end_period{data:{period:2}}` = TIME UP (40 min):
   target = min(cap, highest score + 1), play goes on; a double press is refused. `break{data:{team}}` = TIMEOUT: 1 per team per half, 2-minute
@@ -221,7 +231,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   goal, timeout, time_up), removable, breakNow (half_time), resultText ("Team A won 9-6"). Points table: forA/forB = goals, win 2 / loss 0.
   Scorer page: START HALF, GOAL +1 / TIMEOUT under each team (GOAL locks 1.5 s; the winning goal asks; TIMEOUT asks, then "TIMEOUT used"), timeout
   countdown, HALF TIME and TIME UP ask (TIME UP says the new target), Fix a mistake, walkover.
-  Match page: MatchLogic.frisbeeLines ("1st half · game to 9", HALF TIME / TIME UP banner, "TIMEOUT: CSE · 1:23" every second while it runs,
+  Match page: MatchLogic.frisbeeLines ("1st half · game to 11", HALF TIME / TIME UP banner, "TIMEOUT: CSE · 1:23" every second while it runs,
   newest moments) and frisbeePop (GOAL! / TIMEOUT / TIME UP! / "CSE WIN 9-6!").
   NOT supported: game clock (no 40-minute timer), scorer / assist names, gender ratio, spirit scores, a "hard cap", WFDF half at half the points.
 - START MATCH (011): optional `start` event before the first entry, every sport except cricket (toss), football (KICK-OFF), handball (THROW-OFF), frisbee (START 1st HALF) and valorant/bgmi;

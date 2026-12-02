@@ -81,6 +81,23 @@ test("cricket toss: 'Waiting for the toss' first, then who won it; the right tea
   await expect(page.locator("#crToss")).toHaveText("ECE won the toss and chose to bowl");
   await expect(page.locator("#crBig")).toHaveText("CSE 4/0");
   await expect(page.locator("#crOvers")).toContainText("0.1 / 12 overs");
+  await expect(page.locator("#crSuper")).toBeHidden();
+});
+
+test("cricket Super Over (tied knockout): red banner, the Super Over innings and chase, earlier ones listed", async ({ page }) => {
+  await show(page, states.cricketSuperOver());
+  await expect(page.locator("#crSuper")).toHaveText("MATCH TIED · SUPER OVER 2");
+  await expect(page.locator("#crSuper")).toBeVisible();
+  await expect(page.locator("#crBig")).toHaveText("ECE 1/0");
+  await expect(page.locator("#crOvers")).toHaveText("0.0 / 1 over · 2 wickets end it");
+  await expect(page.locator("#crChase")).toHaveText("Target 5. Need 4 from 6 balls");
+  await expect(page.locator("#crFirst")).toHaveText("Match tied: CSE 6/0, ECE 6/0 · Super Over 1: ECE 4/0, CSE 4/0 · CSE batted: 4/0 (0.1 overs)");
+  await expect(page.locator("#crFree")).toBeVisible();
+  await expect(page.locator("#status")).toHaveText("LIVE");
+  // the banner is readable in the dark theme too (fixed colours, white on dark red)
+  await page.emulateMedia({ colorScheme: "dark" });
+  const colors = await page.locator("#crSuper").evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
+  expect(colors).toEqual(["rgb(255, 255, 255)", "rgb(187, 0, 0)"]);
 });
 
 test("360 px phone: long team names and big scores never scroll sideways", async ({ page }) => {

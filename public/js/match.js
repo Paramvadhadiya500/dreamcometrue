@@ -79,27 +79,17 @@ function resultText(s) {
 }
 
 function showCricket(s) {
-  const ci = s.innings[s.inning - 1];
-  const first = s.innings[0];
-  setNum("crBig", teamName(s, ci.battingTeam) + " " + ci.runs + "/" + ci.wickets);
-  $("crOvers").textContent = ci.overs + " / " + s.maxOvers + " overs · Run rate " + ci.runRate.toFixed(2);
-
-  let chase = "";
-  if (s.inning === 2 && s.status !== "finished") {
-    chase = "Target " + s.target + ". Need " + s.need + " from " + s.ballsLeft + " balls";
-    if (s.requiredRate !== null) chase += " (required rate " + s.requiredRate.toFixed(2) + ")";
-  }
-  $("crChase").textContent = chase;
-
-  $("crFirst").textContent = s.inning === 2
-    ? teamName(s, first.battingTeam) + " batted: " + first.runs + "/" + first.wickets + " (" + first.overs + " overs)"
-    : "";
-
-  $("crOver").textContent = ci.recent.join("  ");
+  // the lines come from MatchLogic.cricketLines (tested in test.js); a tied knockout match shows its Super Over
+  const L = MatchLogic.cricketLines(s);
+  $("crSuper").textContent = L.banner;
+  $("crSuper").hidden = !L.banner;
+  setNum("crBig", L.big);
+  $("crOvers").textContent = L.overs;
+  $("crChase").textContent = L.chase;
+  $("crFirst").textContent = L.first;
+  $("crOver").textContent = L.recent;
   $("crFree").hidden = !s.freeHit;
-  $("crExtras").textContent = "Extras: " + ci.extras.total +
-    " (wides " + ci.extras.wides + ", no balls " + ci.extras.noBalls +
-    ", byes " + ci.extras.byes + ", leg byes " + ci.extras.legByes + ")";
+  $("crExtras").textContent = L.extras;
 
   // the toss: "Waiting for the toss" before it, then who won it and what they chose
   $("crToss").textContent = MatchLogic.tossLine(s);

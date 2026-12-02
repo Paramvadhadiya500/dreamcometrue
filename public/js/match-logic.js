@@ -37,6 +37,13 @@
     var text;
     if (s.sport === "cricket" && s.needsToss) {
       text = A + " against " + B + ". Waiting for the toss.";
+    } else if (s.sport === "cricket" && s.superOver) {
+      // "Match tied. Super Over: ECE 8 for 1 after 0.4 overs. Need 3 from 2 balls."
+      var sup = s.superOver, si = sup.innings[sup.inning - 1];
+      text = "Match tied. Super Over" + (sup.number > 1 ? " " + sup.number : "") + ": " + teamName(s, si.battingTeam) + " " +
+        si.runs + " for " + si.wickets + " after " + si.overs + " overs.";
+      if (sup.inning === 2 && s.status !== "finished") text += " Need " + sup.need + " from " + sup.ballsLeft + " balls.";
+      if (s.freeHit) text += " Free hit.";
     } else if (s.sport === "cricket") {
       var ci = s.innings[s.inning - 1];
       text = teamName(s, ci.battingTeam) + " " + ci.runs + " for " + ci.wickets + " after " + ci.overs + " overs.";
@@ -129,6 +136,40 @@
     if (s.needsToss) return "Waiting for the toss";
     if (!s.toss) return "";
     return teamName(s, s.toss.winner) + " won the toss and chose to " + s.toss.choice;
+  }
+
+  // Cricket board lines. A tied knockout match shows its Super Over (the innings being played) instead of the match:
+  // { banner: "MATCH TIED · SUPER OVER 2" | "", big: "ECE 8/1", overs, chase, first (match tie + earlier Super Overs +
+  //   who batted), recent: "1  4  W", extras }.
+  function cricketLines(s) {
+    var so = s.superOver;
+    var ci = so ? so.innings[so.inning - 1] : s.innings[s.inning - 1];
+    var line = function (inn) { return teamName(s, inn.battingTeam) + " " + inn.runs + "/" + inn.wickets; };
+    var batted = function (inn) { return teamName(s, inn.battingTeam) + " batted: " + inn.runs + "/" + inn.wickets + " (" + inn.overs + " overs)"; };
+    var out = { banner: "", big: line(ci), overs: "", chase: "", first: "", recent: ci.recent.join("  "),
+      extras: "Extras: " + ci.extras.total + " (wides " + ci.extras.wides + ", no balls " + ci.extras.noBalls +
+        ", byes " + ci.extras.byes + ", leg byes " + ci.extras.legByes + ")" };
+    var live = s.status !== "finished";
+    if (so) {
+      out.banner = "MATCH TIED · SUPER OVER" + (so.number > 1 ? " " + so.number : "");
+      out.overs = ci.overs + " / 1 over · " + so.maxWickets + (so.maxWickets === 1 ? " wicket ends it" : " wickets end it");
+      if (so.inning === 2 && live) out.chase = "Target " + so.target + ". Need " + so.need + " from " + so.ballsLeft + " balls";
+      var lines = ["Match tied: " + line(s.innings[0]) + ", " + line(s.innings[1])];
+      var all = s.superOvers || [];
+      for (var i = 0; i < all.length - 1; i++) {
+        lines.push("Super Over " + all[i].number + ": " + line(all[i].innings[0]) + ", " + line(all[i].innings[1]));
+      }
+      if (so.inning === 2) lines.push(batted(so.innings[0]));
+      out.first = lines.join(" · ");
+    } else {
+      out.overs = ci.overs + " / " + s.maxOvers + " overs · Run rate " + ci.runRate.toFixed(2);
+      if (s.inning === 2 && live) {
+        out.chase = "Target " + s.target + ". Need " + s.need + " from " + s.ballsLeft + " balls";
+        if (s.requiredRate !== null) out.chase += " (required rate " + s.requiredRate.toFixed(2) + ")";
+      }
+      if (s.inning === 2) out.first = batted(s.innings[0]);
+    }
+    return out;
   }
 
   // Basketball board lines: the quarter being played now ("Quarter 2 (7 min)", null when finished)
@@ -502,7 +543,7 @@
   }
 
   var api = { streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
-    basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
+    cricketLines: cricketLines, basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop,
     badmintonLines: badmintonLines, handballLines: handballLines, handballPop: handballPop,
     frisbeeLines: frisbeeLines, frisbeePop: frisbeePop };

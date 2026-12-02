@@ -9,7 +9,26 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
-## 2026-12-02 - Cricket Super Over, part 2 of 3: scorer page
+## 2026-12-02 - Cricket Super Over, part 3 of 3: match page, admin hint, tests, docs
+- **What:** `public/js/match-logic.js`: new `cricketLines(s)` (board lines; a tied knockout match shows its Super Over:
+  banner "MATCH TIED · SUPER OVER 2", the Super Over innings, "0.3 / 1 over · 2 wickets end it", the chase, "Match tied: ... ·
+  Super Over 1: ... · ECE batted: ...") and a Super Over sentence for screen readers. `public/js/match.js` uses it;
+  `public/match.html` + `public/css/match.css`: the banner (`#crSuper`, white on dark red, readable in both themes).
+  `public/js/admin.js`: the cricket hint says "A tie goes to a Super Over" for quarter final / semi final / final.
+  Tests: `test.js` (cricketLines, sentences), `test-integration.js` case 9j (migration 013 from the stage, safe twice, a
+  match that has the key is not touched; tie -> Super Over -> winner through the real server; knockout abandon refused
+  without a winner, stored cleaned), new `e2e/cricket-super-over.spec.js` (admin makes a Semi Final, scorer phone ties it,
+  Super Over, win, student phone sees it live; knockout abandon box), `e2e/match-board.spec.js` + `e2e/match-states.js`
+  (Super Over state, dark theme colours), `e2e/admin.spec.js` (hint). Docs: `PROJECT_CONTEXT.md` (cricket Super Over,
+  frisbee cap 11, migration 013).
+- **Why:** part 3 of the Super Over plan (user's decisions 2026-12-02).
+- **Checked:** `node test.js`: All tests passed. `node test-integration.js`: All integration tests passed (9j included; migration
+  013 ran on the test database). `npx playwright test`: 88 passed. NOT checked: real phones (mock event, PRE_EVENT_TESTS test 5).
+- **Deploy (later, user, Ubuntu bash):** the usual order; `node migrate.js` must print "applied 013_cricket_knockout.sql";
+  then delete the Redis `state:*` keys (the cricket state shape changed). Deploy parts 1-3 together.
+- **Undo:** `git revert` the 3 Super Over commits. Migration 013 needs no undo (the old code ignores `config.knockout`).
+
+## 2026-12-02 - Cricket Super Over, part 2 of 3: scorer page (commit bd6c728)
 - **What:** `public/scorer.html`: in a tied knockout match the cricket view shows a red "MATCH TIED · SUPER OVER" banner
   ("SUPER OVER 2" for the next one), the Super Over innings (score, "0.3 / 1 over   2 wickets end it", the chase), and a line
   "Match tied: CSE 120/5, ECE 120/8 · Super Over 1: ... · ECE batted: ...". Same ball buttons. "Abandon match" in a knockout

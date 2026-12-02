@@ -784,6 +784,57 @@ test("9i. frisbee: no migration needed (break = timeout), START 1ST HALF, timeou
   assert.deepStrictEqual([a.state.status, a.state.winner, a.state.resultText], ["finished", "B", "Team B won 2-1"]);
 });
 
+test("9j. cricket Super Over: migration 013 sets knockout from the stage (safe twice); tie -> Super Over -> winner; knockout abandon", async () => {
+  const fs = require("fs"), path = require("path");
+  const sql = fs.readFileSync(path.join(__dirname, "migrations", "013_cricket_knockout.sql"), "utf8");
+  const old = { overs: 1, players: 4, firstBatting: "A", freeHit: true };       // a match made before the Super Over
+  const ko = "it-" + RUN + "-crko", grp = "it-" + RUN + "-crgr", done = "it-" + RUN + "-crset", ab = "it-" + RUN + "-crab";
+  const ids = [ko, grp, done, ab];
+  try {
+    await pool.query("INSERT INTO matches (id, name, sport, config, stage) VALUES ($1, 'it ko', 'cricket', $2, 'semi_final')", [ko, JSON.stringify(old)]);
+    await pool.query("INSERT INTO matches (id, name, sport, config, stage) VALUES ($1, 'it grp', 'cricket', $2, 'group')", [grp, JSON.stringify(old)]);
+    await pool.query("INSERT INTO matches (id, name, sport, config, stage) VALUES ($1, 'it set', 'cricket', $2, 'final')",
+      [done, JSON.stringify({ ...old, knockout: false })]);                       // already has the key: not touched
+    await pool.query("INSERT INTO matches (id, name, sport, config, stage) VALUES ($1, 'it ab', 'cricket', $2, 'final')",
+      [ab, JSON.stringify({ ...old, knockout: true })]);
+    await pool.query(sql);
+    await pool.query(sql);                                                        // safe to run twice
+    const cfg = async (id) => (await pool.query("SELECT config FROM matches WHERE id = $1", [id])).rows[0].config;
+    assert.deepStrictEqual(await cfg(ko), { ...old, knockout: true }, "semi final -> knockout");
+    assert.deepStrictEqual(await cfg(grp), { ...old, knockout: false }, "group -> no knockout");
+    assert.deepStrictEqual(await cfg(done), { ...old, knockout: false }, "a match that has the key keeps it");
+
+    // the server: a tied semi final goes to a Super Over and ends with a winner
+    for (const id of [ko, ab]) await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ('it_scorer1', $1)", [id]);
+    const s1 = await scorer("it_scorer1");
+    const send = (match, type, data) => act(s1, match, { id: newId(), type, ...(data ? { data } : {}) });
+    const ok = (a, what) => assert.strictEqual(a.ok, true, what + ": " + JSON.stringify(a));
+    ok(await send(ko, "toss", { winner: "A", choice: "bat" }), "toss");
+    let a;
+    for (let i = 0; i < 12; i++) { a = await send(ko, "ball", { runs: 1, extra: null }); ok(a, "ball " + i); }
+    assert.deepStrictEqual([a.state.status, a.state.mainTied, a.state.superOver.number, a.state.superOver.innings[0].battingTeam],
+      ["live", true, 1, "B"], "tied: Super Over, the team that batted second bats first");
+    ok(await send(ko, "ball", { runs: 2, extra: null }), "super over ball");
+    ok(await send(ko, "end_innings"), "end super over innings");
+    a = await send(ko, "ball", { runs: 4, extra: null });
+    assert.deepStrictEqual([a.state.status, a.state.winner, a.state.resultText], ["finished", "A", "Team A won the Super Over (match tied 6-6)"]);
+
+    // abandoned knockout match: refused without a winner; stored with the cleaned winner + reason
+    a = await send(ab, "finish");
+    assert.deepStrictEqual([a.ok, a.error], [false, "knockout match: choose the winner and the reason (toss or college decision)"]);
+    a = await send(ab, "finish", { winner: "B", reason: "toss", junk: 1 });
+    assert.deepStrictEqual([a.ok, a.state.winner, a.state.resultText], [true, "B", "Match abandoned. Team B won (toss)"]);
+    const stored = await pool.query("SELECT data FROM events WHERE match_id = $1", [ab]);
+    assert.deepStrictEqual(stored.rows.map((r) => r.data), [{ winner: "B", reason: "toss" }], "cleaned: junk dropped");
+  } finally {
+    for (const id of ids) {
+      await pool.query("DELETE FROM events WHERE match_id = $1", [id]);
+      await pool.query("DELETE FROM match_scorers WHERE match_id = $1", [id]);
+      await pool.query("DELETE FROM matches WHERE id = $1", [id]);
+    }
+  }
+});
+
 async function main() {
   const watchdog = setTimeout(() => { console.error("FAIL: integration tests took over 3 minutes"); finish(1); }, 180000);
 

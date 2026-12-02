@@ -33,6 +33,12 @@ const states = {
   cricketBeforeToss: () => stateFor("cricket", [], { config: { overs: 12, players: 11 } }),
   cricketAfterToss: () => stateFor("cricket", [{ type: "toss", data: { winner: "B", choice: "bowl" } }, ball(4)],
     { config: { overs: 12, players: 11 } }),                                                 // ECE won, bowls: CSE bats
+  // knockout match tied 6-6 (1 over); Super Over 1 level 4-4; Super Over 2: CSE 4, ECE chasing 1/0 with a free hit
+  cricketSuperOver: () => stateFor("cricket", [
+    { type: "toss", data: { winner: "A", choice: "bat" } }, ...Array(12).fill(0).map(() => ball(1)),
+    ball(4), { type: "end_innings" }, ball(4), { type: "end_innings" },
+    ball(4), { type: "end_innings" }, ball(0, "noball"),
+  ], { config: { overs: 1, players: 4, firstBatting: "A", freeHit: true, knockout: true } }),
 };
 
 async function showState(page, state) {

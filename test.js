@@ -1682,6 +1682,31 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(tossLine(st("cricket", [bl(4)], crCfg)), "", "old match without a toss: no line");
   assert.strictEqual(tossLine({ ...st("cricket", [tossB], crCfg), teamA: "", teamB: "" }), "Team B won the toss and chose to bowl");
 
+  // cricket board lines (match page) and the Super Over of a tied knockout match
+  const { cricketLines } = require("./public/js/match-logic");
+  let crL = cricketLines(st("cricket", [tossB, bl(4), bl(1, "wide")], crCfg));
+  assert.deepStrictEqual(crL, { banner: "", big: "CSE 6/0", overs: "0.1 / 2 overs · Run rate 36.00", chase: "", first: "", recent: "4  Wd+1",
+    extras: "Extras: 2 (wides 2, no balls 0, byes 0, leg byes 0)" });
+  crL = cricketLines(st("cricket", [tossB, bl(4), { type: "end_innings" }, bl(1)], crCfg));
+  assert.deepStrictEqual([crL.big, crL.chase, crL.first], ["ECE 1/0", "Target 5. Need 4 from 11 balls (required rate 2.18)", "CSE batted: 4/0 (0.1 overs)"]);
+  const koCfg = { config: { overs: 1, players: 4, firstBatting: "A", freeHit: true, knockout: true } };
+  const koTie = [{ type: "toss", data: { winner: "A", choice: "bat" } }, ...[1, 1, 1, 1, 1, 1].map((r) => bl(r)), ...[1, 1, 1, 1, 1, 1].map((r) => bl(r))];
+  crL = cricketLines(st("cricket", koTie, koCfg));
+  assert.deepStrictEqual(crL, { banner: "MATCH TIED · SUPER OVER", big: "ECE 0/0", overs: "0.0 / 1 over · 2 wickets end it", chase: "",
+    first: "Match tied: CSE 6/0, ECE 6/0", recent: "", extras: "Extras: 0 (wides 0, no balls 0, byes 0, leg byes 0)" });
+  assert.strictEqual(scoreSentence(st("cricket", koTie, koCfg)), "Match tied. Super Over: ECE 0 for 0 after 0.0 overs.");
+  const koChase = [...koTie, bl(4), { type: "end_innings" }, bl(1), bl(1, "noball")];
+  crL = cricketLines(st("cricket", koChase, koCfg));
+  assert.deepStrictEqual([crL.big, crL.overs, crL.chase, crL.first, crL.recent], ["CSE 3/0", "0.1 / 1 over · 2 wickets end it",
+    "Target 5. Need 2 from 5 balls", "Match tied: CSE 6/0, ECE 6/0 · ECE batted: 4/0 (0.1 overs)", "1  Nb+1"]);
+  assert.strictEqual(scoreSentence(st("cricket", koChase, koCfg)), "Match tied. Super Over: CSE 3 for 0 after 0.1 overs. Need 2 from 5 balls. Free hit.");
+  const koSo2 = [...koTie, bl(4), { type: "end_innings" }, bl(4), { type: "end_innings" }, bl(2)];
+  crL = cricketLines(st("cricket", koSo2, koCfg));
+  assert.deepStrictEqual([crL.banner, crL.big, crL.first], ["MATCH TIED · SUPER OVER 2", "CSE 2/0", "Match tied: CSE 6/0, ECE 6/0 · Super Over 1: ECE 4/0, CSE 4/0"]);
+  assert.strictEqual(scoreSentence(st("cricket", koSo2, koCfg)), "Match tied. Super Over 2: CSE 2 for 0 after 0.1 overs.");
+  crL = cricketLines(st("cricket", [...koTie, bl(4), { type: "end_innings" }, bl(6)], koCfg));
+  assert.deepStrictEqual([crL.banner, crL.chase], ["MATCH TIED · SUPER OVER", ""], "finished: no chase line");
+
   // the throttle, with a fake clock: at most one sentence per 8 s, the newest wins
   let clock = 0, timers = [];
   const said = [];
