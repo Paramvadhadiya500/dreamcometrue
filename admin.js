@@ -188,8 +188,8 @@ function parseMatch(body) {
     // knockout from the stage: a level knockout match needs a tie-break winner, a level group match is a draw.
     config = { halfMinutes: handball.collegeHalfMinutes(), players: 7, knockout: handball.isKnockoutStage(stage) };
   } else if (sport === "frisbee") {
-    // college rule: 7 per side; the admin picks only the point cap (default 9; the college rule is not clear yet:
-    // "cap 9" but its example goes to 11). 40 minutes / half at 20 are only shown on the pages (no clock).
+    // college rule: 7 per side; the admin picks only the point cap (default 11, decided by the user 2026-12-02).
+    // 40 minutes / half at 20 are only shown on the pages (no clock).
     const c = body.config && typeof body.config === "object" && !Array.isArray(body.config) ? body.config : {};
     const d = frisbee.normalizeConfig({});
     config = { cap: c.cap === undefined || c.cap === null || c.cap === "" ? d.cap : Number(c.cap), players: d.players };

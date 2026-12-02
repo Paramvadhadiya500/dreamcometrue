@@ -1,12 +1,12 @@
 // Ultimate Frisbee rules engine (college rules of 2026-12-01 + WFDF). Goals, halves, time up, timeouts.
 // Pure functions: the same events always give the same result. No sockets, no database.
 //
-// College format: 7 per side, 40 minutes, half time at 20 minutes, point cap 9, 1 timeout (2 min) per team per half.
+// College format: 7 per side, 40 minutes, half time at 20 minutes, point cap 11, 1 timeout (2 min) per team per half.
 // When the 40 minutes are up: finish the point, then the target becomes the highest score + 1.
 // The minutes are only SHOWN: the app has no game clock. The scorer presses the buttons when the referee calls it.
 //
-// POINT CAP NOT DECIDED (user 2026-12-01: "remind me later"): the rules say 9, but their example (10-7 -> 11) goes past 9.
-// So the cap is a match setting (default 9) the admin can change before scoring starts.
+// POINT CAP: 11 (decided by the user 2026-12-02; it fits the college example "10-7 at time up -> game to 11").
+// The cap is a match setting (default 11) the admin can still change before scoring starts.
 //
 // Events this engine understands (undo is handled by the server before events reach here). The team is inside data.
 //   period_start data = { period: 1|2 }: START of that half. Goals, timeouts and HALF TIME / TIME UP need a half being played.
@@ -24,7 +24,7 @@ const HIGHLIGHTS = 10;
 const CAP_MAX = 25;
 const TIMEOUT_MS = 2 * 60 * 1000;
 const TIMEOUTS_PER_HALF = 1;
-const DEFAULT_CONFIG = { cap: 9, players: 7 };
+const DEFAULT_CONFIG = { cap: 11, players: 7 };
 const PERIOD_NAMES = ["1st half", "2nd half"];
 
 const isTeam = (t) => t === "A" || t === "B";

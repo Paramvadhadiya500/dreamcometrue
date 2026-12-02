@@ -10,7 +10,7 @@
 //   node add-match.js --id tw-1 --name "Tug of War: I vs J" --sport tug_of_war --scorer neha   (always best of 3 pulls)
 //   node add-match.js --id bd-1 --name "Badminton: Rahul vs Amit" --sport badminton --scorer neha (best of 3 games to 15)
 //   node add-match.js --id hb-1 --name "Handball: K vs L" --sport handball --scorer neha   (2 x 15 min, group match)
-//   node add-match.js --id fr-1 --name "Frisbee: M vs N" --sport frisbee --scorer neha     (point cap 9)
+//   node add-match.js --id fr-1 --name "Frisbee: M vs N" --sport frisbee --scorer neha     (point cap 11)
 // Cricket options: --overs (1-50, default 10)  --players (2-11, default 11)
 //                  --first A|B (who bats first, default A)  --freehit true|false (default true)
 const pool = require("./db");
@@ -75,7 +75,7 @@ async function main() {
   } else if (a.sport === "handball") {
     config = handball.normalizeConfig({});          // college rule: 2 x 15 min, 7 on court, group match (draw allowed)
   } else if (a.sport === "frisbee") {
-    config = frisbee.normalizeConfig({});           // point cap 9, 7 per side (change the cap in the admin panel)
+    config = frisbee.normalizeConfig({});           // point cap 11, 7 per side (change the cap in the admin panel)
   }
 
   if (a.scorer) {

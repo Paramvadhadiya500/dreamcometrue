@@ -27,7 +27,7 @@ test("frisbee: admin creates it (cap 3); scorer on a 360 px phone: goals, timeou
     await admin.getByRole("button", { name: "+ New match" }).click();
     await admin.locator("#fSport").selectOption("frisbee");
     await expect(admin.locator("#frGroup")).toContainText("7 players per side, 40 minutes, half time at 20 minutes");
-    await expect(admin.locator("#fFrCap")).toHaveValue("9");
+    await expect(admin.locator("#fFrCap")).toHaveValue("11");
     await admin.locator("#fComp").fill("E2E Frisbee " + RUN);
     await admin.locator("#fTeamA").fill(A);
     await admin.locator("#fTeamB").fill(B);
@@ -38,7 +38,7 @@ test("frisbee: admin creates it (cap 3); scorer on a 360 px phone: goals, timeou
     await admin.getByRole("button", { name: "Save" }).click();
     await expect(admin.locator("#fErr")).toContainText("frisbee is only for Boys, Girls and Mix");
     await admin.locator("#fCat").selectOption("mix");
-    await expect(admin.locator("#frHint")).toHaveText("College rule: point cap 9");
+    await expect(admin.locator("#frHint")).toHaveText("College rule: point cap 11");
     await admin.locator("#fFrCap").fill("3");
     const saved = admin.waitForResponse((r) => r.url().endsWith("/api/admin/matches") && r.request().method() === "POST");
     await admin.getByRole("button", { name: "Save" }).click();

@@ -28,7 +28,8 @@ module.exports = function testFrisbee() {
       return timed ? { seq: i + 1, ...rest, created_at: new Date(T0 + sec * 1000) } : { seq: i + 1, ...rest };
     });
   };
-  const CFG = { cap: 9, players: 7 };
+  const CFG = { cap: 9, players: 7 };              // most tests use cap 9 (an admin can still choose it)
+  const DEFAULT = { cap: 11, players: 7 };         // the college rule (user 2026-12-02)
   const run = (events, config = CFG, timed = true) => fr.compute(effectivePoints(rows(events, timed)), { config });
   const check = (events, action, config = CFG) => fr.validate(action, run(events, config));
   const score = (s) => [s.scoreA, s.scoreB];
@@ -37,9 +38,10 @@ module.exports = function testFrisbee() {
   // ---- settings ----
   assert.strictEqual(fr.checkConfig(CFG), null);
   assert.ok(fr.checkConfig({ ...CFG, cap: 0 }) && fr.checkConfig({ ...CFG, cap: 26 }) && fr.checkConfig({ ...CFG, cap: "9" }));
-  assert.deepStrictEqual(fr.normalizeConfig(null), CFG);
+  assert.deepStrictEqual(fr.normalizeConfig(null), DEFAULT, "default cap is 11");
+  assert.deepStrictEqual(fr.normalizeConfig({}), DEFAULT);
   assert.deepStrictEqual(fr.normalizeConfig({ cap: 13 }), { cap: 13, players: 7 });
-  assert.deepStrictEqual(fr.normalizeConfig({ cap: 99 }), CFG, "bad settings -> defaults");
+  assert.deepStrictEqual(fr.normalizeConfig({ cap: 99 }), DEFAULT, "bad settings -> defaults");
   assert.strictEqual(startProblem("frisbee", []), "press START 1ST HALF to start", "no START MATCH: START 1ST HALF does that job");
 
   // ---- a fresh match ----
@@ -96,6 +98,19 @@ module.exports = function testFrisbee() {
   assert.deepStrictEqual([s.target, s.status], [9, "live"], "8-0 at time up: still 9 (never above the cap)");
   s = run([...h2, END(2), undo]);
   assert.deepStrictEqual([s.timeUp, s.target], [false, 9], "UNDO takes TIME UP back");
+
+  // ---- the college rule: cap 11 (default settings) ----
+  s = run([ST(1), ...goals("A", 5), END(1), ST(2), ...goals("A", 5)], DEFAULT);
+  assert.deepStrictEqual([score(s), s.target, s.status], [[10, 0], 11, "live"], "10 is not enough with cap 11");
+  s = run([ST(1), ...goals("A", 5), END(1), ST(2), ...goals("A", 6)], DEFAULT);
+  assert.deepStrictEqual([s.winner, s.resultText], ["A", "Team A won 11-0"], "first to 11 wins");
+  const ex = [ST(1), ...goals("A", 5), ...goals("B", 4), END(1), ST(2), ...goals("A", 5), ...goals("B", 3)];   // 10-7
+  s = run([...ex, END(2)], DEFAULT);
+  assert.deepStrictEqual([score(s), s.target, s.status], [[10, 7], 11, "live"], "college example: 10-7 at time up -> game to 11");
+  s = run([...ex, END(2), G("A")], DEFAULT);
+  assert.deepStrictEqual([s.winner, s.resultText], ["A", "Team A won 11-7"]);
+  s = fr.compute([], {});
+  assert.strictEqual(s.target, 11, "a match saved without settings plays to 11");
 
   // ---- timeouts: 1 per team per half, 2-minute countdown ----
   s = run([at(0, ST(1)), at(60, TOUT("A")), at(100, TOUT("B"))]);

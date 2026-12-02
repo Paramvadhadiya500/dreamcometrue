@@ -1977,9 +1977,11 @@ const { createQueue } = require("./public/queue");
   for (const category of ["male_faculty", "female_faculty", "mix"]) {
     assert.match(problem(hbBody({ category })), /handball is only for Boys and Girls/);
   }
-  // frisbee: Boys, Girls and Mix; the admin picks the point cap (default 9), 7 per side
+  // frisbee: Boys, Girls and Mix; the admin picks the point cap (default 11, the college rule), 7 per side
   const frBody = (o) => ({ sport: "frisbee", teamA: "CSE", teamB: "ME", category: "mix", stage: "group", ...o });
-  assert.deepStrictEqual(parseMatch(frBody({})).config, { cap: 9, players: 7 });
+  assert.deepStrictEqual(parseMatch(frBody({})).config, { cap: 11, players: 7 });
+  assert.deepStrictEqual(parseMatch(frBody({ config: { cap: "" } })).config, { cap: 11, players: 7 }, "empty box -> 11");
+  assert.deepStrictEqual(parseMatch(frBody({ config: { cap: 9 } })).config, { cap: 9, players: 7 }, "the admin can still choose 9");
   assert.deepStrictEqual(parseMatch(frBody({ category: "boys", config: { cap: 13, players: 3 } })).config, { cap: 13, players: 7 });
   assert.deepStrictEqual(parseMatch(frBody({ category: "girls", config: { cap: "11" } })).config, { cap: 11, players: 7 }, "a number typed in the form");
   assert.match(problem(frBody({ config: { cap: 0 } })), /point cap must be a whole number from 1 to 25/);

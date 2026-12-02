@@ -266,7 +266,7 @@ function showHandballHint() {
 function showFrisbeeHint() {
   const cat = $("fCat").value;
   const warn = !!cat && cat !== "boys" && cat !== "girls" && cat !== "mix";
-  $("frHint").textContent = warn ? "Frisbee is only for Student Boys, Student Girls and Mix" : "College rule: point cap 9";
+  $("frHint").textContent = warn ? "Frisbee is only for Student Boys, Student Girls and Mix" : "College rule: point cap 11";
   $("frHint").className = warn ? "small warn" : "small";
 }
 
@@ -337,7 +337,7 @@ function openForm(m) {
   $("fFree").value = String(c.freeHit);
   $("fBest").value = String(m ? m.bestOf : 3);
   $("fVbBest").value = String(m && m.sport === "volleyball" ? m.config.bestOf : 3);
-  $("fFrCap").value = String(m && m.sport === "frisbee" ? m.config.cap : 9);
+  $("fFrCap").value = String(m && m.sport === "frisbee" ? m.config.cap : 11);
   sportChanged();
 
   const locked = !!(m && m.events > 0);

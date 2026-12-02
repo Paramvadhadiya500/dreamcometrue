@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-02 - Frisbee: point cap 11 (college rule decided)
+- **What:** the default Frisbee point cap is now 11 (was 9): `engines/frisbee.js` (`DEFAULT_CONFIG`, comments),
+  `public/admin.html` (box value), `public/js/admin.js` (new-match value, hint "College rule: point cap 11"),
+  comments in `admin.js` and `add-match.js`. Tests: `test-frisbee.js` (default 11, first to 11 wins, college example
+  10-7 at time up -> game to 11, a match without settings plays to 11), `test.js` (server default 11, empty box -> 11,
+  9 still allowed), `e2e/scorer-frisbee.spec.js` (form shows 11 and the new hint). The admin can still change the cap
+  before scoring starts. No migration.
+- **Why:** the user decided the cap is 11. The college example "10-7 at time up -> game ends at 11" now fits the rule.
+- **Checked:** `node test.js`: All tests passed. NOT run: integration tests and the e2e browser tests (need Docker).
+  Matches already saved keep their stored cap (for example 9); the admin can edit it only before scoring starts.
+- **Undo:** `git revert <this commit>`. No migration to undo.
+
 ## 2026-12-01 - Deployed efa0888 on the server (by hand): Ultimate Frisbee
 - **What:** on the server: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose run --rm app node migrate.js`
   (nothing new: Frisbee has no migration), `docker compose up -d`. No Redis flush (new sport).
