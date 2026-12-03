@@ -248,10 +248,16 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Home card: LIVE + "Watch live on YouTube". Match page: only a "Watch live on YouTube" button (opens YouTube; no embed, CSP unchanged).
   Every scoring action is refused ("no scoring for this sport: it is a live stream only"). add-match.js refuses them (use the admin panel).
 - State of every sport also has: sport, matchId, name, version, status ("live"|"finished"), winner, started.
+- Team players (014, user's choices 2026-12-03): names only, NO stats. NOT in the score state and NOT an event:
+  stored on the match (matches.players, players_version). Scorer page box (typed, one per line, shirt optional, max 30
+  per team, no lock), saved with PUT /api/match/:id/players (version check -> 409). Students get the list with
+  /api/match/:id (+ playersVersion), then live with socket "players:update" { matchId, players, version }; match page
+  "Teams" card (MatchLogic.teamsLines), re-asked after a reconnect. None for badminton / valorant / bgmi.
+  Not supported: player stats (batting, bowling, raids, scorers by name), a player database across matches.
 
 ## 7. Database (PostgreSQL, database `livescore`, user `livescore`)
 - users(username PK, password_hash, role admin|scorer, active)
-- matches(id PK, name, best_of, sport, config jsonb, team_a, team_b, competition, category (''|boys|girls|male_faculty|female_faculty|mix), stage group|quarter_final|semi_final|final|knockout (old), venue, start_time timestamptz, created_at, stream_url ('' except valorant/bgmi))
+- matches(id PK, name, best_of, sport, config jsonb, team_a, team_b, competition, category (''|boys|girls|male_faculty|female_faculty|mix), stage group|quarter_final|semi_final|final|knockout (old), venue, start_time timestamptz, created_at, stream_url ('' except valorant/bgmi), players jsonb {"A":[{shirt,name}],"B":[...]}, players_version int (014))
 - match_scorers(username, match_id)  PK(both)
 - events(seq bigserial PK, id unique, match_id, type, team, value, data jsonb, by_user, created_at)
   type in: point, undo, finish, ball, end_innings, toss, end_period, raid, court, break, raid_start,

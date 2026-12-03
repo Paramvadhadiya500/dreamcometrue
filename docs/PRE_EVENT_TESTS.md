@@ -97,9 +97,22 @@ People: 3-5 friends as scorers (their own phones), 2-3 as students, you as admin
    UNDO / "Fix a mistake", ending a period/half/innings.
 5. Admin renames a team while students watch.
 6. Students check: the score changes within a few seconds, the popups and history are right, no duplicates.
+7. Team players (added 2026-12-03): in 2 matches, the scorer types both teams before START (one with shirt numbers,
+   one without), saves, then changes one name DURING the match. Also: type, turn Wi-Fi off, tap SAVE PLAYERS (must say
+   "NOT saved: no network", text kept), Wi-Fi on, save again. Two scorers on the same match: the second save must be
+   refused with "Load the saved list". Students' match pages: the "Teams" card appears and changes without a reload.
 
 Pass: every tap appears exactly once and in order; offline taps arrive after Wi-Fi is back; no login blocked (HTTP 429);
-the rename shows on the students' phones. Write down anything confusing for a volunteer.
+the rename shows on the students' phones; the players show on the students' phones and typing them never slowed
+or blocked a score tap. Write down anything confusing for a volunteer.
+
+What to tell scorers about team players (short):
+- Before the match: open your match, type each team in its box, one player per line. A shirt number first is
+  optional ("7 Rahul Sharma"). At most 30 per team. Tap SAVE PLAYERS and wait for "Saved ✓".
+- Students see these names, so check the spelling. Full names are fine.
+- Team changed? Fix it any time, even during the match ("Team players ... Tap to edit"), and save again.
+- "NOT saved": read the reason, fix it, save again. Your typing is kept. Score taps always work, saved or not.
+- No time to type? Skip it. The match works without names (the admin can type them later from the scorer page).
 Older rehearsal list: `git show 84620c3^:LESSON_12.md` (section 10).
 
 ---

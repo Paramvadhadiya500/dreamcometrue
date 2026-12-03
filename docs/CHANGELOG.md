@@ -9,6 +9,15 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - Team players, part 4 of 4: docs (scorer notes, mock-event check)
+- **What:** `docs/PRE_EVENT_TESTS.md` test 5: new step 7 (type players in 2 matches, change one during the match,
+  Wi-Fi off while saving, two scorers on one match, students see the card live), a pass condition, and short
+  "what to tell scorers" notes. `PROJECT_CONTEXT.md`: team players in section 6 (how it works, what is NOT supported)
+  and the two new columns in section 7.
+- **Why:** last part of the team players plan (user, 2026-12-03): volunteers need the steps, and the mock event must try it.
+- **Checked:** docs only; `node test.js` -> All tests passed (nothing else changed).
+- **Undo:** `git revert <this commit>`.
+
 ## 2026-12-03 - Team players, part 3 of 4: "Teams" section on the match page (students)
 - **What:**
   - `public/match.html` + `public/css/match.css`: a "Teams" card under the score card: each team's name, then its
