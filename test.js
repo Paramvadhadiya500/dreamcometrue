@@ -1971,9 +1971,10 @@ const { createQueue } = require("./public/queue");
 // ---------- student home page: sport circles, categories, address (UI redesign Dec 2026) ----------
 {
   const H = require("./public/js/home-logic");
-  // the fixed list: the 14 sports of the design + Frisbee, Valorant, BGMI (user decision 2026-12-02)
+  // the fixed list: the 14 sports of the design + Frisbee, Valorant, BGMI (user decision 2026-12-02),
+  // minus Athletics, Throwball, Table Football (removed 2026-12-03: not played at this event)
   assert.deepStrictEqual(H.SPORTS.map((s) => s.name), ["Cricket", "Football", "Kabaddi", "Volleyball", "Basketball",
-    "Badminton", "Table Tennis", "Chess", "Athletics", "Handball", "Throwball", "Kho-Kho", "Tug of War", "Table Football",
+    "Badminton", "Table Tennis", "Chess", "Handball", "Kho-Kho", "Tug of War",
     "Frisbee", "Valorant", "BGMI"]);
   assert.strictEqual(new Set(H.SPORTS.map((s) => s.slug)).size, H.SPORTS.length, "no slug twice");
 
@@ -1989,9 +1990,10 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(so("simple", "Chess (Mix)"), "chess");
   assert.strictEqual(so("simple", "kho kho (Girls)"), "kho-kho");
   assert.strictEqual(so("simple", "KHO-KHO"), "kho-kho");
-  assert.strictEqual(so("simple", "Table Football (Boys)"), "table-football", "not Football");
-  assert.strictEqual(so("simple", "Athletics 100m (Boys)"), "athletics");
-  assert.strictEqual(so("simple", "Throwball"), "throwball");
+  // removed sports: their matches are not lost, they land in "Other" (Table Football is NOT Football)
+  assert.strictEqual(so("simple", "Table Football (Boys)"), "other", "not Football");
+  assert.strictEqual(so("simple", "Athletics 100m (Boys)"), "other");
+  assert.strictEqual(so("simple", "Throwball"), "other");
   assert.strictEqual(so("simple", "Football"), "football", "an Other-sport match named Football goes to Football");
   assert.strictEqual(so("simple", "Carrom (Mix)"), "other", "no circle for it: Other");
   assert.strictEqual(so("simple", "My Chess"), "other", "only the START of the name counts");

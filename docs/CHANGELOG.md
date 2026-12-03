@@ -9,6 +9,15 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - Home page: Athletics, Throwball, Table Football circles removed (frontend only)
+- **What:** `public/js/home-logic.js`: the three sports are out of the fixed circle list (14 circles now, plus "Other"
+  when needed). `public/js/home.js`: their icons removed (the runner drawing stays, Kho-Kho uses it).
+  `test.js`: the list test and the name tests updated.
+- **Why:** user: these games are not played at this event, so they should not show on the home page.
+- **Checked:** `node test.js` -> All tests passed; `node --check` on both files. NOT tested: the page in a browser, e2e tests.
+- **Notes:** a match made as "Other sport" named e.g. "Athletics ..." is not lost: it shows in the "Other" circle.
+- **Undo:** `git revert <this commit>`.
+
 ## 2026-12-03 - Volleyball: college rule from the stage (3rd set to 25, or 15 in semi final / final), best of 5 removed
 - **What:**
   - `engines/volleyball.js`: new `collegeDecidingPoints(stage)` and `collegeConfig(stage)`. Every match: best of 3,

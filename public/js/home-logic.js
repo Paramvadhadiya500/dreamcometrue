@@ -48,8 +48,9 @@
 
   // ---------- sports on the home page (one circle each) ----------
   // The fixed list (order of the circles). `keys` = the sport values in the database that belong to it.
-  // Chess, Athletics, Throwball, Kho-Kho, Table Football have no scoring of their own: the admin makes them
-  // as "Other sport" (sport "simple") and types the name in the Competition box (see sportOf).
+  // Chess and Kho-Kho have no scoring of their own: the admin makes them as "Other sport" (sport "simple")
+  // and types the name in the Competition box (see sportOf). Athletics, Throwball and Table Football were
+  // removed 2026-12-03 (user: not played at this event); a match with such a name lands in "Other".
   var SPORTS = [
     { slug: "cricket", name: "Cricket", keys: ["cricket"] },
     { slug: "football", name: "Football", keys: ["football"] },
@@ -59,12 +60,9 @@
     { slug: "badminton", name: "Badminton", keys: ["badminton"] },
     { slug: "table-tennis", name: "Table Tennis", keys: ["table_tennis"] },
     { slug: "chess", name: "Chess", keys: [] },
-    { slug: "athletics", name: "Athletics", keys: [] },
     { slug: "handball", name: "Handball", keys: ["handball"] },
-    { slug: "throwball", name: "Throwball", keys: [] },
     { slug: "kho-kho", name: "Kho-Kho", keys: [] },
     { slug: "tug-of-war", name: "Tug of War", keys: ["tug_of_war"] },
-    { slug: "table-football", name: "Table Football", keys: [] },
     { slug: "frisbee", name: "Frisbee", keys: ["frisbee"] },
     { slug: "valorant", name: "Valorant", keys: ["valorant"] },
     { slug: "bgmi", name: "BGMI", keys: ["bgmi"] },
