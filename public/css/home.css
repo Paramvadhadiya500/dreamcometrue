@@ -72,17 +72,25 @@ a.sport.haslive { border-color: var(--live-soft); }          /* a faint red line
 .sbox { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: var(--tab-bg); }
 .sicon { width: 26px; height: 26px; color: var(--icon); }
 .stext { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.sname { font-weight: 700; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+/* A name is NEVER cut inside a word ("Basketba / ll" on a 360 px phone, user 2026-12-03): the size follows the phone
+   width (clamp) and the icon box shrinks on narrow phones (below), so the longest one-word names ("Basketball",
+   "Volleyball", "Badminton") fit on one line from 320 px up. Two words ("Table Tennis") wrap at the space. */
+.sname { font-weight: 700; font-size: clamp(14px, 4vw, 16px); line-height: 1.2; overflow-wrap: normal; word-break: normal; }
 .scount { font-size: 14px; color: var(--text-muted); line-height: 1.35; }
 .badge.corner { position: absolute; top: -9px; right: 14px; }
 /* very small phones (320 px): a bit smaller */
+/* phones under 420 px (most Android phones are 360-412 px): a smaller icon box leaves the name more room */
+@media (max-width: 419px) {
+  a.sport { gap: 8px; padding: 12px 9px 10px; }
+  .sbox { width: 40px; height: 40px; border-radius: 10px; }
+  .sicon { width: 22px; height: 22px; }
+}
 @media (max-width: 359px) {
   .hero-art { display: none; }       /* the runner would sit on the title "College Sports Month" */
   .view-home main { gap: 14px 10px; padding: 6px 12px 36px; }
-  a.sport { gap: 8px; padding: 12px 8px 10px; }
-  .sbox { width: 40px; height: 40px; }
-  .sicon { width: 22px; height: 22px; }
-  .sname { font-size: 15px; }
+  a.sport { gap: 7px; padding: 12px 7px 10px; }
+  .sbox { width: 34px; height: 34px; border-radius: 9px; }
+  .sicon { width: 20px; height: 20px; }
   .scount { font-size: 13px; }
 }
 

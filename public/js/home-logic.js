@@ -104,7 +104,7 @@
     return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
   }
 
-  // Per sport card: live matches, matches on today's date, all matches:
+  // Per sport card: live matches, today's matches (on today's date, or live now), all matches:
   // { cricket: { live: 1, today: 4, total: 8 }, ... } (every sport, also 0 / 0 / 0). now: ms (the phone's clock).
   function sportCounts(matches, now) {
     var out = {};
@@ -113,7 +113,8 @@
       var c = out[sportOf(m)];
       c.total++;
       if (m.status === "live") c.live++;
-      if (now !== undefined && sameDay(m.startTime, now)) c.today++;
+      // "today" = on today's date OR live right now (a live match that began yesterday or has no time is still today's)
+      if (m.status === "live" || (now !== undefined && sameDay(m.startTime, now))) c.today++;
     });
     return out;
   }

@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - Sport cards: names never cut inside a word; "today" also counts live matches
+- **What:** `public/css/home.css`: sport names no longer break inside a word (was `overflow-wrap: anywhere`); the
+  name size follows the phone width (14-16 px) and the icon box is smaller under 420 px (40 px) and 360 px (34 px).
+  `public/js/home-logic.js` sportCounts: "today" = on today's date OR live now. Tests: test.js (today rules),
+  `e2e/phone-size.spec.js` (no word cut on 320 / 340 / 360 / 375 / 390 / 412 / 430 px).
+- **Why:** user's phone screenshot (360 px, deployed `c1988da`): "Basketba / ll", "Badminto / n", and a live match
+  showed "1 live, 0 today". User chose: fix both; keep scores on the cards; no background photos for now.
+- **Checked:** `node test.js` -> All tests passed; `npx playwright test` -> 97 passed; the new e2e check FAILS with
+  the old CSS ("Badminton" at 320 px), so it really tests it. Measured with Arial Bold (about as wide as Android's
+  Roboto, not installed here): at least 13 px spare after the longest name on every width. NOT checked: a real phone.
+- **Undo:** `git revert <this commit>`.
+
 ## 2026-12-03 - UI redesign from the user's 5 photos: sport cards, per-team scores, bottom tabs, new match page
 - **What:** home page: 2 sport cards per row (icon box, "1 live", "4 today", red LIVE corner badge) instead of the
   circles, "10 live now" next to "All Sports", "Featured event" banner. Sport page: "‹ Sports" pill, no category chips

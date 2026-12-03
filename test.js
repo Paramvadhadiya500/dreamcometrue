@@ -2032,10 +2032,14 @@ const { createQueue } = require("./public/queue");
   ];
   const counts = H.sportCounts(list, now);
   assert.deepStrictEqual(counts.cricket, { live: 1, today: 2, total: 3 }, "'starting soon' is not live; yesterday is not today");
-  assert.deepStrictEqual(counts.chess, { live: 1, today: 0, total: 1 }, "no time: not today");
+  assert.deepStrictEqual(counts.chess, { live: 1, today: 1, total: 1 }, "no time but live now: counts as today");
   assert.deepStrictEqual(counts.other, { live: 0, today: 0, total: 1 }, "tomorrow is not today");
   assert.deepStrictEqual(counts.football, { live: 0, today: 0, total: 0 }, "every sport has numbers, also with no match");
-  assert.strictEqual(H.sportCounts(list).cricket.today, 0, "no clock given: today not counted");
+  assert.strictEqual(H.sportCounts(list).cricket.today, 1, "no clock given: only the live match counts as today");
+  const lateLive = H.sportCounts([{ sport: "cricket", competition: "Cricket (Boys)", status: "live", startTime: day(3, 22) }], now);
+  assert.deepStrictEqual(lateLive.cricket, { live: 1, today: 1, total: 1 }, "began yesterday, still live: today");
+  const finishedYesterday = H.sportCounts([{ sport: "cricket", competition: "Cricket (Boys)", status: "finished", startTime: day(3, 22) }], now);
+  assert.strictEqual(finishedYesterday.cricket.today, 0, "finished yesterday: not today");
   assert.strictEqual(H.liveTotal(list), 2, "'10 live now' counts live matches only");
   assert.strictEqual(H.liveTotal([]), 0);
 

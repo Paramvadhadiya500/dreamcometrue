@@ -42,6 +42,31 @@ test("home page fits a 360 px phone: all sports, and a sport page on every tab",
   }).length);
   expect(spill, "sport cards with text outside").toBe(0);
 
+  // no sport name is cut INSIDE a word ("Basketba / ll" on a 360 px phone, user 2026-12-03), on common phone widths:
+  // each word of each name must sit on ONE line (one rectangle for its letters)
+  for (const width of [320, 340, 360, 375, 390, 412, 430]) {
+    await page.setViewportSize({ width, height: 800 });
+    const broken = await page.locator("a.sport .sname").evaluateAll((els) => {
+      const bad = [];
+      for (const e of els) {
+        const text = e.firstChild;
+        let at = 0;
+        for (const word of e.textContent.split(" ")) {
+          const r = document.createRange();
+          r.setStart(text, at);
+          r.setEnd(text, at + word.length);
+          const lines = new Set([...r.getClientRects()].map((x) => Math.round(x.top)));
+          if (lines.size > 1) bad.push(word);
+          at += word.length + 1;
+        }
+      }
+      return bad;
+    });
+    expect(broken, "names cut inside a word at " + width + " px").toEqual([]);
+    expect(await overflow(page), "sideways scroll at " + width + " px").toBe(0);
+  }
+  await page.setViewportSize({ width: 360, height: 800 });
+
   await page.goto("/#other");                                     // test matches are "Other sport"
   await expect(page.locator("#list")).toContainText(m.teamA);   // real content, not "Loading..."
   expect(await layoutWidth(page), "sport page laid out for a 360 px phone").toBe(360);
