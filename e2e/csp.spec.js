@@ -51,7 +51,7 @@ test("normal use is not blocked: home (all tabs) and a live match page with its 
     await recordBlocked(page);
 
     await page.goto("/");
-    await expect(page.locator('a.sport[href="#other"]')).toContainText(/[1-9][0-9]* Live/);   // the page's script really ran
+    await expect(page.locator('a.sport[href="#other"]')).toContainText(/[1-9][0-9]* live/);   // the page's script really ran
     expect(await blocked(page), "nothing blocked on the all-sports page (inline SVG icons too)").toEqual([]);
     await page.locator('a.sport[href="#other"]').click();                           // test matches are "Other sport"
     await expect(page.locator("a.card", { hasText: m.teamA })).toBeVisible();
@@ -59,7 +59,7 @@ test("normal use is not blocked: home (all tabs) and a live match page with its 
       await page.getByRole("link", { exact: true, name: tab }).click();
       await expect(page.locator("#list")).not.toContainText("Loading");
     }
-    await page.getByRole("link", { name: "All sports" }).click();
+    await page.getByRole("link", { exact: true, name: "Sports" }).click();
     expect(await blocked(page), "nothing blocked on the sport page").toEqual([]);
 
     await page.goto("/match.html?id=" + m.id);

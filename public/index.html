@@ -14,10 +14,11 @@
 <body class="view-home">
 <!-- One page, two views (home.js switches them by the address: # = all sports, #cricket = one sport). -->
 
-<!-- Home view header -->
+<!-- Home view header: light, the logo dark; the event in a blue rounded banner -->
 <header class="top" id="homeHead">
   <div class="brandbar"><h1 class="brand">Sports <span>Live</span></h1></div>
   <div class="hero">
+    <p class="kicker">Featured event</p>
     <p class="event">College Sports Month</p>
     <p class="dates">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>
@@ -28,18 +29,17 @@
   </div>
 </header>
 
-<!-- Sport view header -->
+<!-- Sport view header: "‹ Sports" pill, the sport's name big, its icon faint at the right.
+     No category chips (user 2026-12-03): every category is shown together, each card says which one ("Cricket (Boys)"). -->
 <header class="sporthead" id="sportHead" hidden>
-  <a class="back" href="#" aria-label="All sports">
-    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+  <a class="back" href="#">
+    <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Sports
   </a>
-  <div class="sh-text">
-    <h1 id="sportName"></h1>
-    <nav class="chips" id="chips" aria-label="Category"></nav>
-  </div>
+  <h1 id="sportName"></h1>
   <span class="sh-art" id="sportArt" aria-hidden="true"></span>
 </header>
 
+<!-- The 4 sections: a bar fixed at the BOTTOM of the screen (thumb reach), see home.css -->
 <nav class="tabs" id="tabs" aria-label="Sections" hidden>
   <a href="#" data-tab="live"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 8.5a5 5 0 0 0 0 7M15.5 8.5a5 5 0 0 1 0 7M5.6 5.6a9 9 0 0 0 0 12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg>Live</a>
   <a href="#" data-tab="schedule"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>Schedule</a>

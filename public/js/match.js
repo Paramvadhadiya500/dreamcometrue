@@ -83,6 +83,31 @@ function resultText(s) {
   return teamName(s, s.winner) + " won";
 }
 
+// "This over": one small circle per ball (MatchLogic.ballKind gives its color). The screen reader hears the
+// whole over once ("This over: 4, W, 6, 4"), not each circle.
+let shownBalls = "";
+function showBalls(balls) {
+  const key = balls.join(" ");
+  $("crOverTitle").hidden = balls.length === 0;
+  if (key === shownBalls) return;          // same over as shown: touch nothing
+  shownBalls = key;
+  const box = $("crOver");
+  box.textContent = "";
+  if (balls.length) {
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", "This over: " + balls.join(", "));
+  } else {
+    box.removeAttribute("role");
+    box.removeAttribute("aria-label");
+  }
+  for (const b of balls) {
+    const span = document.createElement("span");
+    span.className = "ball " + MatchLogic.ballKind(b);
+    span.textContent = b;                  // text only (engine symbols such as "Wd+1")
+    box.appendChild(span);
+  }
+}
+
 function showCricket(s) {
   // the lines come from MatchLogic.cricketLines (tested in test.js); a tied knockout match shows its Super Over
   const L = MatchLogic.cricketLines(s);
@@ -92,7 +117,7 @@ function showCricket(s) {
   $("crOvers").textContent = L.overs;
   $("crChase").textContent = L.chase;
   $("crFirst").textContent = L.first;
-  $("crOver").textContent = L.recent;
+  showBalls(L.balls);
   $("crFree").hidden = !s.freeHit;
   $("crExtras").textContent = L.extras;
 
@@ -103,6 +128,8 @@ function showCricket(s) {
     $("crOvers").textContent = s.maxOvers + " overs per innings";
     $("crExtras").textContent = "";
   }
+  // under the card: "CSE batted: ..." and the chase banner; nothing at all while both are empty
+  $("crAfter").hidden = !L.first && !L.chase;
 }
 
 socket.on("score:update", (s) => {
@@ -140,6 +167,7 @@ socket.on("score:update", (s) => {
   $("current").hidden = !(isTT || isVB || (isBD && !finished) || (isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
   $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW || isHB || isFR);
   $("cricket").hidden = !isCR;
+  if (!isCR) $("crAfter").hidden = true;
   $("kabaddi").hidden = !isKB;
   $("football").hidden = !isFB;
   $("handball").hidden = !isHB;
@@ -565,7 +593,10 @@ async function loadMeta() {
     if (r.status === 404) { $("name").textContent = "Match not found"; return; }
     const m = await r.json();
     // "← Back" goes to this match's sport page ("/#cricket/live"); until now it went to "/" (all sports)
-    $("back").href = "/" + HomeLogic.routeHash({ sport: HomeLogic.sportOf(m), tab: "live", cat: "" });
+    // "‹ Cricket": the sport's name on the back button (the sport page it opens)
+    const sport = HomeLogic.findSport(HomeLogic.sportOf(m));
+    $("back").href = "/" + HomeLogic.routeHash({ sport: sport.slug, tab: "live", cat: "" });
+    $("backName").textContent = sport.name;
     const parts = [m.competition];
     if (m.stageLabel) parts.push(m.stageLabel);
     if (m.venue) parts.push(m.venue);
@@ -602,7 +633,7 @@ function showStream(m) {
 }
 loadMeta();
 
-// "← Back": the student came from our home page (any sport page, tab, category) -> the same as the phone's
+// "‹ Cricket" (back): the student came from our home page (any sport page, tab, category) -> the same as the phone's
 // Back button: they return to exactly where they were (home.js puts the scroll position back).
 // Opened from a QR code, a shared link or a new tab -> there is no page of ours to go back to: the link's
 // address is used (this match's sport page, set in loadMeta; "/" until then).

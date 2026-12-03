@@ -1,54 +1,52 @@
-/* Student home page (index.html): two views in one page.
-   body.view-home  = all sports (circles);  body.view-sport = one sport (tabs + match cards).
+/* Student home page (index.html): two views in one page (UI redesign 2026-12-03, from the user's 5 photos).
+   body.view-home  = all sports (2 sport cards per row);  body.view-sport = one sport (match cards, tab bar at the bottom).
    Colors come from base.css (tokens; light only). Mobile first: 360 px is the base, 320 px still fits. */
 body { background: var(--bg); color: var(--text); }
 .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
-/* ---------- home view header ---------- */
-.top { background: var(--header); color: var(--on-brand); }
-.brandbar { padding: 14px 16px 10px; }
-.brand { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.3px; }
-.brand span { font-style: italic; text-decoration: underline; text-decoration-color: var(--gold);
+/* ---------- home view header: dark logo on the light page, the event in a blue rounded banner ---------- */
+.top { max-width: 720px; margin: 0 auto; padding: 0 16px; box-sizing: border-box; }
+.brandbar { padding: 18px 120px 12px 0; }          /* room at the right for "Updated just now" (.bar, placed there below) */
+.brand { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.5px; color: var(--text); }
+.brand span { font-style: italic; color: var(--brand); text-decoration: underline; text-decoration-color: var(--gold);
               text-decoration-thickness: 3px; text-underline-offset: 5px; }
-.hero { position: relative; overflow: hidden; padding: 14px 16px 18px; border-top: 1px solid #ffffff1f;
-        background: linear-gradient(100deg, var(--header) 45%, var(--brand-2)); }
-.event { position: relative; margin: 0; font-size: 21px; font-weight: 700; }
-.dates { position: relative; margin: 6px 0 0; display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--on-brand-muted); }
-.dates .ico { width: 18px; height: 18px; }
+.hero { position: relative; overflow: hidden; padding: 16px 18px 18px; border-radius: 18px; color: var(--on-brand);
+        background: linear-gradient(100deg, var(--header) 40%, var(--brand-2)); box-shadow: 0 6px 16px #1e3a8a33; }
+.kicker { position: relative; margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 1.2px;
+          text-transform: uppercase; color: var(--on-brand-muted); }
+.event { position: relative; margin: 0; font-size: 22px; font-weight: 800; }
+.dates { position: relative; margin: 8px 0 0; display: flex; align-items: center; gap: 8px; font-size: 15px; color: var(--on-brand-muted); }
+.dates .ico { width: 18px; height: 18px; color: var(--gold); }
 /* the runner in the background: decoration only, very light, never in the way of a tap */
-.hero-art { position: absolute; right: 6px; bottom: -8px; width: 104px; height: 104px; fill: none; stroke: var(--gold);
-            stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.35; pointer-events: none; }
+.hero-art { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); width: 84px; height: 84px; fill: none;
+            stroke: #fff; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0.3; pointer-events: none; }
 
-/* ---------- sport view header ---------- */
-.sporthead { position: relative; overflow: hidden; display: flex; align-items: flex-start; gap: 4px;
-             padding: 10px 12px 8px 4px; background: linear-gradient(180deg, var(--surface), var(--bg)); }
-.back { flex: none; width: 44px; height: 44px; display: grid; place-items: center; color: var(--text); border-radius: 50%; }
-.back .ico { width: 24px; height: 24px; stroke-width: 2; }
-.sh-text { position: relative; min-width: 0; }
-.sh-text h1 { margin: 6px 0 0; font-size: 26px; line-height: 1.2; }
-/* the sport's icon, big and faint at the right (the "cricket ball" accent of the design) */
-.sh-art { position: absolute; right: -14px; top: -10px; color: var(--brand); opacity: 0.1; pointer-events: none; }
-.sh-art .ico { width: 116px; height: 116px; stroke-width: 1.4; }
-/* category chips: links (#cricket/live/girls); 44 px tall = easy to tap */
-.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.chips:empty { display: none; }
-.chip { display: inline-flex; align-items: center; min-height: 44px; box-sizing: border-box; padding: 0 14px;
-        border-radius: 999px; background: var(--tab-bg); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
-.chip[aria-current="true"] { background: var(--brand); color: var(--on-brand); }
-.chip.static { min-height: 0; padding: 2px 0; background: none; color: var(--text-muted); font-weight: 500; }
+/* ---------- sport view header: "‹ Sports" pill, the name big, the sport's icon faint at the right ---------- */
+.sporthead { position: relative; overflow: hidden; max-width: 1040px; margin: 0 auto; padding: 16px 16px 2px; box-sizing: border-box; }
+.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 16px 0 10px; box-sizing: border-box;
+        border-radius: 999px; background: var(--surface); color: var(--accent); font-size: 16px; font-weight: 600;
+        text-decoration: none; box-shadow: var(--shadow); }
+.back .ico { width: 20px; height: 20px; stroke-width: 2.2; }
+.sporthead h1 { position: relative; margin: 14px 0 0; font-size: 34px; font-weight: 800; line-height: 1.15; letter-spacing: -0.5px; }
+.sh-art { position: absolute; right: 10px; top: 8px; color: var(--brand); opacity: 0.12; pointer-events: none; }
+.sh-art .ico { width: 92px; height: 92px; stroke-width: 1.4; }
 
-/* ---------- tabs (sport view): 4 equal parts; the chosen one navy (aria-current: look = what a screen reader hears) ---------- */
-.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 5px; box-sizing: border-box;
-        width: min(1016px, calc(100% - 24px)); margin: 6px auto 0;
-        background: var(--surface); border-radius: 14px; box-shadow: var(--shadow); position: sticky; top: 6px; z-index: 2; }
+/* ---------- tab bar (sport view): fixed at the BOTTOM of the screen, the chosen tab a royal blue pill ---------- */
+.tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5;
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; box-sizing: border-box;
+        width: min(560px, calc(100% - 20px)); background: var(--surface); border-radius: 999px;
+        box-shadow: 0 4px 18px #1e3a8a2e, 0 1px 3px #1e3a8a1f; }
 .tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px;
-          padding: 6px 2px; border-radius: 10px; background: var(--tab-bg); color: var(--text); font-size: 14px;
-          font-weight: 600; text-decoration: none; }
-.tabs a[aria-current="page"] { background: var(--brand); color: var(--on-brand); box-shadow: inset 0 -4px 0 var(--gold); }
+          padding: 4px 2px; border-radius: 999px; color: var(--text-muted); font-size: 13px; font-weight: 600; text-decoration: none; }
+.tabs a .ico { width: 21px; height: 21px; }
+.tabs a[aria-current="page"] { background: var(--brand); color: var(--on-brand); font-weight: 700; }
+/* the page ends ABOVE the bar: the last card is never hidden under it */
+.view-sport main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 
 /* ---------- "Updated ... ago" and the connection problem bar ---------- */
-.bar { padding: 8px 14px 0; display: flex; justify-content: flex-end; min-height: 18px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
-.view-home .bar { max-width: 720px; }
+.bar { padding: 10px 16px 0; display: flex; justify-content: flex-end; min-height: 18px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
+/* home view: at the right of the logo (the .top above is max 720 px wide and centred: the same edge) */
+.view-home .bar { position: absolute; top: 26px; left: 0; right: 0; max-width: 720px; padding: 0 16px; pointer-events: none; }
 .updated { color: var(--text-muted); font-size: 13px; }
 /* role="status" in the HTML: screen readers read it out when its text changes.
    Empty = no problem: it takes no space, but stays in the page (a live region must exist BEFORE its message). */
@@ -56,89 +54,94 @@ body { background: var(--bg); color: var(--text); }
         font-size: 14px; padding: 8px 12px; margin: 10px 12px 0; }
 .note:empty { padding: 0; margin: 0; border: 0; }
 
-main { padding: 0 12px 28px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
+main { padding: 0 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
 .empty { color: var(--text-muted); padding: 10px 2px; margin: 0; }
 .small { font-size: 14px; }
 
-/* ---------- home view: sport circles, 3 per row on a phone ---------- */
-.view-home main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 40px 18px; padding: 8px 16px 40px; }
-/* 18 px between columns, 40 px between rows (the count line "3 Live · 8 Total" sits UNDER each circle, in that space):
-   circles never touch and a thumb hits the right one. On a 360 px phone a circle is about 97 px wide (44 px = min to tap). */
+/* ---------- home view: sport cards, 2 per row on a phone ---------- */
+.view-home main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; padding: 6px 16px 40px; max-width: 720px; }
 .view-home main > :not(.sport) { grid-column: 1 / -1; }
-.secthead { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 2px 2px; }
-.secthead h2 { margin: 0; font-size: 22px; }
-.secthead span { color: var(--text-muted); font-size: 14px; }
-/* two layers: a soft outer ring (box-shadow) around a white disc with a thin line */
-a.sport { position: relative; display: block; aspect-ratio: 1; border-radius: 50%; text-decoration: none; color: var(--text);
-          background: var(--surface); border: 1px solid var(--ring); box-shadow: 0 0 0 3px var(--ring-soft), var(--shadow); }
-.disc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 2px; padding: 0 8px; text-align: center; }
-.sicon { width: 30px; height: 30px; color: var(--icon); margin-bottom: 2px; }
-.sname { font-weight: 700; font-size: 13px; line-height: 1.15; overflow-wrap: anywhere; }
-/* the count goes UNDER the circle (user choice 2026-12-02): inside, it touched the circle's edge on long names
-   ("Table Football") and small phones. Still part of the link: tapping it opens the sport too. */
-.scount { position: absolute; left: 50%; top: calc(100% + 8px); transform: translateX(-50%);
-          font-size: 12.5px; color: var(--text-muted); white-space: nowrap; }
-.badge.corner { position: absolute; top: -8px; right: 0; }   /* on the ring, not over the icon; never over the next circle */
-/* very small phones (320 px): a bit smaller inside the circle */
+.secthead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 18px 0 0; }
+.secthead h2 { margin: 0; font-size: 24px; font-weight: 800; }
+.secthead span { color: var(--text-muted); font-size: 15px; }
+.secthead .livenow { color: var(--live); font-weight: 600; }
+a.sport { position: relative; display: flex; align-items: center; gap: 12px; min-height: 104px; padding: 14px 12px 12px;
+          box-sizing: border-box; border-radius: 18px; background: var(--surface); color: var(--text); text-decoration: none;
+          border: 1px solid var(--card-border); box-shadow: var(--shadow); }
+a.sport.haslive { border-color: var(--live-soft); }          /* a faint red line while a match of it is live */
+.sbox { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: var(--tab-bg); }
+.sicon { width: 26px; height: 26px; color: var(--icon); }
+.stext { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sname { font-weight: 700; font-size: 16px; line-height: 1.2; overflow-wrap: anywhere; }
+.scount { font-size: 14px; color: var(--text-muted); line-height: 1.35; }
+.badge.corner { position: absolute; top: -9px; right: 14px; }
+/* very small phones (320 px): a bit smaller */
 @media (max-width: 359px) {
   .hero-art { display: none; }       /* the runner would sit on the title "College Sports Month" */
-  .view-home main { gap: 38px 18px; padding: 8px 12px 36px; }
-  .sicon { width: 26px; height: 26px; margin-bottom: 0; }
-  .sname { font-size: 12px; }
-  .scount { font-size: 12px; }
+  .view-home main { gap: 14px 10px; padding: 6px 12px 36px; }
+  a.sport { gap: 8px; padding: 12px 8px 10px; }
+  .sbox { width: 40px; height: 40px; }
+  .sicon { width: 22px; height: 22px; }
+  .sname { font-size: 15px; }
+  .scount { font-size: 13px; }
 }
 
 /* ---------- badges ---------- */
 .badge { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700;
-         letter-spacing: 0.4px; padding: 2px 8px; border-radius: 999px; line-height: 1.4; }
+         letter-spacing: 0.6px; padding: 3px 9px; border-radius: 999px; line-height: 1.4; }
 .badge.live { background: var(--live-badge); color: #fff; }
 .badge.live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
 .badge.soon { background: var(--note-bg); color: var(--note); }
-.badge.done { background: var(--done-bg); color: var(--done); }
+.badge.done { background: var(--done-grey-bg); color: var(--text-muted); }
 
 /* ---------- sport view: section headings ---------- */
-h2.day { font-size: 16px; margin: 18px 0 0; color: var(--heading-muted); }
-h2.sec { display: flex; align-items: center; gap: 8px; font-size: 18px; color: var(--text); }
-h2.sec .ico { color: var(--gold-icon); }
-h2.sec .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--live-accent); }
-h2.comp { font-size: 18px; margin: 18px 0 6px; }
+h2.day { font-size: 17px; font-weight: 600; margin: 20px 4px 0; color: var(--heading-muted); }
+h2.sec { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 800; color: var(--text); }
+h2.sec .ico { width: 22px; height: 22px; color: var(--gold-icon); }
+h2.sec .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--live-accent); opacity: 0.5; box-shadow: 0 0 0 4px var(--live-accent); }
+h2.comp { font-size: 19px; font-weight: 800; margin: 20px 4px 8px; }
 
-/* ---------- match cards: thin colored left edge = status ---------- */
-a.card { display: block; background: var(--surface); border-radius: 14px; padding: 11px 10px 11px 12px; margin: 10px 0;
-         text-decoration: none; color: inherit; border: 1px solid var(--card-border); border-left: 4px solid var(--upcoming);
-         box-shadow: var(--shadow); }
-a.card.live { border-left-color: var(--live-accent); }
-a.card.finished { border-left-color: var(--done); }
-a.card.soon { border-left-color: var(--note); }   /* time has come, the scorer has not begun yet */
+/* ---------- match cards: white, rounded, no colored edge (the badge says the status) ---------- */
+a.card { display: block; background: var(--surface); border-radius: 16px; padding: 14px 14px 14px 18px; margin: 12px 0;
+         text-decoration: none; color: inherit; box-shadow: var(--shadow); }
 .ctop { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .meta { min-width: 0; overflow-wrap: anywhere; }
 .cbody { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .cmain { flex: 1; min-width: 0; }
-.teams { font-weight: 700; font-size: 17px; overflow-wrap: anywhere; }
+/* one row per team: name left, its score right (equal-width digits: "9" -> "10" does not jump) */
+.trow { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 4px; }
+.tname { font-size: 18px; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.tscore { flex: none; font-size: 24px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.trow.lost .tscore { color: var(--text-faded); }                /* the team that lost: its score grey */
+/* a coming match: "CSE vs IT" on one line */
+.teams { font-weight: 700; font-size: 19px; overflow-wrap: anywhere; margin-top: 2px; }
 .teams .vs { font-weight: 500; font-size: 14px; color: var(--text-muted); }
-.teams .win { color: var(--done); }
-.score { margin-top: 4px; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.result { margin-top: 4px; font-weight: 700; font-size: 14px; color: var(--result); }
-.venue { display: flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 13px; color: var(--text-muted); }
-.venue .ico { width: 15px; height: 15px; }
-/* time box of a coming match: "Today / 3:30 PM" */
-.when { flex: none; display: flex; flex-direction: column; align-items: center; padding: 6px 10px; border-radius: 10px;
-        background: var(--upcoming-bg); color: var(--accent); font-size: 13px; font-weight: 600; line-height: 1.35; }
-.when .clock { font-size: 14px; font-weight: 700; }
-.chev { width: 18px; height: 18px; color: var(--text-muted); }
+/* the moment: red while live ("Need 9 from 68 balls · 0.4 ov"), grey when finished ("1.0 ov") */
+.detail { margin-top: 6px; font-size: 15px; color: var(--text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+a.card.live .detail { color: var(--live); }
+.result { margin-top: 4px; font-weight: 600; font-size: 15px; color: var(--result); }
+.venue { display: flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 14px; color: var(--text-muted); }
+.venue .ico { width: 16px; height: 16px; }
+/* time box of a coming match: "Today / 7:57 PM" */
+.when { flex: none; display: flex; flex-direction: column; align-items: center; padding: 8px 14px; border-radius: 12px;
+        background: var(--upcoming-bg); color: var(--accent); font-size: 14px; font-weight: 600; line-height: 1.35; }
+.when .clock { font-size: 16px; font-weight: 700; }
+.chev { width: 18px; height: 18px; color: var(--text-faded); }
 
 /* ---------- points table ---------- */
-table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); }
-th, td { padding: 9px 4px; text-align: center; border-bottom: 1px solid var(--line); font-size: 15px; }
-th.team, td.team { text-align: left; padding-left: 12px; }
-td.pts { font-weight: 700; }
-th { background: var(--table-head); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); }
+th, td { padding: 12px 4px; text-align: center; border-bottom: 1px solid var(--line); font-size: 15px; }
+tr:last-child td { border-bottom: 0; }
+th.team, td.team { text-align: left; padding-left: 16px; }
+td.team { font-weight: 600; }
+td.pts { font-weight: 800; }
+th { background: var(--surface); color: var(--text-muted); font-size: 13px; font-weight: 600; }
+main > p.small { margin: 12px 4px 0; line-height: 1.5; }
 
 /* Skeleton cards: grey shapes while the first answer is on its way (they are hidden from screen readers,
    which get the text "Loading..." instead). A slow pulse; "reduce motion" stops it (base.css). */
-.skeleton { background: var(--surface); border-radius: 14px; padding: 12px; margin: 10px 0;
-            border-left: 4px solid var(--upcoming); box-shadow: var(--shadow); animation: pulse 1.2s ease-in-out infinite alternate; }
+.skeleton { background: var(--surface); border-radius: 16px; padding: 14px; margin: 12px 0;
+            box-shadow: var(--shadow); animation: pulse 1.2s ease-in-out infinite alternate; }
 .bone { height: 12px; border-radius: 4px; background: var(--skeleton); margin: 4px 0 10px; }
 .bone.short { width: 40%; }
 .bone.long { width: 75%; height: 16px; }
@@ -149,13 +152,10 @@ th { background: var(--table-head); font-size: 13px; }
 @keyframes changed { from { background-color: var(--flash); } }
 a.card.changed { animation: changed 1.5s ease-out; }
 
-/* From 640 px wide (tablet, laptop): 4 sport circles per row; match cards in 2 columns
-   (headings, tables and messages still use the full width; 10 px + 10 px card margins = 20 px rows, 20 px columns). */
+/* From 640 px wide (tablet, laptop): 3 sport cards per row; match cards in 2 columns
+   (headings, tables and messages still use the full width). */
 @media (min-width: 640px) {
-  .view-home main { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 46px 22px; max-width: 720px; }
-  .sicon { width: 36px; height: 36px; }
-  .sname { font-size: 15px; }
-  .scount { font-size: 13px; }
+  .view-home main { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
   .view-sport main { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
   .view-sport main > :not(.card) { grid-column: 1 / -1; }   /* .card: match cards AND skeleton cards sit in the columns */
 }

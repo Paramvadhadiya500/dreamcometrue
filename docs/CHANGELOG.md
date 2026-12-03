@@ -9,6 +9,23 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - UI redesign from the user's 5 photos: sport cards, per-team scores, bottom tabs, new match page
+- **What:** home page: 2 sport cards per row (icon box, "1 live", "4 today", red LIVE corner badge) instead of the
+  circles, "10 live now" next to "All Sports", "Featured event" banner. Sport page: "‹ Sports" pill, no category chips
+  (every category together; each card says "Cricket (Boys)"), tab bar fixed at the BOTTOM, "Live Now · 1".
+  Match cards: one row per team with its OWN score (loser grey when finished), a short line (red while live,
+  "Need 9 from 68 balls · 0.4 ov"), grey FINISHED badge. Match page (all sports): "‹ Cricket" pill with the sport's
+  name, white rounded card, "● LIVE"; cricket: "This over" as coloured circles, the chase in a royal blue banner
+  under the card. SERVER: new `cardScore.js` (pure, one score per team for every sport); `/api/home` now also sends
+  `scoreA`, `scoreB`, `detail`, `winner` (the old `headline` stays, for pages still open from before).
+  Tests: `test-card-score.js` (new), test.js (today count, ball kinds), 11 e2e files updated to the new design.
+- **Why:** user, 2026-12-03: change the UI to the look of the 5 photos; answers: server change yes, cards, keep
+  Athletics/Throwball removed, add "live now" + "today", tabs at the bottom, NO category chips, all sports, Claude builds.
+- **Checked:** `node test.js` -> All tests passed; `node test-integration.js` -> All integration tests passed;
+  `npx playwright test` -> 97 passed. Screenshots at 390 px and 320 px looked like the photos. NOT checked: a real
+  phone (iPhone safe area under the bottom bar), the live server.
+- **Undo:** `git revert <this commit>` (no migration, no data change; no Redis flush needed).
+
 ## 2026-12-03 - SERVER: deployed team players (014) + volleyball college rule + home page circles
 - **What (done by hand on the server, DEPLOY.md section B):** backup, `git pull` to `90e870f`, `docker compose build`,
   `migrate.js` applied `014_players.sql`, `docker compose up -d`. This also put live the commits that were pushed

@@ -23,28 +23,24 @@ const layoutWidth = (page) => page.evaluate(() => document.documentElement.clien
 
 test("home page fits a 360 px phone: all sports, and a sport page on every tab", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("a.sport .scount").first()).toContainText("Total");   // numbers arrived
+  await expect(page.locator("a.sport .scount").nth(1)).toContainText("today");   // numbers arrived
   expect(await layoutWidth(page), "home page laid out for a 360 px phone").toBe(360);
   expect(await overflow(page), "sideways scroll on the all-sports page").toBe(0);
-  // 3 circles per row on a phone
-  const tops = await page.locator("a.sport").evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(tops[1], "2nd circle on the 1st row").toBe(tops[0]);
-  expect(tops[2], "3rd circle on the 1st row").toBe(tops[0]);
-  expect(tops[3], "4th circle on the 2nd row").toBeGreaterThan(tops[0]);
-  // every circle at least 44 px wide (easy to tap)
-  for (const w of await page.locator("a.sport").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().width))) {
-    expect(w).toBeGreaterThanOrEqual(44);
-  }
-
-  // the count ("0 Live · 2 Total") sits UNDER its circle and never reaches the next row of circles
-  const gaps = await page.locator("a.sport").evaluateAll((els) => els.slice(0, 4).map((e) => {
-    const c = e.getBoundingClientRect(), n = e.querySelector(".scount").getBoundingClientRect();
-    return { under: n.top - c.bottom, clear: els[3].getBoundingClientRect().top - n.bottom };
+  // 2 sport cards per row on a phone (redesign 2026-12-03)
+  const boxes = await page.locator("a.sport").evaluateAll((els) => els.map((e) => {
+    const r = e.getBoundingClientRect();
+    return { top: Math.round(r.top), bottom: r.bottom, width: r.width };
   }));
-  for (const g of gaps.slice(0, 3)) {
-    expect(g.under, "count under its circle").toBeGreaterThan(0);
-    expect(g.clear, "space between the count and the next row").toBeGreaterThan(6);
-  }
+  expect(boxes[1].top, "2nd card on the 1st row").toBe(boxes[0].top);
+  expect(boxes[2].top, "3rd card on the 2nd row").toBeGreaterThan(boxes[0].top);
+  expect(boxes[2].top - boxes[0].bottom, "space between the rows").toBeGreaterThan(6);
+  for (const b of boxes) expect(b.width, "every card wide enough to tap").toBeGreaterThanOrEqual(120);
+  // the texts stay inside their card (a long name such as "Table Tennis" wraps, it never spills out)
+  const spill = await page.locator("a.sport").evaluateAll((els) => els.filter((e) => {
+    const c = e.getBoundingClientRect();
+    return [...e.querySelectorAll(".sname, .scount")].some((t) => { const r = t.getBoundingClientRect(); return r.right > c.right || r.bottom > c.bottom; });
+  }).length);
+  expect(spill, "sport cards with text outside").toBe(0);
 
   await page.goto("/#other");                                     // test matches are "Other sport"
   await expect(page.locator("#list")).toContainText(m.teamA);   // real content, not "Loading..."

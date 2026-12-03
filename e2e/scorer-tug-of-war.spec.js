@@ -117,7 +117,8 @@ test("tug of war: admin creates it, scorer records pulls on a 360 px phone, stud
     // home page: the finished match is in the Results tab (the home list is cached for 3 s: allow time)
     await student.goto("/#tug-of-war/results");
     const card = student.locator("#list a", { hasText: "E2E Tug " + RUN });
-    await expect(card).toContainText(A + " 2-1 " + B, { timeout: 20000 });
+    await expect(card.locator(".tscore")).toHaveText(["2", "1"], { timeout: 20000 });   // pulls per team (cardScore.js)
+    await expect(card.locator(".tname")).toHaveText([A, B]);
     await expect(card).toContainText(A + " won 2-1");
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "home page: no sideways scrolling").toBeLessThanOrEqual(360);
     await student.close();

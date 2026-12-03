@@ -4,9 +4,13 @@
 // The test matches are "Other sport" named Football / Kabaddi: on the pages /#football and /#kabaddi.
 const { test, expect } = require("@playwright/test");
 
-const match = (id, status, headline, extra = {}) => ({ id, name: "Match " + id, sport: "simple", competition: "Football",
-  stage: "group", venue: "", startTime: null, hasTeams: true, teamA: "Red " + id, teamB: "Blue " + id, status, headline,
-  resultText: "", ...extra });
+// headline "Red m1 1 - 0 Blue m1" -> also scoreA "1", scoreB "0": the card shows one score per team (redesign 2026-12-03)
+const match = (id, status, headline, extra = {}) => {
+  const [, scoreA, scoreB] = headline.match(/ (\d+) - (\d+) /);
+  return { id, name: "Match " + id, sport: "simple", competition: "Football", stage: "group", venue: "", startTime: null,
+    hasTeams: true, teamA: "Red " + id, teamB: "Blue " + id, status, headline, scoreA, scoreB, detail: "", winner: null,
+    resultText: "", ...extra };
+};
 
 async function open(page, data) {
   await page.route("**/api/home", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data.home) }));
@@ -14,7 +18,9 @@ async function open(page, data) {
   await expect(page.locator("a.card")).not.toHaveCount(0);
 }
 const refreshNow = (page) => page.evaluate(() => window.dispatchEvent(new Event("online")));
-const card = (page, id) => page.locator("a.card", { hasText: "Red " + id + " vs" });
+const card = (page, id) => page.locator('a.card[href="/match.html?id=' + id + '"]');
+// the two team scores on a card, e.g. ["1", "0"]
+const scores = (page, id) => card(page, id).locator(".tscore");
 const mark = (page, id) => card(page, id).evaluate((el) => { el.__mark = true; });
 const marked = (page, id) => card(page, id).evaluate((el) => el.__mark === true);
 
@@ -27,7 +33,7 @@ test("a refresh keeps unchanged cards, updates a changed card in place, and only
 
   data.home.matches[1] = match("m2", "live", "Red m2 1 - 0 Blue m2");          // a goal in m2 only
   await refreshNow(page);
-  await expect(card(page, "m2")).toContainText("Red m2 1 - 0 Blue m2");
+  await expect(scores(page, "m2")).toHaveText(["1", "0"]);
 
   expect(await marked(page, "m1"), "unchanged card m1: same element").toBe(true);
   expect(await marked(page, "m2"), "changed card m2: still the same element, new text").toBe(true);
@@ -40,11 +46,11 @@ test("a card that changes twice quickly flashes again from the start", async ({ 
   await open(page, data);
   data.home.matches = [match("m1", "live", "Red m1 1 - 0 Blue m1")];
   await refreshNow(page);
-  await expect(card(page, "m1")).toContainText("1 - 0");
+  await expect(scores(page, "m1")).toHaveText(["1", "0"]);
   await page.waitForTimeout(800);                                              // first flash half done
   data.home.matches = [match("m1", "live", "Red m1 2 - 0 Blue m1")];
   await refreshNow(page);
-  await expect(card(page, "m1")).toContainText("2 - 0");
+  await expect(scores(page, "m1")).toHaveText(["2", "0"]);
   await page.waitForTimeout(100);                                              // the old flash's "cancel" event arrives now
   const t = await card(page, "m1").evaluate((el) => el.getAnimations().map((a) => a.currentTime));
   expect(t.length, "a flash is running").toBe(1);
@@ -54,17 +60,17 @@ test("a card that changes twice quickly flashes again from the start", async ({ 
 test("keyboard focus stays on a card through refreshes, also when that card's score changes", async ({ page }) => {
   const data = { home: { matches: [match("m1", "live", "Red m1 0 - 0 Blue m1"), match("m2", "live", "Red m2 0 - 0 Blue m2")], competitions: ["Football"] } };
   await open(page, data);
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");                // back arrow, 4 tabs, first card
+  for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");                // "‹ Sports", 4 tabs, first card
   await expect(card(page, "m1")).toBeFocused();
 
   data.home.matches[1] = match("m2", "live", "Red m2 1 - 0 Blue m2");          // another card changes
   await refreshNow(page);
-  await expect(card(page, "m2")).toContainText("1 - 0");
+  await expect(scores(page, "m2")).toHaveText(["1", "0"]);
   await expect(card(page, "m1")).toBeFocused();
 
   data.home.matches[0] = match("m1", "live", "Red m1 2 - 0 Blue m1");          // the focused card itself changes
   await refreshNow(page);
-  await expect(card(page, "m1")).toContainText("2 - 0");
+  await expect(scores(page, "m1")).toHaveText(["2", "0"]);
   await expect(card(page, "m1")).toBeFocused();
   await page.keyboard.press("Tab");                                            // and Tab goes on from there
   await expect(card(page, "m2")).toBeFocused();
@@ -88,7 +94,7 @@ test("switching tabs or sport reuses cards and does not flash", async ({ page })
   await page.getByRole("link", { exact: true, name: "Schedule" }).click();
   await page.getByRole("link", { exact: true, name: "Live" }).click();
   expect(await marked(page, "m1"), "back on Live: the same element").toBe(true);
-  await page.getByRole("link", { name: "All sports" }).click();                 // back to the circles
+  await page.getByRole("link", { exact: true, name: "Sports" }).click();       // back to all sports
   await page.locator('a.sport[href="#kabaddi"]').click();
   await page.getByRole("link", { exact: true, name: "Results" }).click();
   await expect(card(page, "m3")).toBeVisible();

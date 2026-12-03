@@ -70,6 +70,16 @@ test("cricket: batting score big, overs, chase, free hit; no names-beside-score 
   await expect(page.locator("#crChase")).toContainText("Need 20 from 10 balls");
   await expect(page.locator("#crFree")).toBeVisible();
   await expect(page.locator("#duel")).toBeHidden();
+  // redesign 2026-12-03: "This over" as circles (a screen reader hears the over once), the chase in a banner UNDER the card
+  await expect(page.locator("#crOverTitle")).toBeVisible();
+  await expect(page.locator("#crOver .ball")).toHaveText(["1", "W", "Nb+1"]);
+  await expect(page.locator("#crOver .ball.wicket")).toHaveCount(1);
+  await expect(page.locator("#crOver .ball.extra")).toHaveCount(1);
+  await expect(page.locator("#crOver")).toHaveAccessibleName("This over: 1, W, Nb+1");
+  await expect(page.locator("#crAfter")).toBeVisible();
+  const below = await page.evaluate(() => document.getElementById("crChase").getBoundingClientRect().top -
+    document.getElementById("board").getBoundingClientRect().bottom);
+  expect(below, "the chase banner is under the score card").toBeGreaterThan(0);
 });
 
 test("cricket toss: 'Waiting for the toss' first, then who won it; the right team bats", async ({ page }) => {

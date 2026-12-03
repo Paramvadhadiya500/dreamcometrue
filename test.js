@@ -1193,6 +1193,9 @@ require("./test-frisbee")();
 // ======================= Team players (names only, typed by the scorer; shirt optional) =======================
 require("./test-players")();
 
+// ======================= Home cards: one score per team (cardScore.js, UI redesign 2026-12-03) =======================
+require("./test-card-score")();
+
 // ======================= Startup guard: JWT_SECRET =======================
 const { checkJwtSecret, DEV_SECRET } = require("./config");
 {
@@ -1720,20 +1723,24 @@ const { createQueue } = require("./public/queue");
   const { cricketLines } = require("./public/js/match-logic");
   let crL = cricketLines(st("cricket", [tossB, bl(4), bl(1, "wide")], crCfg));
   assert.deepStrictEqual(crL, { banner: "", big: "CSE 6/0", overs: "0.1 / 2 overs · Run rate 36.00", chase: "", first: "", recent: "4  Wd+1",
-    extras: "Extras: 2 (wides 2, no balls 0, byes 0, leg byes 0)" });
+    balls: ["4", "Wd+1"], extras: "Extras: 2 (wides 2, no balls 0, byes 0, leg byes 0)" });
   crL = cricketLines(st("cricket", [tossB, bl(4), { type: "end_innings" }, bl(1)], crCfg));
   assert.deepStrictEqual([crL.big, crL.chase, crL.first], ["ECE 1/0", "Target 5. Need 4 from 11 balls (required rate 2.18)", "CSE batted: 4/0 (0.1 overs)"]);
   const koCfg = { config: { overs: 1, players: 4, firstBatting: "A", freeHit: true, knockout: true } };
   const koTie = [{ type: "toss", data: { winner: "A", choice: "bat" } }, ...[1, 1, 1, 1, 1, 1].map((r) => bl(r)), ...[1, 1, 1, 1, 1, 1].map((r) => bl(r))];
   crL = cricketLines(st("cricket", koTie, koCfg));
   assert.deepStrictEqual(crL, { banner: "MATCH TIED · SUPER OVER", big: "ECE 0/0", overs: "0.0 / 1 over · 2 wickets end it", chase: "",
-    first: "Match tied: CSE 6/0, ECE 6/0", recent: "", extras: "Extras: 0 (wides 0, no balls 0, byes 0, leg byes 0)" });
+    first: "Match tied: CSE 6/0, ECE 6/0", recent: "", balls: [], extras: "Extras: 0 (wides 0, no balls 0, byes 0, leg byes 0)" });
   assert.strictEqual(scoreSentence(st("cricket", koTie, koCfg)), "Match tied. Super Over: ECE 0 for 0 after 0.0 overs.");
   const koChase = [...koTie, bl(4), { type: "end_innings" }, bl(1), bl(1, "noball")];
   crL = cricketLines(st("cricket", koChase, koCfg));
   assert.deepStrictEqual([crL.big, crL.overs, crL.chase, crL.first, crL.recent], ["CSE 3/0", "0.1 / 1 over · 2 wickets end it",
     "Target 5. Need 2 from 5 balls", "Match tied: CSE 6/0, ECE 6/0 · ECE batted: 4/0 (0.1 overs)", "1  Nb+1"]);
   assert.strictEqual(scoreSentence(st("cricket", koChase, koCfg)), "Match tied. Super Over: CSE 3 for 0 after 0.1 overs. Need 2 from 5 balls. Free hit.");
+  // the circle of each ball of "this over" (match page): wicket red, 6 dark blue, 4 light blue, extras outlined
+  const { ballKind } = require("./public/js/match-logic");
+  assert.deepStrictEqual(["W", "2+W", "Nb+1+W", "6", "4", "Wd", "Wd+2", "Nb+4", "B2", "Lb1", "0", "1", "3"].map(ballKind),
+    ["wicket", "wicket", "wicket", "six", "four", "extra", "extra", "extra", "extra", "extra", "run", "run", "run"]);
   const koSo2 = [...koTie, bl(4), { type: "end_innings" }, bl(4), { type: "end_innings" }, bl(2)];
   crL = cricketLines(st("cricket", koSo2, koCfg));
   assert.deepStrictEqual([crL.banner, crL.big, crL.first], ["MATCH TIED · SUPER OVER 2", "CSE 2/0", "Match tied: CSE 6/0, ECE 6/0 · Super Over 1: ECE 4/0, CSE 4/0"]);
@@ -2013,17 +2020,24 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(son("cricket", "Other", "Kabaddi: E vs F"), "cricket", "own scoring: the sport decides, never the name");
   assert.strictEqual(son("curling", "Other", "Kabaddi"), "other", "an unknown sport value: never a guess from the name");
 
-  const counts = H.sportCounts([
-    { sport: "cricket", competition: "Cricket (Boys)", status: "live" },
-    { sport: "cricket", competition: "Cricket (Girls)", status: "finished" },
-    { sport: "cricket", competition: "Cricket (Boys)", status: "soon" },
-    { sport: "simple", competition: "Chess (Mix)", status: "live" },
-    { sport: "simple", competition: "Carrom", status: "upcoming" },
-  ]);
-  assert.deepStrictEqual(counts.cricket, { live: 1, total: 3 }, "'starting soon' is not live");
-  assert.deepStrictEqual(counts.chess, { live: 1, total: 1 });
-  assert.deepStrictEqual(counts.other, { live: 0, total: 1 });
-  assert.deepStrictEqual(counts.football, { live: 0, total: 0 }, "every circle has numbers, also with no match");
+  // "today" = the phone's local date (built here with local times, so the test passes in every time zone)
+  const day = (d, h) => new Date(2027, 0, d, h, 30).toISOString();
+  const now = new Date(2027, 0, 4, 12, 0).getTime();
+  const list = [
+    { sport: "cricket", competition: "Cricket (Boys)", status: "live", startTime: day(4, 9) },
+    { sport: "cricket", competition: "Cricket (Girls)", status: "finished", startTime: day(3, 23) },
+    { sport: "cricket", competition: "Cricket (Boys)", status: "soon", startTime: day(4, 23) },
+    { sport: "simple", competition: "Chess (Mix)", status: "live", startTime: null },
+    { sport: "simple", competition: "Carrom", status: "upcoming", startTime: day(5, 0) },
+  ];
+  const counts = H.sportCounts(list, now);
+  assert.deepStrictEqual(counts.cricket, { live: 1, today: 2, total: 3 }, "'starting soon' is not live; yesterday is not today");
+  assert.deepStrictEqual(counts.chess, { live: 1, today: 0, total: 1 }, "no time: not today");
+  assert.deepStrictEqual(counts.other, { live: 0, today: 0, total: 1 }, "tomorrow is not today");
+  assert.deepStrictEqual(counts.football, { live: 0, today: 0, total: 0 }, "every sport has numbers, also with no match");
+  assert.strictEqual(H.sportCounts(list).cricket.today, 0, "no clock given: today not counted");
+  assert.strictEqual(H.liveTotal(list), 2, "'10 live now' counts live matches only");
+  assert.strictEqual(H.liveTotal([]), 0);
 
   assert.strictEqual(H.categoryOf("Cricket (Boys)"), "boys");
   assert.strictEqual(H.categoryOf("Tug of War (Female Faculty)"), "female-faculty");

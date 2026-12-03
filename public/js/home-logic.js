@@ -27,7 +27,7 @@
   // test.js checks that card() reads no other field: a field missing here would mean a card that
   // never updates when that field changes.
   var CARD_FIELDS = ["status", "competition", "stage", "stageLabel", "startTime", "hasTeams", "teamA", "teamB",
-                     "name", "venue", "headline", "resultText"];
+                     "name", "venue", "headline", "scoreA", "scoreB", "detail", "winner", "resultText"];
 
   // One string for "what this card shows". Same string as last time = the card on screen is still right:
   // the page keeps the same element (keyboard focus and screen-reader position stay). Different = rebuild.
@@ -46,7 +46,7 @@
     return "Updated over an hour ago";
   }
 
-  // ---------- sports on the home page (one circle each) ----------
+  // ---------- sports on the home page (one card each, 2 per row) ----------
   // The fixed list (order of the circles). `keys` = the sport values in the database that belong to it.
   // Chess and Kho-Kho have no scoring of their own: the admin makes them as "Other sport" (sport "simple")
   // and types the name in the Competition box (see sportOf). Athletics, Throwball and Table Football were
@@ -97,16 +97,32 @@
     return slug === OTHER.slug ? OTHER : null;
   }
 
-  // Live and total matches per circle: { cricket: { live: 3, total: 8 }, ... } (every circle, also 0 / 0).
-  function sportCounts(matches) {
+  // Same day on the phone's own calendar (local time, not UTC: a match at 1 AM belongs to that day).
+  function sameDay(iso, now) {
+    if (!iso) return false;
+    var a = new Date(iso), b = new Date(now);
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+
+  // Per sport card: live matches, matches on today's date, all matches:
+  // { cricket: { live: 1, today: 4, total: 8 }, ... } (every sport, also 0 / 0 / 0). now: ms (the phone's clock).
+  function sportCounts(matches, now) {
     var out = {};
-    SPORTS.concat([OTHER]).forEach(function (s) { out[s.slug] = { live: 0, total: 0 }; });
+    SPORTS.concat([OTHER]).forEach(function (s) { out[s.slug] = { live: 0, today: 0, total: 0 }; });
     matches.forEach(function (m) {
       var c = out[sportOf(m)];
       c.total++;
       if (m.status === "live") c.live++;
+      if (now !== undefined && sameDay(m.startTime, now)) c.today++;
     });
     return out;
+  }
+
+  // "10 live now" on the home page: all live matches together.
+  function liveTotal(matches) {
+    var n = 0;
+    matches.forEach(function (m) { if (m.status === "live") n++; });
+    return n;
   }
 
   // ---------- categories (the server adds them to the competition name: "Cricket (Boys)", see standings.js) ----------
@@ -151,7 +167,7 @@
   }
 
   var api = { nextDelay: nextDelay, cardSignature: cardSignature, CARD_FIELDS: CARD_FIELDS, agoText: agoText,
-              SPORTS: SPORTS, OTHER: OTHER, sportOf: sportOf, findSport: findSport, sportCounts: sportCounts,
+              SPORTS: SPORTS, OTHER: OTHER, sportOf: sportOf, findSport: findSport, sportCounts: sportCounts, liveTotal: liveTotal,
               CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, parseRoute: parseRoute, routeHash: routeHash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HomeLogic = api;

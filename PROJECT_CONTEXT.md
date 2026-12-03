@@ -33,6 +33,7 @@ server.js            main server (login, sockets, score actions, API routes, wir
 rateLimit.js         counts failed logins per address / per username (sliding 10-minute window)
 check-passwords.js   lists accounts that still use a known or easy password (prints no passwords)
 home.js              builds /api/home and /api/standings (cached 3 s); the JSON, its gzip copy and an ETag are made once per rebuild and sent as they are
+cardScore.js         one score per team for a home card (scoreA, scoreB, detail) from any engine state; pure, tested in test-card-score.js
 admin.js             admin API router (/api/admin/*): matches, scorers
 standings.js         pure points-table logic (win 2, draw/tie/no result 1, loss 0; NRR for cricket)
 db.js                Postgres pool (needs DATABASE_URL)
@@ -88,6 +89,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   After an admin change the server clears the Redis state, rebuilds it and pushes it to open pages (so new team names appear at once).
 - Team names: matches.team_a / team_b; the state has teamA / teamB ("Team A"/"Team B" when empty). Cricket result text has the real names.
 - Home page data: status is upcoming (no events), live, or finished (from the state). Home pages poll every 15 s while a match is live (60 s when nothing is live; 10 s before 2026-11-30); the match page is live through sockets.
+  Each home match also has scoreA / scoreB / detail / winner (cardScore.js, redesign 2026-12-03: one row per team on the card); `headline` is kept for old pages.
 - Points table: only stage='group', finished, two different non-empty team names (matched ignoring case/spaces), grouped by competition + category ("Cricket (Boys)")
   (the competition text, or the sport name). Order: points, wins, NRR (cricket) or score difference, name. Abandoned cricket = 1 point each, no NRR change.
 

@@ -42,20 +42,20 @@ test("an unknown tab falls back to Live; an unknown sport (or an old link like /
   }
 });
 
-test("a sport circle opens its page; the back arrow goes back to all sports", async ({ page }) => {
+test("a sport card opens its page; the '‹ Sports' pill goes back to all sports", async ({ page }) => {
   await page.goto("/");
   await page.locator('a.sport[href="#cricket"]').click();
   await expect(page.getByRole("heading", { level: 1, name: "Cricket" })).toBeVisible();
   await expect(tab(page, "Live")).toHaveAttribute("aria-current", "page");
   expect(new URL(page.url()).hash).toBe("#cricket");
-  await page.getByRole("link", { name: "All sports" }).click();
+  await page.getByRole("link", { exact: true, name: "Sports" }).click();
   await expect(page.getByRole("heading", { name: "All Sports" })).toBeVisible();
   await expect(page.locator("a.sport")).not.toHaveCount(0);
 });
 
 test("keyboard: Tab to a tab, Enter opens it", async ({ page }) => {
   await page.goto("/#other");
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");   // back arrow, Live, Schedule
+  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");   // "‹ Sports", Live, Schedule
   await expect(tab(page, "Schedule")).toBeFocused();
   await page.keyboard.press("Enter");
   await expectChosen(page, "Schedule", "#other/schedule");

@@ -1,4 +1,5 @@
-// "← Back" on the match page (Dec 2026): it goes back to the SPORT page the student came from (same tab,
+// The back pill on the match page ("‹ Other", "‹ Cricket"; was "← Back" until the 2026-12-03 redesign): it goes back
+// to the SPORT page the student came from (same tab,
 // same scroll position), not to the all-sports page. Opened straight from a link / QR code, it opens that
 // match's sport page. Test matches are "Other sport" (simple, competition "E2E Test"): sport page /#other.
 const { test, expect } = require("@playwright/test");
@@ -13,7 +14,7 @@ test.beforeAll(async () => {
 });
 test.afterAll(async () => { await pool.end(); });
 
-const back = (page) => page.getByRole("link", { name: "← Back" });
+const back = (page) => page.locator("a#back");
 
 test("from a sport page tab: Back returns to the same tab", async ({ page }) => {
   await page.goto("/#other/schedule");
@@ -44,6 +45,7 @@ test("Back puts the scroll position back", async ({ page }) => {
 test("opened straight from a link (QR code): Back opens the match's sport page", async ({ page }) => {
   await page.goto("/match.html?id=" + m.id);
   await expect(back(page)).toHaveAttribute("href", "/#other/live");   // set when the match details arrive
+  await expect(back(page)).toHaveAccessibleName("Other");             // the sport's name on the pill
   await back(page).click();
   await expect(page).toHaveURL("/#other/live");
   await expect(page.getByRole("link", { exact: true, name: "Live" })).toHaveAttribute("aria-current", "page");
@@ -54,4 +56,5 @@ test("a sport with its own scoring: the link goes to that sport", async ({ page 
     competition: "Table Tennis (Boys)", stageLabel: "", venue: "", startTime: null } }));
   await page.goto("/match.html?id=bl-tt-1");
   await expect(back(page)).toHaveAttribute("href", "/#table-tennis/live");
+  await expect(back(page)).toHaveText("Table Tennis");
 });

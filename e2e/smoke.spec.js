@@ -6,10 +6,10 @@ test("home page opens and loads the match list", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Sports Live" })).toBeVisible();
   // "Loading..." is replaced once /api/home has answered, by real content: cards or a message
   // (an EMPTY list must fail too: that is what a page whose script did not run looks like)
-  // the sport circles are there at once; their numbers ("0 Live · 2 Total") only after /api/home answered
+  // the sport cards are there at once; their numbers ("0 live", "2 today") only after /api/home answered
   await expect(page.locator("#list")).not.toContainText("Loading");
   await expect(page.locator("#list")).not.toContainText("Cannot load");
-  await expect(page.locator("#list a.sport .scount").first()).toContainText("Total");
+  await expect(page.locator("#list a.sport .scount").nth(1)).toContainText("today");
 });
 
 // Both student pages take their colors from /css/base.css. If that file does not load (wrong path, typo),

@@ -72,6 +72,9 @@ function dayWord(iso) {
 // ---------- one match card ----------
 // Only fields in HomeLogic.CARD_FIELDS may be read here (test.js checks it): otherwise a card would not
 // update when that field changes.
+//   live / finished:  one row per team with its own score (scoreA / scoreB from the server, cardScore.js),
+//                     then a short line (red while live: "Need 9 from 68 balls · 0.4 ov") and the result (green)
+//   coming:           "CSE vs IT" on one line and a time box ("Today / 7:57 PM")
 function card(m) {
   const a = el("a", undefined, "card " + m.status);
   a.href = "/match.html?id=" + encodeURIComponent(m.id);
@@ -86,15 +89,25 @@ function card(m) {
 
   const body = el("div", undefined, "cbody");
   const main = el("div", undefined, "cmain");
-  const teams = el("div", undefined, "teams");
-  if (m.hasTeams) {
-    // finished: the winner's name in green ("CSE won ..." comes from the server's result text)
-    const won = (name) => m.status === "finished" && m.resultText.indexOf(name + " won") === 0;
-    teams.append(el("span", m.teamA, won(m.teamA) ? "win" : ""), el("span", " vs ", "vs"), el("span", m.teamB, won(m.teamB) ? "win" : ""));
-  } else teams.textContent = m.name;
-  main.appendChild(teams);
+  const playing = m.status === "live" || m.status === "finished";
+  if (!m.hasTeams) main.appendChild(el("div", m.name, "teams"));
+  else if (playing) {
+    // the team that lost a finished match is grey; a draw keeps both dark
+    const row = (name, score, side) => {
+      const r = el("div", undefined, "trow" + (m.status === "finished" && (m.winner === "A" || m.winner === "B") && m.winner !== side ? " lost" : ""));
+      r.append(el("span", name, "tname"), el("span", score || "", "tscore"));
+      return r;
+    };
+    main.append(row(m.teamA, m.scoreA, "A"), row(m.teamB, m.scoreB, "B"));
+  } else {
+    const t = el("div", undefined, "teams");
+    t.append(el("span", m.teamA), el("span", " vs ", "vs"), el("span", m.teamB));
+    main.appendChild(t);
+  }
 
-  if ((m.status === "live" || m.status === "finished") && m.headline) main.appendChild(el("div", m.headline, "score"));
+  // the moment ("Set 2: 12-9", "Half time"); Valorant / BGMI: "Watch live on YouTube" (their headline, no score)
+  const detail = m.detail || (playing && !m.scoreA && !m.scoreB ? m.headline : "");
+  if (playing && detail) main.appendChild(el("div", detail, "detail"));
   if (m.status === "finished" && m.resultText) main.appendChild(el("div", m.resultText, "result"));
   if (m.venue) {
     const v = el("div", undefined, "venue");
@@ -116,29 +129,27 @@ function card(m) {
   return a;
 }
 
-// ---------- one sport circle (home view) ----------
-function sportCircle(s, count) {
-  const a = el("a", undefined, "sport");
+// ---------- one sport card (home view, 2 per row) ----------
+// icon in a small grey square, the name, "1 live" and "4 today"; a red LIVE badge on the corner while one is live
+function sportTile(s, count) {
+  const a = el("a", undefined, "sport" + (count && count.live > 0 ? " haslive" : ""));
   a.href = "#" + s.slug;
-  const disc = el("span", undefined, "disc");
-  disc.appendChild(icon(s.slug, "sicon"));
-  disc.appendChild(el("span", s.name, "sname"));
+  const box = el("span", undefined, "sbox");
+  box.appendChild(icon(s.slug, "sicon"));
+  const text = el("span", undefined, "stext");
+  text.appendChild(el("span", s.name, "sname"));
   // before the first answer we do not know the numbers yet: show nothing rather than a wrong "0"
-  disc.appendChild(el("span", count ? count.live + " Live · " + count.total + " Total" : " ", "scount"));
-  a.appendChild(disc);
+  text.appendChild(el("span", count ? count.live + " live" : " ", "scount"));
+  text.appendChild(el("span", count ? count.today + " today" : " ", "scount"));
+  a.append(box, text);
   if (count && count.live > 0) a.appendChild(el("span", "LIVE", "badge live corner"));
   return a;
 }
 
-// The matches of the open sport (and category, if one is chosen).
+// The matches of the open sport, every category together (no category chips since 2026-12-03: each card
+// says its category, e.g. "Cricket (Boys)"; an old link "#cricket/live/girls" simply shows all).
 function visible() {
-  return home.matches.filter((m) => H.sportOf(m) === route.sport && (!route.cat || H.categoryOf(m.competition) === route.cat));
-}
-
-// Categories that the open sport really has, in the fixed order (Boys, Girls, ...).
-function sportCategories() {
-  const have = new Set(home.matches.filter((m) => H.sportOf(m) === route.sport).map((m) => H.categoryOf(m.competition)));
-  return H.CATEGORIES.filter((c) => have.has(c.slug));
+  return home.matches.filter((m) => H.sportOf(m) === route.sport);
 }
 
 function renderTable(c, points) {
@@ -227,8 +238,6 @@ function setChildren(box, nodes) {
 }
 
 // ---------- the header of each view ----------
-let shownChips = null;           // what the category chips show now (rebuilt only when it changed: keeps focus)
-
 function renderHeader() {
   const sport = route.sport ? H.findSport(route.sport) : null;
   document.body.className = sport ? "view-sport" : "view-home";
@@ -245,30 +254,12 @@ function renderHeader() {
     $("sportArt").replaceChildren(icon(sport.slug));
   }
 
-  // tabs keep the chosen category; the chosen tab has aria-current (look and screen reader always agree)
+  // the chosen tab has aria-current (look and screen reader always agree)
   document.querySelectorAll("#tabs a").forEach((a) => {
-    a.href = H.routeHash({ sport: route.sport, tab: a.dataset.tab, cat: route.cat });
+    a.href = H.routeHash({ sport: route.sport, tab: a.dataset.tab, cat: "" });
     if (a.dataset.tab === route.tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
-
-  // category chips: "All" + each category this sport has; one category only -> plain text, none -> nothing
-  const cats = sportCategories();
-  const sig = route.sport + "|" + route.tab + "|" + route.cat + "|" + cats.map((c) => c.slug).join(",");
-  if (sig === shownChips) return;
-  shownChips = sig;
-  const box = $("chips");
-  const items = [];
-  if (cats.length === 1) items.push(el("span", cats[0].name, "chip static"));
-  else if (cats.length > 1) {
-    [{ slug: "", name: "All" }].concat(cats).forEach((c) => {
-      const a = el("a", c.name, "chip");
-      a.href = H.routeHash({ sport: route.sport, tab: route.tab, cat: c.slug });
-      if (c.slug === route.cat) a.setAttribute("aria-current", "true");
-      items.push(a);
-    });
-  }
-  box.replaceChildren(...items);
 }
 
 function render() {
@@ -287,21 +278,23 @@ function render() {
   const matchCard = (m) => nodes.push(keep("card:" + m.id, H.cardSignature(m), () => card(m), true));
 
   (function fill() {
-    // ----- home view: one circle per sport -----
+    // ----- home view: one card per sport -----
     if (!route.sport) {
-      const counts = loaded ? H.sportCounts(home.matches) : null;
+      const counts = loaded ? H.sportCounts(home.matches, Date.now()) : null;
       const list = H.SPORTS.slice();
-      if (counts && counts.other.total > 0) list.push(H.OTHER);   // only when a match fits no other circle
+      if (counts && counts.other.total > 0) list.push(H.OTHER);   // only when a match fits no other sport
       if (!loaded && failed) message("Cannot load the scores. Trying again...");
       if (!loaded) nodes.push(keep("loading", "", () => el("p", "Loading...", "sr-only")));
-      nodes.push(keep("allhead", String(list.length), () => {
+      const live = loaded ? H.liveTotal(home.matches) : null;
+      nodes.push(keep("allhead", String(live), () => {
         const d = el("div", undefined, "secthead");
-        d.append(el("h2", "All Sports"), el("span", list.length + " Sports"));
+        d.appendChild(el("h2", "All Sports"));
+        if (live !== null) d.appendChild(el("span", live > 0 ? live + " live now" : "Nothing live now", live > 0 ? "livenow" : ""));
         return d;
       }));
       list.forEach((s) => {
         const c = counts ? counts[s.slug] : null;
-        nodes.push(keep("sport:" + s.slug, c ? c.live + "/" + c.total : "", () => sportCircle(s, c)));
+        nodes.push(keep("sport:" + s.slug, c ? c.live + "/" + c.today : "", () => sportTile(s, c)));
       });
       return;
     }
@@ -322,7 +315,7 @@ function render() {
       const live = list.filter((m) => m.status === "live");
       const soon = list.filter((m) => m.status === "soon");   // time has come, scorer not begun yet
       const coming = list.filter((m) => m.status === "upcoming").slice(0, 5);
-      heading("Live Matches (" + live.length + ")", "dot");
+      heading("Live Now · " + live.length, "dot");
       if (live.length === 0) message("No match is live right now.");
       else live.forEach(matchCard);
       if (soon.length) {
@@ -423,11 +416,11 @@ function showUpdated() {
 }
 setInterval(() => { if (document.visibilityState !== "hidden") showUpdated(); }, 5000);
 
-// A tab, chip, circle or back link changes the address; so do Back and Forward. Either way: "hashchange".
+// A tab, sport card or back link changes the address; so do Back and Forward. Either way: "hashchange".
 window.addEventListener("hashchange", () => {
   const r = H.parseRoute(location.hash);
   const viewChanged = r.sport !== route.sport;
-  if (r.sport === route.sport && r.tab === route.tab && r.cat === route.cat) return;
+  if (r.sport === route.sport && r.tab === route.tab) return;
   route = r;
   render();
   if (viewChanged) window.scrollTo(0, 0);        // a new page for the eye: start at its top

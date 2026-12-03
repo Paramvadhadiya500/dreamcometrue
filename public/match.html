@@ -16,8 +16,9 @@
      empty, from the start: a live region added together with its text is often not read out. -->
 <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 <div class="page">
-<!-- Goes back to the sport page the student came from (match.js sets it up when the match details arrive). -->
-<a class="back" id="back" href="/">&larr; Back</a>
+<!-- "‹ Cricket": goes back to the sport page the student came from (match.js sets the sport name and the address
+     when the match details arrive; "Back" until then). -->
+<a class="back" id="back" href="/"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span id="backName">Back</span></a>
 
 <h1 id="name">Loading...</h1>
 <p id="meta" class="small"></p>
@@ -109,8 +110,8 @@
     <p id="crSuper" class="cr-super" hidden></p>
     <p class="cr-big" id="crBig"></p>
     <p class="cr-overs" id="crOvers"></p>
-    <p id="crChase"></p>
-    <p id="crFirst" class="small"></p>
+    <!-- the balls of this over as small circles (4 light blue, 6 dark blue, W red), see match.css -->
+    <p id="crOverTitle" class="over-title" hidden>This over</p>
     <p id="crOver" class="over"></p>
     <p id="crFree" class="free" hidden>FREE HIT</p>
     <p id="crExtras" class="small"></p>
@@ -118,6 +119,12 @@
 
   <p class="result" id="result" hidden></p>
 </section>
+
+<!-- cricket, under the score card: who batted first, then the chase in a royal blue banner (empty = not shown) -->
+<div id="crAfter" class="cr-after" hidden>
+  <p id="crFirst" class="small"></p>
+  <p id="crChase" class="chase"></p>
+</div>
 
 <!-- Team players: the names the scorer typed (shirt number optional). Hidden while no team has any.
      Filled by match.js with text only: a typed name can never become HTML. -->

@@ -5,6 +5,7 @@ const crypto = require("crypto");
 const { buildStandings, competitionOf, POINTS } = require("./standings");
 const { stageLabel } = require("./categories");
 const stream = require("./engines/stream");
+const { cardScore } = require("./cardScore");
 
 // The JSON text, its compressed copy and an ETag are made once per rebuild, not once per student.
 function makePacket(object) {
@@ -61,6 +62,8 @@ function createHome({ pool, getState, getEngine }) {
         let resultText = "";
         let result = null;
         let state = null;
+        let score = { scoreA: "", scoreB: "", detail: "" };   // one score per team on the card (cardScore.js)
+        let winner = null;                                     // "A" | "B" | "draw" | null: the card greys the loser
 
         const isStream = stream.isStreamSport(m.sport);
         if (m.started && !isStream) {
@@ -71,7 +74,9 @@ function createHome({ pool, getState, getEngine }) {
         if ((status === "live" || status === "finished") && state && engine) {
           result = engine.result ? engine.result(state) : null;
           headline = engine.headline ? engine.headline(state, names) : "";
+          score = cardScore(m.sport, state);
           if (status === "finished") {
+            winner = result && result.winner ? result.winner : state.winner || null;
             if (state.resultText) resultText = state.resultText;
             else if (result && (result.winner === "A" || result.winner === "B")) resultText = names[result.winner] + " won";
             else if (result && result.winner === "draw") resultText = "Draw";
@@ -94,7 +99,11 @@ function createHome({ pool, getState, getEngine }) {
           teamA: names.A,
           teamB: names.B,
           status,
-          headline,
+          headline,                      // old one-line score: kept for pages still open from before 2026-12-03
+          scoreA: score.scoreA,
+          scoreB: score.scoreB,
+          detail: score.detail,
+          winner,
           resultText,
         };
       })

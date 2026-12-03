@@ -140,13 +140,13 @@
 
   // Cricket board lines. A tied knockout match shows its Super Over (the innings being played) instead of the match:
   // { banner: "MATCH TIED · SUPER OVER 2" | "", big: "ECE 8/1", overs, chase, first (match tie + earlier Super Overs +
-  //   who batted), recent: "1  4  W", extras }.
+  //   who batted), recent: "1  4  W", balls: ["1", "4", "W"] (one circle each), extras }.
   function cricketLines(s) {
     var so = s.superOver;
     var ci = so ? so.innings[so.inning - 1] : s.innings[s.inning - 1];
     var line = function (inn) { return teamName(s, inn.battingTeam) + " " + inn.runs + "/" + inn.wickets; };
     var batted = function (inn) { return teamName(s, inn.battingTeam) + " batted: " + inn.runs + "/" + inn.wickets + " (" + inn.overs + " overs)"; };
-    var out = { banner: "", big: line(ci), overs: "", chase: "", first: "", recent: ci.recent.join("  "),
+    var out = { banner: "", big: line(ci), overs: "", chase: "", first: "", recent: ci.recent.join("  "), balls: ci.recent.slice(),
       extras: "Extras: " + ci.extras.total + " (wides " + ci.extras.wides + ", no balls " + ci.extras.noBalls +
         ", byes " + ci.extras.byes + ", leg byes " + ci.extras.legByes + ")" };
     var live = s.status !== "finished";
@@ -170,6 +170,17 @@
       if (s.inning === 2) out.first = batted(s.innings[0]);
     }
     return out;
+  }
+
+  // Kind of one ball of "this over", for its circle on the match page: "W" / "2+W" wicket (red), "6" six (dark blue),
+  // "4" four (light blue), "Wd" "Nb+1" "B2" "Lb1" extra (outlined), anything else ("0" "1" "2" "3") a run (grey).
+  function ballKind(symbol) {
+    var t = String(symbol);
+    if (t === "W" || /\+W$/.test(t)) return "wicket";
+    if (t === "6") return "six";
+    if (t === "4") return "four";
+    if (/^(Wd|Nb|B|Lb)/.test(t)) return "extra";
+    return "run";
   }
 
   // Basketball board lines: the quarter being played now ("Quarter 2 (7 min)", null when finished)
@@ -565,7 +576,7 @@
     return { show: teams[0].rows.length + teams[1].rows.length > 0, teams: teams };
   }
 
-  var api = { teamsLines: teamsLines, streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
+  var api = { ballKind: ballKind, teamsLines: teamsLines, streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     cricketLines: cricketLines, basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop,
     badmintonLines: badmintonLines, handballLines: handballLines, handballPop: handballPop,

@@ -1,19 +1,24 @@
 body { background: var(--bg); color: var(--text); }
-.page { max-width: 640px; margin: 0 auto; padding: 0 12px 24px; }
+.page { max-width: 640px; margin: 0 auto; padding: 0 16px 28px; }
 /* connection bar: role="status" in the HTML; empty = no problem = no space (but still in the page) */
 #conn { background: var(--alert); color: var(--on-alert); padding: 10px; text-align: center; font-weight: bold; }
 #conn:empty { padding: 0; }
-a.back { display: inline-block; margin: 12px 0 4px; color: var(--link); text-decoration: none; font-size: 16px; }
-h1 { font-size: 22px; margin: 4px 0 2px; }
+/* "‹ Cricket": a white pill (UI redesign 2026-12-03); 44 px tall = easy to tap */
+a.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 16px 0 6px; padding: 0 16px 0 10px;
+         box-sizing: border-box; border-radius: 999px; background: var(--surface); color: var(--link); font-size: 16px;
+         font-weight: 600; text-decoration: none; box-shadow: var(--shadow); }
+a.back .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px; margin: 10px 0 4px; overflow-wrap: anywhere; }
 #meta { margin: 0; }
 
 /* The scoreboard card: status pill, then the score, then details. Numbers use equal-width digits
    (tabular-nums), so "9" -> "10" does not make the row jump. */
-.board { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow);
-         padding: 16px 12px; margin-top: 14px; text-align: center; }
-.pill { display: inline-block; margin: 0; padding: 2px 12px; border: 2px solid currentColor; border-radius: 999px;
-        font-size: 13px; font-weight: bold; letter-spacing: 1px; }
+.board { background: var(--surface); border-radius: 18px; box-shadow: var(--shadow);
+         padding: 20px 16px; margin-top: 16px; text-align: center; }
+/* status at the top of the card: "● LIVE" in red; FINISHED green; NOT STARTED YET grey (the dot is drawn, not text) */
+.pill { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 800; letter-spacing: 1px; }
 .pill.live { color: var(--live); }
+.pill.live::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .pill.finished { color: var(--result); }
 .pill.notstarted { color: var(--text-muted); }   /* before START MATCH / the toss / KICK-OFF / the first score */
 
@@ -28,7 +33,7 @@ h1 { font-size: 22px; margin: 4px 0 2px; }
 .team { font-weight: bold; font-size: 17px; overflow-wrap: anywhere; }
 .team.a { text-align: right; }
 .team.b { text-align: left; }
-.big { font-size: clamp(40px, 13vw, 64px); font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.big { font-size: clamp(44px, 15vw, 72px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sep { margin: 0 0.12em; }
 .unit { grid-column: 2; color: var(--text-muted); font-size: 14px; }
 .current { font-size: 18px; margin: 12px 0 0; }
@@ -36,14 +41,29 @@ h1 { font-size: 22px; margin: 4px 0 2px; }
 #history { margin: 8px 0 0; }
 
 /* cricket */
-.cr-big { font-size: clamp(32px, 11vw, 52px); font-weight: 800; line-height: 1.15; margin: 12px 0 2px; font-variant-numeric: tabular-nums; }
-.cr-overs { font-size: 17px; font-weight: 600; margin: 0; font-variant-numeric: tabular-nums; }
-#crChase { font-weight: bold; margin: 10px 0 0; }
-#crFirst { margin: 6px 0 0; }
-.over { font-size: 22px; letter-spacing: 2px; word-spacing: 6px; margin: 10px 0 0; }
+#crToss { margin: 14px 0 0; font-size: 16px; }
+.cr-big { font-size: clamp(36px, 13vw, 60px); font-weight: 900; line-height: 1.1; margin: 10px 0 4px; font-variant-numeric: tabular-nums;
+          overflow-wrap: anywhere; }
+.cr-overs { font-size: 16px; color: var(--text-muted); margin: 0; font-variant-numeric: tabular-nums; }
+/* "THIS OVER" and one circle per ball: 4 light blue, 6 royal blue, W red, extras outlined, other runs grey */
+.over-title { margin: 16px 0 0; font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); }
+.over { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 0; }
+.over:empty { display: none; }
+.ball { min-width: 38px; height: 38px; padding: 0 6px; box-sizing: border-box; display: inline-grid; place-items: center;
+        border-radius: 999px; font-size: 15px; font-weight: 800; background: var(--tab-bg); color: var(--text); }
+.ball.four { background: var(--upcoming-bg); color: var(--accent); }
+.ball.six { background: var(--brand); color: var(--on-brand); }
+.ball.wicket { background: var(--live); color: #fff; }
+.ball.extra { background: var(--surface); color: var(--accent); box-shadow: inset 0 0 0 2px var(--upcoming-bg); font-size: 13px; }
+/* under the card: "CSE batted: 22/1 (1.0 overs)", then the chase in a royal blue banner */
+.cr-after { text-align: center; }
+#crFirst { margin: 14px 0 0; }
+#crFirst:empty, .chase:empty { display: none; }
+.chase { margin: 10px 0 0; padding: 16px 14px; border-radius: 16px; background: var(--brand); color: var(--on-brand);
+         font-size: 18px; font-weight: 700; line-height: 1.35; box-shadow: 0 6px 16px #1e3a8a33; }
 .cr-super { display: inline-block; background: #b00; color: #fff;   /* fixed colours: readable in BOTH themes */ padding: 4px 12px; font-weight: 800; border-radius: 4px; margin: 10px 0 0; }
 .free { display: inline-block; background: var(--highlight); color: var(--on-highlight); padding: 4px 10px; font-weight: bold; border-radius: 4px; margin: 10px 0 0; }
-#crExtras { margin: 10px 0 0; }
+#crExtras { margin: 14px 0 0; }
 
 /* kabaddi */
 .kb-banner { display: inline-block; background: var(--highlight); color: var(--on-highlight); padding: 4px 12px;
@@ -103,7 +123,8 @@ h1 { font-size: 22px; margin: 4px 0 2px; }
 .hb-susp li { padding: 2px 0; }
 .fb-card.two_min { background: #2b7bd6; }
 
-.result { font-size: 18px; font-weight: bold; color: var(--result); margin: 14px 0 0; }
+.result { font-size: 18px; font-weight: bold; color: var(--result); margin: 16px 0 0; padding: 10px 12px; border-radius: 12px;
+          background: var(--done-bg); }
 
 /* A number that just changed flashes once: pale background and a small grow, fading back in 1.5 s.
    Only background and transform are animated (cheap for the phone). "Reduce motion": base.css makes it instant. */

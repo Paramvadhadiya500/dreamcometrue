@@ -1,5 +1,5 @@
 // Wide screens (tablet, laptop): a sport page shows the match cards in 2 columns from 640 px on, and the
-// all-sports page 4 circles per row. Under 640 px (phones) 1 column / 3 circles. (Phone width: phone-size.spec.js.)
+// all-sports page 3 sport cards per row. Under 640 px (phones) 1 column / 2 sport cards. (Phone width: phone-size.spec.js.)
 const { test, expect } = require("@playwright/test");
 const { BASE_URL, openDb, addMatch, waitUntilOnHome } = require("./helpers");
 
@@ -40,10 +40,10 @@ test("639 px: 1 column, the second card under the first", async ({ page }) => {
   expect(b.y).toBeGreaterThan(a.y + a.height);
 });
 
-test("640 px and wider: 4 sport circles per row", async ({ page }) => {
+test("640 px and wider: 3 sport cards per row", async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 900 });
   await page.goto("/");
-  const tops = await page.locator("a.sport").evaluateAll((els) => els.slice(0, 5).map((e) => Math.round(e.getBoundingClientRect().top)));
-  expect(tops.slice(0, 4).every((t) => t === tops[0]), "first 4 on one row").toBe(true);
-  expect(tops[4]).toBeGreaterThan(tops[0]);
+  const tops = await page.locator("a.sport").evaluateAll((els) => els.slice(0, 4).map((e) => Math.round(e.getBoundingClientRect().top)));
+  expect(tops.slice(0, 3).every((t) => t === tops[0]), "first 3 on one row").toBe(true);
+  expect(tops[3]).toBeGreaterThan(tops[0]);
 });

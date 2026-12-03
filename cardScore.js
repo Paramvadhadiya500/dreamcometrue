@@ -1,0 +1,99 @@
+// The score of ONE match card on the student home page, one line per team (UI redesign of 2026-12-03):
+//   CSE    22/1
+//   MECH   14/1
+//   Need 9 from 68 balls · 0.4 ov
+// Pure: takes an engine state (any sport), returns text only. home.js adds it to /api/home next to the old
+// `headline` (kept, so an old page still open on a phone works until it reloads).
+//
+// cardScore(sport, state) -> { scoreA, scoreB, detail }   (sport = matches.sport, e.g. "cricket")
+//   scoreA / scoreB: the big number of each team as text ("22/1", "2", "1") or "" (cricket: not batted yet)
+//   detail:          one short line about the moment ("Set 2: 12-9", "Half time", "Need 9 from 68 balls · 0.4 ov") or ""
+// Unknown sport or no state -> all "" (the card then shows only the team names).
+
+const pair = (a, b) => a + "-" + b;
+
+function cricket(s) {
+  // the MAIN match per team (a Super Over goes into the detail line)
+  const of = (team) => {
+    if (s.needsToss) return "";       // before the toss nobody bats yet (innings 1 is already "live" in the state)
+    const inn = (s.innings || []).find((i) => i.battingTeam === team && i.status !== "waiting");
+    return inn ? inn.runs + "/" + inn.wickets : "";
+  };
+  const cur = s.innings[s.inning - 1];
+  let detail = "";
+  if (s.needsToss) detail = "Waiting for the toss";
+  else if (s.superOver) {
+    const so = s.superOver;
+    const ci = so.innings[so.inning - 1];
+    detail = "Super Over" + (so.number > 1 ? " " + so.number : "") + ": " + ci.runs + "/" + ci.wickets + " (" + ci.overs + " ov)";
+    if (s.status !== "finished" && so.need !== null) detail += " · need " + so.need + " from " + so.ballsLeft;
+  } else if (s.status !== "finished" && s.inning === 2 && s.need !== null) {
+    detail = "Need " + s.need + " from " + s.ballsLeft + " balls · " + cur.overs + " ov";
+  } else if (cur) detail = cur.overs + " ov";
+  return { scoreA: of("A"), scoreB: of("B"), detail };
+}
+
+// games / sets / pulls won big; the one being played now in the detail line
+function bestOf(s, wonA, wonB, word, finished) {
+  const live = s.status !== "finished";
+  let detail = "";
+  if (live && word) detail = word + ": " + pair(s.pointsA, s.pointsB);
+  else if (!live && finished && finished.length) detail = finished.map((g) => g.join("-")).join(", ");
+  return { scoreA: String(wonA), scoreB: String(wonB), detail };
+}
+
+const SPORTS = {
+  cricket,
+  table_tennis: (s) => bestOf(s, s.gamesA, s.gamesB, "Game " + (s.finishedGames.length + 1), s.finishedGames),
+  badminton: (s) => bestOf(s, s.gamesA, s.gamesB, s.isDeciding ? "Deciding game" : "Game " + s.currentGame, s.finishedGames),
+  volleyball: (s) => bestOf(s, s.setsA, s.setsB, s.isDeciding ? "Deciding set" : "Set " + s.currentSet, s.finishedSets),
+  tug_of_war: (s) => ({
+    scoreA: String(s.pullsA), scoreB: String(s.pullsB),
+    detail: s.status === "finished" ? "" : s.isDeciding ? "Deciding pull" : "Pull " + s.currentPull + " of " + s.bestOf,
+  }),
+  basketball: (s) => ({
+    scoreA: String(s.scoreA), scoreB: String(s.scoreB),
+    detail: s.status === "finished" ? (s.periods.length > 4 ? "After overtime" : "") : s.periodName,
+  }),
+  kabaddi: (s) => ({
+    scoreA: String(s.scoreA), scoreB: String(s.scoreB),
+    detail: s.status === "finished" ? "" : s.needsTiebreak ? "Tie-break"
+      : s.breakNow && s.breakNow.kind === "half_time" ? "Half time" : s.halfName,
+  }),
+  football: (s) => {
+    const so = s.shootout;
+    let detail;
+    if (s.status === "finished") detail = s.ended === "shootout" ? "Penalties " + pair(so.scoreA, so.scoreB) : s.ended === "extra_time" ? "After extra time" : "";
+    else if (so) detail = "Penalties " + pair(so.scoreA, so.scoreB);
+    else if (s.needsDecision) detail = "Full time";
+    else if (!s.kickedOff) detail = "";
+    else if (s.breakNow && s.breakNow.kind === "half_time") detail = "Half time";
+    else detail = s.periodName;
+    return { scoreA: String(s.scoreA), scoreB: String(s.scoreB), detail };
+  },
+  handball: (s) => ({
+    scoreA: String(s.scoreA), scoreB: String(s.scoreB),
+    detail: s.status === "finished" ? "" : s.needsTiebreak ? "Full time" : !s.thrownOff ? ""
+      : s.breakNow && s.breakNow.kind === "half_time" ? "Half time" : s.periodName,
+  }),
+  frisbee: (s) => ({
+    scoreA: String(s.scoreA), scoreB: String(s.scoreB),
+    detail: s.status === "finished" ? "" : !s.begun ? "" : s.breakNow ? "Half time"
+      : s.timeUp ? "Time up · first to " + s.target : s.periodName + " · game to " + s.target,
+  }),
+  simple: (s) => ({ scoreA: String(s.scoreA), scoreB: String(s.scoreB), detail: "" }),
+};
+
+const EMPTY = { scoreA: "", scoreB: "", detail: "" };
+
+function cardScore(sport, state) {
+  const fn = state && Object.hasOwn(SPORTS, sport) ? SPORTS[sport] : null;
+  if (!fn) return EMPTY;
+  try {
+    return fn(state);
+  } catch (e) {
+    return EMPTY;      // an old cached state with a missing field: the card shows only the names, never breaks the list
+  }
+}
+
+module.exports = { cardScore };

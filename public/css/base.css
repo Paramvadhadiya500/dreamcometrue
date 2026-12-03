@@ -16,6 +16,7 @@
   --text: #111b33;
   --text-muted: #576377;     /* small grey text, empty messages (design #64748b is 4.4 : 1 on --bg: a bit darker) */
   --heading-muted: #2f3f66;  /* day headings in the schedule */
+  --text-faded: #6b7280;     /* score of the team that LOST (large bold text: 4.8 : 1 on white), the card arrow */
 
   /* brand (UI redesign, Dec 2026: navy-and-white) */
   --brand: #1e3a8a;          /* royal blue BACKGROUND: header, active tab. ALSO in <meta name="theme-color"> and the
@@ -35,8 +36,10 @@
   --live: #d42f2f;           /* LIVE as TEXT and the LIVE badge (white on it 4.9 : 1; design red #e94444 is only 3.9) */
   --live-badge: #d42f2f;     /* LIVE badge background (white text on it) */
   --live-accent: #e94444;    /* left edge of a live card, red dot, underline in the logo (no text on it) */
+  --live-soft: #f3c9c9;      /* thin line around a sport card while one of its matches is live (decoration only) */
   --done: #137a53;           /* finished: left edge, FINISHED label, winner's name */
   --done-bg: #eaf6ef;        /* FINISHED label background */
+  --done-grey-bg: #eceef3;   /* grey FINISHED badge on the match cards (redesign 2026-12-03; --text-muted on it 5.3 : 1) */
   --result: #137a53;         /* "X won" on a finished card */
   --upcoming: #3b6fe0;       /* left edge of a coming match */
   --upcoming-bg: #e8eefd;    /* time box of a coming match */
