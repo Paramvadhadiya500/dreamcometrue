@@ -9,6 +9,29 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-04 - Fix a timing bug in the team players e2e test (CI failed on 2160eb5)
+- **What:** `e2e/scorer-players.spec.js`: the second scorer phone now waits for LIVE and the folded box
+  ("... Tap to edit") before it taps the box open. Test only; no app change.
+- **Why:** GitHub CI e2e failed on `2160eb5` (the log needs a login, so not read). Reproduced in the same Linux
+  browser image (`mcr.microsoft.com/playwright:v1.64.1-noble`): it failed EVERY time, also on `c1988da` (CI was green
+  there, so it fails only sometimes on GitHub). Cause, seen with a debug copy of the test: before the score
+  arrives the scorer page thinks "not started" and shows the box OPEN; the test's tap then CLOSED it and it waited
+  30 s to type into a hidden box. For scorers this is harmless (the box may be open for a blink, then folds; once
+  they type it stays open).
+- **Checked:** Linux image, fresh test database: `npx playwright test` -> 97 passed (was 1 failed). Windows:
+  97 passed; `node test.js` -> All tests passed.
+- **Undo:** `git revert <this commit>`.
+
+## 2026-12-03 - SERVER: deployed the UI redesign (c1988da) and the sport card fix (2160eb5)
+- **What (done by hand on the server, DEPLOY.md section B):** first `c1988da` (redesign: sport cards, per-team
+  scores, bottom tabs, new match page), then `2160eb5` (names not cut inside a word, "today" counts live):
+  backup, `git pull`, `docker compose build`, `docker compose up -d`. No migration, no Redis flush.
+- **Why:** user wanted the new look live before the mock event and the event (4 Jan 2027).
+- **Checked:** user: works on their phone (after `2160eb5`, names fit on one line). CI was green for `c1988da`.
+  NOT checked by me on the server: `/ready`, `security-check.sh` output (not shared with me).
+- **Undo:** on the server: `git checkout 15431f9 && docker compose up -d --build` (the code before the redesign;
+  no database change to undo). Or only the fix: `git checkout c1988da && docker compose up -d --build`.
+
 ## 2026-12-03 - Sport cards: names never cut inside a word; "today" also counts live matches
 - **What:** `public/css/home.css`: sport names no longer break inside a word (was `overflow-wrap: anywhere`); the
   name size follows the phone width (14-16 px) and the icon box is smaller under 420 px (40 px) and 360 px (34 px).

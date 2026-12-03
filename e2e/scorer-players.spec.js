@@ -73,7 +73,12 @@ test("team players: scorer types and saves on a 360 px phone, errors keep the te
     const other = await browser.newPage({ viewport: { width: 360, height: 740 } });
     await loginScorer(other);
     await other.locator("#match").selectOption(id);
+    // wait for the score first: until it arrives the page thinks "not started" and shows the box OPEN; a tap then
+    // CLOSED it and the typing below waited for a hidden box (CI failure on 2160eb5, seen every time in Linux)
+    await expect(other.locator("#status")).toHaveText("LIVE");
+    await expect(other.locator("#plToggle")).toContainText("Tap to edit");
     await other.locator("#plToggle").click();
+    await expect(other.locator("#plB")).toBeVisible();
     await expect(other.locator("#plB")).toHaveValue("Dev Shah\n11 Om");
     await other.locator("#plB").fill("Someone else");                      // typing here: the live message must not wipe it
     await page.locator("#plA").fill("7 Rahul Sharma");
