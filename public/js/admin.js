@@ -231,6 +231,19 @@ function showBasketballHint() {
   $("bbHint").className = warn ? "small warn" : "small";
 }
 
+// Volleyball: 3rd-set points from the stage (college rule, the table comes from the server; not editable).
+// A started match keeps the points it was made with, so show those instead.
+function showVolleyballHint() {
+  const m = editingId ? overview.matches.find((x) => x.id === editingId) : null;
+  const deciding = m && m.sport === "volleyball" && m.events > 0 ? m.config.decidingPoints
+    : (overview.volleyballDeciding || {})[$("fStage").value];
+  const best = m && m.sport === "volleyball" && m.events > 0 ? m.config.bestOf : 3;
+  $("vbHint").textContent = deciding
+    ? "College rule: best of " + best + " sets, sets to 25, deciding set to " + deciding + ", win by 2" +
+      (m && m.events > 0 ? "" : " (set from the stage)")
+    : "";
+}
+
 // Kabaddi: half length from the category and the stage (college rule, the table comes from the server; not editable).
 function showKabaddiHint() {
   const cat = $("fCat").value;
@@ -300,6 +313,7 @@ function showOversHint() {
   $("oversHint").textContent = hint;
   $("oversHint").className = rule || !cat ? "small" : "small warn";
   showBasketballHint();
+  showVolleyballHint();
   showKabaddiHint();
   showFootballHint();
   showHandballHint();
@@ -340,13 +354,12 @@ function openForm(m) {
   $("fPlayers").value = c.players;
   $("fFree").value = String(c.freeHit);
   $("fBest").value = String(m ? m.bestOf : 3);
-  $("fVbBest").value = String(m && m.sport === "volleyball" ? m.config.bestOf : 3);
   $("fFrCap").value = String(m && m.sport === "frisbee" ? m.config.cap : 11);
   sportChanged();
 
   const locked = !!(m && m.events > 0);
   $("lockNote").style.display = locked ? "block" : "none";
-  for (const id of ["fSport", "fOvers", "fPlayers", "fFree", "fBest", "fVbBest", "fFrCap"]) $(id).disabled = locked;
+  for (const id of ["fSport", "fOvers", "fPlayers", "fFree", "fBest", "fFrCap"]) $(id).disabled = locked;
   showOversHint();                     // an existing match keeps its saved overs; only the hint is shown
 
   const box = $("fScorers");
@@ -398,7 +411,6 @@ function readForm() {
   }
   if (isStream(sport)) body.streamUrl = $("fStream").value.trim();
   if (sport === "table_tennis") body.bestOf = parseInt($("fBest").value, 10);
-  if (sport === "volleyball") body.config = { bestOf: parseInt($("fVbBest").value, 10) };
   if (sport === "frisbee") body.config = { cap: Number($("fFrCap").value) };
   return body;
 }

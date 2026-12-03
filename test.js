@@ -794,6 +794,37 @@ const { FailureLimiter } = require("./rateLimit");
   v = run([...setEv(25, 24)], { bestOf: 3, setPoints: 25, decidingPoints: 15, winBy: 1 });
   assert.strictEqual(v.setsA, 1, "win by 1");
 
+  // ---- college rule (2026-12-03): 3rd set to 15 only in the semi final and final ----
+  for (const s of ["group", "quarter_final", "knockout", "", undefined, "junk"]) {
+    assert.strictEqual(vb.collegeDecidingPoints(s), 25, "3rd set to 25: " + s);
+  }
+  assert.strictEqual(vb.collegeDecidingPoints("semi_final"), 15);
+  assert.strictEqual(vb.collegeDecidingPoints("final"), 15);
+  assert.deepStrictEqual(vb.collegeConfig("group"), { bestOf: 3, setPoints: 25, decidingPoints: 25, winBy: 2 });
+  assert.deepStrictEqual(vb.collegeConfig("final"), { bestOf: 3, setPoints: 25, decidingPoints: 15, winBy: 2 });
+  for (const s of ["group", "quarter_final", "semi_final", "final"]) assert.strictEqual(vb.checkConfig(vb.collegeConfig(s)), null, s);
+  // group / quarter final: the 3rd set goes past 15 and ends at 25 (win by 2)
+  const grp = vb.collegeConfig("quarter_final");
+  v = run([...oneAll, ...setEv(15, 13)], grp);
+  assert.deepStrictEqual([v.status, v.isDeciding, v.target, v.pointsA, v.pointsB], ["live", true, 25, 15, 13], "group: 15-13 does not end the 3rd set");
+  v = run([...oneAll, ...setEv(25, 23)], grp);
+  assert.deepStrictEqual([v.status, v.winner], ["finished", "A"], "group: 25-23 ends the 3rd set");
+  assert.deepStrictEqual(v.finishedSets, [[25, 20], [20, 25], [25, 23]]);
+  v = run([...oneAll, ...setEv(25, 24)], grp);
+  assert.strictEqual(v.status, "live", "group: deuce, 25-24 does not end the 3rd set");
+  v = run([...oneAll, ...setEv(27, 29)], grp);
+  assert.deepStrictEqual([v.status, v.winner], ["finished", "B"], "group: deuce goes on, 27-29 ends it");
+  // semi final / final: 3rd set to 15, deuce until a 2-point lead
+  const fnl = vb.collegeConfig("final");
+  v = run([...oneAll, ...setEv(15, 12)], fnl);
+  assert.deepStrictEqual([v.status, v.winner], ["finished", "A"], "final: 15-12 ends the 3rd set");
+  v = run([...oneAll, ...setEv(15, 14)], fnl);
+  assert.strictEqual(v.status, "live", "final: deuce, 15-14 does not end the 3rd set");
+  v = run([...oneAll, ...setEv(18, 20)], fnl);
+  assert.deepStrictEqual([v.status, v.winner], ["finished", "B"], "final: deuce goes on, 18-20 ends it");
+  v = run([...setEv(24, 26)], fnl);
+  assert.deepStrictEqual([v.setsA, v.setsB], [0, 1], "final: sets 1 and 2 are still to 25 with deuce");
+
   // ---- result() and headline() ----
   const nm = { A: "CSE", B: "ECE" };
   let st = run([...setEv(25, 20), P("A"), P("B"), P("A")]);
@@ -2101,6 +2132,17 @@ const { createQueue } = require("./public/queue");
   for (const category of ["male_faculty", "female_faculty", "mix"]) {
     assert.match(problem(hbBody({ category })), /handball is only for Boys and Girls/);
   }
+  // volleyball: best of 3, sets to 25, win by 2; 3rd set to 15 only in the semi final and final (from the stage)
+  const vbBody = (o) => ({ sport: "volleyball", teamA: "CSE", teamB: "ME", category: "boys", stage: "group", ...o });
+  const vb25 = { bestOf: 3, setPoints: 25, decidingPoints: 25, winBy: 2 };
+  const vb15 = { bestOf: 3, setPoints: 25, decidingPoints: 15, winBy: 2 };
+  assert.deepStrictEqual(parseMatch(vbBody({})).config, vb25, "group: 3rd set to 25");
+  assert.deepStrictEqual(parseMatch(vbBody({ stage: "quarter_final" })).config, vb25, "quarter final: 3rd set to 25");
+  assert.deepStrictEqual(parseMatch(vbBody({ stage: "knockout" })).config, vb25, "old 'knockout' stage: 3rd set to 25");
+  assert.deepStrictEqual(parseMatch(vbBody({ stage: "semi_final" })).config, vb15, "semi final: 3rd set to 15");
+  assert.deepStrictEqual(parseMatch(vbBody({ stage: "final", category: "girls" })).config, vb15, "final: 3rd set to 15");
+  assert.deepStrictEqual(parseMatch(vbBody({ config: { bestOf: 5, setPoints: 21, decidingPoints: 11, winBy: 1 } })).config, vb25,
+    "settings sent by the page are ignored (no best of 5)");
   // frisbee: Boys, Girls and Mix; the admin picks the point cap (default 11, the college rule), 7 per side
   const frBody = (o) => ({ sport: "frisbee", teamA: "CSE", teamB: "ME", category: "mix", stage: "group", ...o });
   assert.deepStrictEqual(parseMatch(frBody({})).config, { cap: 11, players: 7 });

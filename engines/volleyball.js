@@ -10,6 +10,18 @@
 
 const DEFAULT_CONFIG = { bestOf: 3, setPoints: 25, decidingPoints: 15, winBy: 2 };
 
+// College rule (decided 2026-12-03): every match is best of 3, sets to 25, win by 2 (no top limit).
+// The 3rd (deciding) set is to 15 only in the semi final and final; in every other stage it is to 25.
+// (The engine still understands best of 5, so an old best-of-5 match keeps its score; admin no longer makes one.)
+const SHORT_DECIDER_STAGES = ["semi_final", "final"];
+function collegeDecidingPoints(stage) {
+  return SHORT_DECIDER_STAGES.includes(stage) ? 15 : 25;
+}
+// The full settings the server saves for a new or edited match of this stage.
+function collegeConfig(stage) {
+  return { bestOf: 3, setPoints: 25, decidingPoints: collegeDecidingPoints(stage), winBy: 2 };
+}
+
 const isTeam = (t) => t === "A" || t === "B";
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
 
@@ -138,4 +150,4 @@ function headline(state, names) {
   return names.A + " " + sets + " " + names.B + " (" + label + ": " + state.pointsA + "-" + state.pointsB + ")";
 }
 
-module.exports = { compute, validate, clean, checkConfig, normalizeConfig, result, headline };
+module.exports = { compute, validate, clean, checkConfig, normalizeConfig, result, headline, collegeDecidingPoints, collegeConfig };

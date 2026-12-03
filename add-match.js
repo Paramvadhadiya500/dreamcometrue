@@ -6,7 +6,7 @@
 //   node add-match.js --id fb-2 --name "Football: G vs H" --sport football --scorer rahul (6-a-side, 2 x 15 min, group match)
 //   node add-match.js --id tt-3 --name "Table Tennis: E vs F" --sport table_tennis --bestof 5 --scorer neha
 //
-//   node add-match.js --id vb-4 --name "Volleyball: C vs D" --sport volleyball --bestof 5 --scorer neha   (--bestof 3 or 5, default 3)
+//   node add-match.js --id vb-4 --name "Volleyball: C vs D" --sport volleyball --scorer neha   (best of 3, all sets to 25, group match)
 //   node add-match.js --id tw-1 --name "Tug of War: I vs J" --sport tug_of_war --scorer neha   (always best of 3 pulls)
 //   node add-match.js --id bd-1 --name "Badminton: Rahul vs Amit" --sport badminton --scorer neha (best of 3 games to 15)
 //   node add-match.js --id hb-1 --name "Handball: K vs L" --sport handball --scorer neha   (2 x 15 min, group match)
@@ -67,10 +67,10 @@ async function main() {
       if (![1, 3, 5, 7].includes(bestOf)) throw new Error("--bestof must be 1, 3, 5 or 7");
     }
   } else if (a.sport === "volleyball") {
-    // the number of sets lives in config.bestOf (the best_of column stays 3 and is not used)
-    config = { ...volleyball.normalizeConfig({}), bestOf: a.bestof === undefined ? 3 : toInt(a.bestof, "--bestof") };
-    const problem = volleyball.checkConfig(config);
-    if (problem) throw new Error(problem);
+    // college rule: always best of 3, sets to 25, win by 2. This script makes group matches, so the
+    // 3rd set is to 25 too (a semi final / final, 3rd set to 15, is made in the admin panel).
+    if (a.bestof !== undefined) throw new Error("volleyball is always best of 3: leave out --bestof");
+    config = volleyball.collegeConfig("group");
   } else if (a.sport === "badminton") {
     config = badminton.normalizeConfig({});         // college rule: best of 3 games to 15, win by 2, cap 21
   } else if (a.sport === "handball") {

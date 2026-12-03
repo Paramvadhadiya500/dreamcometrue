@@ -9,6 +9,26 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - Volleyball: college rule from the stage (3rd set to 25, or 15 in semi final / final), best of 5 removed
+- **What:**
+  - `engines/volleyball.js`: new `collegeDecidingPoints(stage)` and `collegeConfig(stage)`. Every match: best of 3,
+    sets to 25, win by 2 with no top limit (deuce goes on). The 3rd set is to 15 only in the semi final and final;
+    group, quarter final (and the old "knockout" stage) play the 3rd set to 25. Scoring code itself is unchanged.
+  - `admin.js`: the server sets the volleyball settings from the stage and ignores what the page sends (like basketball /
+    kabaddi). A started match keeps the settings it was made with; changing its stage is refused only if that
+    would change the 3rd-set points. The overview sends `volleyballDeciding` (stage -> points) for the form hint.
+  - `public/admin.html`, `public/js/admin.js`: the "best of 3 / 5" select is gone; a hint shows the rule for the chosen stage.
+  - `add-match.js`: volleyball is always a best-of-3 group match (3rd set to 25); `--bestof` is refused for volleyball.
+  - `test.js`: new engine tests (group 3rd set 15-13 still live, 25-23 ends, deuce 27-29; final 15-12 ends, 15-14 live,
+    18-20 ends) and admin `parseMatch` tests for every stage. `PROJECT_CONTEXT.md` updated.
+- **Why:** user's college rules: no best of 5; non-final matches play all 3 sets to 25; semi final / final 25-25-15; deuce to a 2-point lead.
+- **Checked:** `node test.js` -> All tests passed. `node --check` on the changed JS files. NOT tested: the admin page
+  in a browser and the Playwright e2e tests (no server run for this change).
+- **Notes:** volleyball matches ALREADY in the database keep their saved settings (3rd set to 15, maybe best of 5).
+  A match that has not started gets the new rule when it is opened and saved in admin. The engine still reads old
+  best-of-5 settings, so an old match's score does not change.
+- **Undo:** `git revert <this commit>`. No database change.
+
 ## 2026-12-02 - Student pages: "Royal Bright" colors, light mode only, more space between sport circles (frontend only)
 - **What:**
   - `public/css/base.css`: royal blue `#1e3a8a` (header, chosen tab, icons) fading to `#2f56c9`; new `--gold #f5b301`

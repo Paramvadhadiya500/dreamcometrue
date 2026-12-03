@@ -32,6 +32,9 @@ const BASKETBALL_CATEGORIES = ["boys", "girls"];
 // { group: 7, quarter_final: 7, semi_final: 10, final: 10, knockout: 7 }: the admin form shows it (same numbers as the server)
 const BASKETBALL_MINUTES = Object.fromEntries(Object.keys(STAGES).map((s) => [s, basketball.collegeQuarterMinutes(s)]));
 
+// volleyball: { group: 25, quarter_final: 25, semi_final: 15, final: 15, knockout: 25 } = points in the 3rd set
+const VOLLEYBALL_DECIDING = Object.fromEntries(Object.keys(STAGES).map((s) => [s, volleyball.collegeDecidingPoints(s)]));
+
 // kabaddi: { boys: { group: 15, ..., final: 20 }, girls: { group: 10, ..., final: 15 } }: the admin form shows it
 const KABADDI_CATEGORIES = ["boys", "girls"];
 const KABADDI_MINUTES = Object.fromEntries(KABADDI_CATEGORIES.map((c) =>
@@ -162,15 +165,10 @@ function parseMatch(body) {
     const problem = cricket.checkConfig(config);
     if (problem) throw new Problem(problem);
   } else if (sport === "volleyball") {
-    // version 1: the admin picks only "best of"; the set points are the defaults (the best_of column is not used)
-    const c = body.config && typeof body.config === "object" && !Array.isArray(body.config) ? body.config : {};
-    const d = volleyball.normalizeConfig({});
-    config = {
-      bestOf: c.bestOf === undefined || c.bestOf === null ? d.bestOf : c.bestOf,
-      setPoints: d.setPoints,
-      decidingPoints: d.decidingPoints,
-      winBy: d.winBy,
-    };
+    // college rule, not editable: best of 3, sets to 25, win by 2; the 3rd set is to 15 in the
+    // semi final and final, to 25 in every other stage. Anything the page sends in config is ignored.
+    // (the best_of column is not used for volleyball)
+    config = volleyball.collegeConfig(stage);
     const problem = volleyball.checkConfig(config);
     if (problem) throw new Problem(problem);
   } else if (sport === "basketball") {
@@ -333,6 +331,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
       collegeOvers: OVERS_TABLE,                 // the admin form fills the overs from this (same numbers as the server)
       basketballMinutes: BASKETBALL_MINUTES,     // the admin form shows the quarter length from this
       kabaddiMinutes: KABADDI_MINUTES,           // the admin form shows the half length from this
+      volleyballDeciding: VOLLEYBALL_DECIDING,   // the admin form shows the 3rd-set points from this
       footballFormat: FOOTBALL_FORMAT,           // the admin form shows "6-a-side, 2 x 15 min" from this
     });
   }));
@@ -378,12 +377,18 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
     try {
       await client.query("BEGIN");
       try {
-        const cur = await client.query("SELECT id, sport, best_of, config FROM matches WHERE id = $1 FOR UPDATE", [id]);
+        const cur = await client.query("SELECT id, sport, best_of, config, stage FROM matches WHERE id = $1 FOR UPDATE", [id]);
         if (cur.rowCount === 0) throw new Problem("match not found", 404);
 
         const ev = await client.query("SELECT count(*)::int AS n FROM events WHERE match_id = $1", [id]);
         if (ev.rows[0].n > 0) {
           const old = cur.rows[0];
+          // volleyball: a started match keeps the points it was made with (also an old match made
+          // before the 2026-12-03 rule). Fixing the stage is fine, unless it changes the 3rd-set points.
+          if (old.sport === "volleyball" && m.sport === "volleyball" &&
+              volleyball.collegeDecidingPoints(old.stage) === volleyball.collegeDecidingPoints(m.stage)) {
+            m.config = volleyball.normalizeConfig(old.config);
+          }
           // basketball is not in this list on purpose: its minutes follow the stage and are only shown,
           // they never change the score, so fixing the stage of a started match is allowed.
           const sameSettings =

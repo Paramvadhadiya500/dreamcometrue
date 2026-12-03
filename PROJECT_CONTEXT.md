@@ -110,7 +110,10 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   group: `finish` without data, "no result" (a winner is refused). Scorer page: red "MATCH TIED · SUPER OVER" banner, abandon box
   (who goes through + Toss / College decision). Match page: MatchLogic.cricketLines.
   NOT supported: player names/stats, rain/DLS, penalty runs, retired batters, byes off a no ball, over-limits per bowler. Team names are "Team A/B".
-- volleyball (settings in matches.config: bestOf 3|5, setPoints 25, decidingPoints 15, winBy 2; the best_of column is NOT used):
+- volleyball (settings in matches.config: bestOf 3|5, setPoints 25, decidingPoints, winBy 2; the best_of column is NOT used).
+  College rule (2026-12-03), set by the server from the stage, not editable: volleyball.collegeConfig(stage) = best of 3, sets to 25,
+  win by 2 (no cap); 3rd set to 15 in semi_final/final, to 25 in every other stage. A started match keeps its saved config.
+  The engine still reads old bestOf 5 / decidingPoints 15 configs; admin and add-match.js only make best of 3:
   actions `point{team A|B}` (value missing or 1), `finish{data:{winner A|B}}` (scorer ends the match early and must pick the winner), `undo`.
   State: setsA/B, pointsA/B, currentSet, isDeciding, target, winBy, bestOf, setsToWin, finishedSets, winner, ended ("normal"|"walkover"), resultText, status.
   Rules: rally scoring, set to 25 win by 2 (no cap), deciding set (both teams one set from winning) to 15 win by 2. No draws.
