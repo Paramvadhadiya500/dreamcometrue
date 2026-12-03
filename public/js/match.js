@@ -19,7 +19,12 @@ function showConn() {
 }
 
 function join() { if (matchId) socket.emit("join-match", matchId); }
-socket.on("connect", () => { problem = false; showConn(); join(); });
+let connectedBefore = false;
+socket.on("connect", () => {
+  problem = false; showConn(); join();
+  if (connectedBefore) refreshPlayers();   // back after a drop: a players save may have been missed meanwhile
+  connectedBefore = true;
+});
 socket.on("disconnect", () => { problem = true; showConn(); });
 // The server cannot be reached. This also happens when the page OPENS while the server is down:
 // without this the page said "Loading..." forever. Socket.IO keeps trying again by itself.
@@ -110,6 +115,10 @@ socket.on("score:update", (s) => {
   $("name").textContent = s.name;
   document.title = s.name;
   $("board").hidden = false;
+  if (teamsNames.A !== teamName(s, "A") || teamsNames.B !== teamName(s, "B")) {
+    teamsNames = { A: teamName(s, "A"), B: teamName(s, "B") };
+    showTeams();
+  }
   const finished = s.status === "finished";
   const pill = MatchLogic.statusPill(s);            // FINISHED / LIVE / NOT STARTED YET
   $("status").textContent = pill.text;
@@ -488,6 +497,64 @@ function showFrisbee(s) {
   frTimer = lines.ticking ? setInterval(() => { const l = frisbeeClock(); if (!l || !l.ticking) { clearInterval(frTimer); frTimer = null; } }, 1000) : null;
 }
 
+// ---------- team players: the names the scorer typed (no lock: they can change during the match) ----------
+// The list comes with the match details (/api/match) and then live ("players:update") when a scorer saves.
+// Each save has a version number: an older list (a slow answer, a resent message) never replaces a newer one.
+let teamsPlayers = null;                 // { A: [...], B: [...] } or null
+let teamsVersion = -1;
+let teamsNames = { A: "", B: "" };       // from the details, then from every score update (the admin may rename)
+function setPlayers(players, version) {
+  const v = Number.isInteger(version) ? version : 0;
+  if (v < teamsVersion) return;
+  teamsVersion = v;
+  teamsPlayers = players;
+  showTeams();
+}
+function showTeams() {
+  const L = MatchLogic.teamsLines(teamsPlayers, teamsNames.A, teamsNames.B);
+  $("teams").hidden = !L.show;
+  if (!L.show) return;
+  L.teams.forEach((t, i) => {
+    const side = i === 0 ? "A" : "B";
+    $("teamsName" + side).textContent = t.name;
+    const list = $("teams" + side);
+    list.textContent = "";
+    if (t.empty) {
+      const li = document.createElement("li");
+      li.className = "none";
+      li.textContent = t.empty;
+      list.appendChild(li);
+      return;
+    }
+    for (const r of t.rows) {
+      const li = document.createElement("li");
+      if (t.shirts) {
+        const shirt = document.createElement("span");
+        shirt.className = "shirt";
+        shirt.textContent = r.shirt;
+        li.appendChild(shirt);
+      }
+      const name = document.createElement("span");
+      name.className = "pname";
+      name.textContent = r.name;           // text only: a typed name can never become HTML
+      li.appendChild(name);
+      list.appendChild(li);
+    }
+  });
+}
+async function refreshPlayers() {
+  try {
+    const r = await fetch("/api/match/" + encodeURIComponent(matchId));
+    if (!r.ok) return;
+    const m = await r.json();
+    if (!m.streamUrl) setPlayers(m.players, m.playersVersion);
+  } catch (e) { /* offline again: the next reconnect tries again */ }
+}
+socket.on("players:update", (m) => {
+  if (!m || m.matchId !== matchId) return;
+  setPlayers(m.players, m.version);
+});
+
 // place, time and competition
 async function loadMeta() {
   if (!matchId) return;
@@ -504,7 +571,9 @@ async function loadMeta() {
     if (m.venue) parts.push(m.venue);
     if (m.startTime) parts.push(new Date(m.startTime).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
     $("meta").textContent = parts.join(" · ");
-    if (m.streamUrl) showStream(m);
+    if (m.streamUrl) { showStream(m); return; }
+    if (!teamsNames.A) teamsNames = { A: m.teamA || "", B: m.teamB || "" };   // a score update may already have set them
+    setPlayers(m.players, m.playersVersion);
   } catch (e) { /* the score still works without this line */ }
 }
 

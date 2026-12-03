@@ -542,7 +542,30 @@
     return null;
   }
 
-  var api = { streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
+  // Team players (typed by the scorer, checked by players.js on the server): what the "Teams" section shows.
+  // players = { A: [{ shirt: 7 | null, name }], B: [...] } (may be missing or broken: never throws).
+  // show: false when no team has a player (the whole section stays hidden).
+  // A team with a shirt number for anyone gets a shirt column ("" for the others), so the names line up.
+  function teamsLines(players, nameA, nameB) {
+    var p = players && typeof players === "object" ? players : {};
+    var teams = [["A", nameA], ["B", nameB]].map(function (x) {
+      var list = Array.isArray(p[x[0]]) ? p[x[0]] : [];
+      var rows = list.filter(function (r) { return r && typeof r.name === "string" && r.name.trim() !== ""; })
+        .map(function (r) {
+          var ok = typeof r.shirt === "number" && r.shirt % 1 === 0 && r.shirt >= 1 && r.shirt <= 999;
+          return { shirt: ok ? "#" + r.shirt : "", name: r.name.trim() };
+        });
+      return {
+        name: x[1] || "Team " + x[0],
+        rows: rows,
+        shirts: rows.some(function (r) { return r.shirt !== ""; }),
+        empty: rows.length === 0 ? "Not added yet" : "",
+      };
+    });
+    return { show: teams[0].rows.length + teams[1].rows.length > 0, teams: teams };
+  }
+
+  var api = { teamsLines: teamsLines, streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     cricketLines: cricketLines, basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop,
     badmintonLines: badmintonLines, handballLines: handballLines, handballPop: handballPop,

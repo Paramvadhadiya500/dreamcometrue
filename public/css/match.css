@@ -111,3 +111,17 @@ h1 { font-size: 22px; margin: 4px 0 2px; }
 #crBig { padding: 0 6px; }
 @keyframes bump { from { background-color: var(--flash); transform: scale(1.12); } }
 .bump { animation: bump 1.5s ease-out; }
+
+/* team players (names typed by the scorer): one team under the other on a phone, side by side from 480 px */
+.teams { text-align: left; }
+.teams-title { font-size: 17px; margin: 0 0 8px; text-align: center; }
+.teams-grid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 480px) { .teams-grid { grid-template-columns: 1fr 1fr; } }
+.teams-col { min-width: 0; }
+.teams-col h3 { font-size: 16px; margin: 0; padding-bottom: 4px; border-bottom: 2px solid var(--line); overflow-wrap: anywhere; }
+.teams-list { list-style: none; margin: 0; padding: 0; font-size: 16px; }
+.teams-list li { display: flex; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.teams-list li:last-child { border-bottom: 0; }
+.teams-list .shirt { flex: 0 0 2.6em; text-align: right; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.teams-list .pname { min-width: 0; overflow-wrap: anywhere; }
+.teams-list .none { color: var(--text-muted); font-style: italic; }

@@ -856,7 +856,7 @@ test("9k. team players (migration 014): who may read/save, live message to viewe
     const stored = async () => (await pool.query("SELECT players, players_version FROM matches WHERE id = $1", [match])).rows[0];
 
     // a new match: empty lists everywhere (migration 014 default)
-    assert.deepStrictEqual((await getJson("/api/match/" + match)).body.players, { A: [], B: [] });
+    assert.deepStrictEqual([(await getJson("/api/match/" + match)).body.players, (await getJson("/api/match/" + match)).body.playersVersion], [{ A: [], B: [] }, 0]);
     const g = await getJson("/api/match/" + match + "/players", t1);
     assert.strictEqual(g.status, 200, JSON.stringify(g.body));
     assert.strictEqual(g.headers.get("cache-control"), "no-store");
@@ -882,7 +882,8 @@ test("9k. team players (migration 014): who may read/save, live message to viewe
     assert.deepStrictEqual(await live, { matchId: match, players: want, version: 1 });
     assert.strictEqual(v.updates.length, 0, "no score:update for a players save (the score packet is unchanged)");
     assert.deepStrictEqual((await stored()).players, want);
-    assert.deepStrictEqual((await getJson("/api/match/" + match)).body.players, want, "the 10 s match cache was cleared");
+    const meta = (await getJson("/api/match/" + match)).body;
+    assert.deepStrictEqual([meta.players, meta.playersVersion], [want, 1], "the 10 s match cache was cleared");
     assert.ok(serverLog.some((l) => l.includes("players saved: it_scorer1 " + match + " 2+1")), "who/which/how many is logged");
     assert.ok(!serverLog.some((l) => l.includes("Rahul Sharma")), "names are never logged");
 

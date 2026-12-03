@@ -119,6 +119,16 @@
   <p class="result" id="result" hidden></p>
 </section>
 
+<!-- Team players: the names the scorer typed (shirt number optional). Hidden while no team has any.
+     Filled by match.js with text only: a typed name can never become HTML. -->
+<section class="board teams" id="teams" aria-labelledby="teamsTitle" hidden>
+  <h2 id="teamsTitle" class="teams-title">Teams</h2>
+  <div class="teams-grid">
+    <div class="teams-col"><h3 id="teamsNameA"></h3><ul id="teamsA" class="teams-list"></ul></div>
+    <div class="teams-col"><h3 id="teamsNameB"></h3><ul id="teamsB" class="teams-list"></ul></div>
+  </div>
+</section>
+
 <!-- Valorant / BGMI: no score, only the YouTube live link (LIVE from the start time on) -->
 <section class="board" id="stream" aria-label="Live stream" hidden>
   <p id="streamStatus" class="pill"></p>

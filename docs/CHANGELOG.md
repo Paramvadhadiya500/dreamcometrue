@@ -9,6 +9,27 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - Team players, part 3 of 4: "Teams" section on the match page (students)
+- **What:**
+  - `public/match.html` + `public/css/match.css`: a "Teams" card under the score card: each team's name, then its
+    players (`#7 Rahul Sharma`). One team under the other on a phone, side by side from 480 px. A team with a shirt
+    number for anyone gets a shirt column, so names line up. An empty team says "Not added yet". The whole card is
+    hidden while no team has players (and always for badminton / Valorant / BGMI).
+  - `public/js/match-logic.js`: new `teamsLines()` (pure, never throws on missing or broken data).
+  - `public/js/match.js`: shows the list from the match details, updates it LIVE on `players:update` (no reload),
+    follows team renames from score updates, and after a reconnect asks again (a save made while the phone was
+    offline is not missed). Each list has a version: an older one never replaces a newer one. Names go in with
+    `textContent` only: a typed "name" with HTML stays text.
+  - `server.js`: `/api/match/:id` also sends `playersVersion`.
+  - Tests: `test-players.js` (teamsLines), `test-integration.js` 9k (playersVersion), new `e2e/match-players.spec.js`.
+- **Why:** part 3 of the team players plan (user, 2026-12-03): students see the players of both teams.
+- **Checked:** `node test.js` -> All tests passed. `node test-integration.js` -> All integration tests passed.
+  `npx playwright test` -> 97 passed (new: hidden until saved, appears live, shirts, "Not added yet", HTML name stays
+  text and does not run, fits 360 px with a 40-letter name, side by side at 640 px, new list after a reconnect,
+  hides when emptied, none for badminton). Screenshots at 360 px and 700 px looked right (Hindi name too).
+  NOT tested: a real phone, the real server.
+- **Undo:** `git revert <this commit>`. No database change.
+
 ## 2026-12-03 - Team players, part 2 of 4: the box on the scorer page
 - **What:**
   - `public/scorer.html`: a "Team players" box under the match name: two text boxes (one per team, labelled with

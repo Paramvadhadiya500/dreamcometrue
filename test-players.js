@@ -77,5 +77,27 @@ module.exports = function testPlayers() {
   assert.deepStrictEqual(ok(P.playersToText(list)), list);
   assert.strictEqual(P.playersToText(undefined), "");
 
+  // ---- match page: what the "Teams" section shows (public/js/match-logic.js) ----
+  const { teamsLines } = require("./public/js/match-logic");
+  const L = teamsLines({ A: [{ shirt: 7, name: "Rahul Sharma" }, { shirt: null, name: "Amit" }], B: [{ shirt: null, name: "Dev" }] }, "CSE", "IT");
+  assert.deepStrictEqual(L, { show: true, teams: [
+    { name: "CSE", rows: [{ shirt: "#7", name: "Rahul Sharma" }, { shirt: "", name: "Amit" }], shirts: true, empty: "" },
+    { name: "IT", rows: [{ shirt: "", name: "Dev" }], shirts: false, empty: "" },
+  ] });
+  // only one team typed: the other says so
+  const one = teamsLines({ A: [], B: [{ shirt: 3, name: "Asha" }] }, "CSE", "IT");
+  assert.deepStrictEqual([one.show, one.teams[0].empty, one.teams[0].rows, one.teams[1].empty], [true, "Not added yet", [], ""]);
+  // nothing typed, an old server without "players", or broken data: hidden, never throws
+  for (const p of [{ A: [], B: [] }, undefined, null, "x", 5, { A: "no", B: [null, 3, { name: 7 }, { name: "  " }] }]) {
+    assert.strictEqual(teamsLines(p, "CSE", "IT").show, false, JSON.stringify(p));
+  }
+  // odd shirt values are left out, the name stays; missing team names fall back
+  const odd = teamsLines({ A: [{ shirt: 0, name: "a" }, { shirt: 1000, name: "b" }, { shirt: 2.5, name: "c" }, { shirt: "7", name: "d" }] }, "", undefined);
+  assert.deepStrictEqual(odd.teams[0].rows.map((r) => r.shirt), ["", "", "", ""]);
+  assert.strictEqual(odd.teams[0].shirts, false);
+  assert.deepStrictEqual(odd.teams.map((t) => t.name), ["Team A", "Team B"]);
+  // a "name" that is code is just text (the page puts it in with textContent)
+  assert.strictEqual(teamsLines({ A: [{ shirt: null, name: "<img src=x onerror=alert(1)>" }] }, "A", "B").teams[0].rows[0].name, "<img src=x onerror=alert(1)>");
+
   console.log("team players tests passed");
 };
