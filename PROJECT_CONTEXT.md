@@ -41,7 +41,9 @@ engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cri
 engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js, handball.js, frisbee.js   (each also has result(state) and headline(state, names))
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
-migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage)
+migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage), 014_players.sql (matches.players + players_version)
+players.js           team players of a match (names only, shirt optional): reads the scorer's typed text, max 30 per team; none for badminton/valorant/bgmi.
+                     Routes in server.js: GET/PUT /api/match/:id/players (assigned scorer or admin, version check), names in /api/match/:id, socket "players:update"
 categories.js        names of the 5 categories (boys, girls, male_faculty, female_faculty, mix) and stages
 seed.js              creates demo users and 2 table tennis matches (DEMO passwords: do not use on the real server)
                      (matches are now normally created in the admin panel; add-match.js still works)

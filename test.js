@@ -1190,6 +1190,9 @@ require("./test-handball")();
 // ======================= Frisbee (college: point cap, half time, time up = highest + 1, 1 timeout per half) =======================
 require("./test-frisbee")();
 
+// ======================= Team players (names only, typed by the scorer; shirt optional) =======================
+require("./test-players")();
+
 // ======================= Startup guard: JWT_SECRET =======================
 const { checkJwtSecret, DEV_SECRET } = require("./config");
 {

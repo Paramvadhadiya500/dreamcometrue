@@ -16,6 +16,7 @@ const { createAdminRouter } = require("./admin");
 const { FailureLimiter } = require("./rateLimit");
 const { checkJwtSecret } = require("./config");
 const { createReadyCheck } = require("./ready");
+const { hasPlayers, emptyPlayers, normalizePlayers, parsePlayersBody } = require("./players");
 
 // In production (the Docker image sets NODE_ENV=production) a missing, default or short secret stops the server.
 // On a laptop it only warns, so `npm start` keeps working.
@@ -403,7 +404,7 @@ app.get("/api/match/:id", async (req, res) => {
     const hit = matchMetaCache.get(id);
     if (hit && Date.now() - hit.at < 10000) return res.json(hit.data);
     const r = await pool.query(
-      "SELECT id, name, sport, team_a, team_b, competition, category, stage, venue, start_time, stream_url FROM matches WHERE id = $1", [id]
+      "SELECT id, name, sport, team_a, team_b, competition, category, stage, venue, start_time, stream_url, players FROM matches WHERE id = $1", [id]
     );
     if (r.rowCount === 0) return res.status(404).json({ error: "match not found" });
     const m = r.rows[0];
@@ -419,6 +420,8 @@ app.get("/api/match/:id", async (req, res) => {
       teamA: (m.team_a || "").trim() || "Team A",
       teamB: (m.team_b || "").trim() || "Team B",
       streamUrl: m.stream_url || "",           // Valorant / BGMI: the YouTube live link (checked by admin.js); "" otherwise
+      // team players (names only, typed by the scorer); empty lists when none, or for a sport without players
+      players: hasPlayers(m.sport) ? normalizePlayers(m.players) : emptyPlayers(),
     };
     matchMetaCache.set(id, { at: Date.now(), data });
     res.json(data);
@@ -435,6 +438,73 @@ app.get("/api/my-matches", requireRole("scorer", "admin"), async (req, res) => {
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "server error" });
+  }
+});
+
+// ---------- team players of one match (names only), for the scorer page ----------
+// Only the scorer assigned to the match, or an admin (the same check as scoring). No lock: allowed before,
+// during and after the match (user, 2026-12-03). Never part of the score update sent on every point.
+async function playersMatch(req, res) {
+  const id = req.params.id;
+  if (!MATCH_ID_RE.test(id)) { res.status(404).json({ error: "match not found" }); return null; }
+  if (!(await canScore(req.user, id))) { res.status(403).json({ error: "not allowed" }); return null; }
+  return id;
+}
+
+app.get("/api/match/:id/players", requireRole("scorer", "admin"), async (req, res) => {
+  try {
+    res.set("Cache-Control", "no-store");
+    const id = await playersMatch(req, res);
+    if (!id) return;
+    const r = await pool.query("SELECT sport, players, players_version FROM matches WHERE id = $1", [id]);
+    if (r.rowCount === 0) return res.status(404).json({ error: "match not found" });
+    const m = r.rows[0];
+    res.json({ enabled: hasPlayers(m.sport), players: normalizePlayers(m.players), version: m.players_version });
+  } catch (e) {
+    console.error(e);
+    res.status(500).json({ error: "server error" });
+  }
+});
+
+// body: { A: "typed text", B: "typed text", version: the version the phone loaded }
+app.put("/api/match/:id/players", requireRole("scorer", "admin"), async (req, res) => {
+  let client = null;
+  try {
+    res.set("Cache-Control", "no-store");
+    const id = await playersMatch(req, res);
+    if (!id) return;
+    const body = req.body || {};
+    if (!Number.isInteger(body.version) || body.version < 0) return res.status(400).json({ error: "bad request" });
+    client = await pool.connect();
+    await client.query("BEGIN");
+    const r = await client.query("SELECT sport, team_a, team_b, players_version FROM matches WHERE id = $1 FOR UPDATE", [id]);
+    const stop = async (status, error) => { await client.query("ROLLBACK"); res.status(status).json({ error }); };
+    if (r.rowCount === 0) return await stop(404, "match not found");
+    const m = r.rows[0];
+    if (!hasPlayers(m.sport)) return await stop(400, "this sport has no team players");
+    // someone else saved after this phone loaded the list: never overwrite their newer list
+    if (m.players_version !== body.version) {
+      return await stop(409, "someone else changed the players. Reload to see their list, then make your change again");
+    }
+    const parsed = parsePlayersBody(body, teamNames(m));
+    if (parsed.error) return await stop(400, parsed.error);
+    const up = await client.query(
+      "UPDATE matches SET players = $2, players_version = players_version + 1 WHERE id = $1 RETURNING players_version",
+      [id, JSON.stringify(parsed.players)]
+    );
+    await client.query("COMMIT");
+    const version = up.rows[0].players_version;
+    // names are not logged (only who, which match, how many)
+    console.log("players saved:", req.user.username, id, parsed.players.A.length + "+" + parsed.players.B.length);
+    matchMetaCache.delete(id);                                 // the next /api/match/:id has the new names
+    io.to(id).emit("players:update", { matchId: id, players: parsed.players });   // open pages, every server
+    res.json({ ok: true, players: parsed.players, version });
+  } catch (e) {
+    console.error(e);
+    if (client) { try { await client.query("ROLLBACK"); } catch (_) {} }
+    if (!res.headersSent) res.status(500).json({ error: "server error" });
+  } finally {
+    if (client) client.release();
   }
 });
 

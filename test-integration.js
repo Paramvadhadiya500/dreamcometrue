@@ -835,6 +835,102 @@ test("9j. cricket Super Over: migration 013 sets knockout from the stage (safe t
   }
 });
 
+test("9k. team players (migration 014): who may read/save, live message to viewers, version check, bad lists, admin edit keeps them", async () => {
+  const match = "it-" + RUN + "-players";
+  const bd = "it-" + RUN + "-players-bd";
+  await pool.query("INSERT INTO matches (id, name, sport, team_a, team_b) VALUES ($1, 'Integration players', 'simple', 'CSE', 'IT')", [match]);
+  await pool.query("INSERT INTO matches (id, name, sport, team_a, team_b) VALUES ($1, 'Integration badminton', 'badminton', 'Asha', 'Riya')", [bd]);
+  for (const id of [match, bd]) await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ('it_scorer1', $1)", [id]);
+  try {
+    const t1 = (await login("it_scorer1")).body.token;
+    const tOut = (await login("it_outsider")).body.token;
+    const tAdm = (await login("it_admin")).body.token;
+    const put = async (id, body, token) => {
+      const res = await fetch(baseUrl + "/api/match/" + id + "/players", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", ...(token ? { Authorization: "Bearer " + token } : {}) },
+        body: JSON.stringify(body),
+      });
+      return { status: res.status, headers: res.headers, body: await res.json() };
+    };
+    const stored = async () => (await pool.query("SELECT players, players_version FROM matches WHERE id = $1", [match])).rows[0];
+
+    // a new match: empty lists everywhere (migration 014 default)
+    assert.deepStrictEqual((await getJson("/api/match/" + match)).body.players, { A: [], B: [] });
+    const g = await getJson("/api/match/" + match + "/players", t1);
+    assert.strictEqual(g.status, 200, JSON.stringify(g.body));
+    assert.strictEqual(g.headers.get("cache-control"), "no-store");
+    assert.deepStrictEqual(g.body, { enabled: true, players: { A: [], B: [] }, version: 0 });
+
+    // who may read and save: the assigned scorer and an admin only
+    assert.strictEqual((await getJson("/api/match/" + match + "/players")).status, 401);
+    assert.strictEqual((await getJson("/api/match/" + match + "/players", tOut)).status, 403);
+    assert.strictEqual((await put(match, { A: "x", B: "", version: 0 })).status, 401);
+    assert.strictEqual((await put(match, { A: "x", B: "", version: 0 }, tOut)).status, 403);
+    assert.strictEqual((await put("BAD_ID", { A: "x", B: "", version: 0 }, t1)).status, 404);
+    assert.strictEqual((await put("it-" + RUN + "-nope", { A: "x", B: "", version: 0 }, t1)).status, 403, "unknown match, scorer");
+    assert.strictEqual((await put("it-" + RUN + "-nope", { A: "x", B: "", version: 0 }, tAdm)).status, 404, "unknown match, admin");
+    assert.strictEqual((await stored()).players_version, 0, "nothing saved by the refused tries");
+
+    // the scorer saves: stored, answered, and every open match page gets it at once
+    const v = await viewer(match);
+    const live = new Promise((resolve) => v.socket.once("players:update", resolve));
+    const s1 = await put(match, { A: "7 Rahul Sharma\n<script>alert(1)</script>\n", B: "Amit", version: 0 }, t1);
+    assert.strictEqual(s1.status, 200, JSON.stringify(s1.body));
+    const want = { A: [{ shirt: 7, name: "Rahul Sharma" }, { shirt: null, name: "<script>alert(1)</script>" }], B: [{ shirt: null, name: "Amit" }] };
+    assert.deepStrictEqual(s1.body, { ok: true, players: want, version: 1 });
+    assert.deepStrictEqual(await live, { matchId: match, players: want });
+    assert.strictEqual(v.updates.length, 0, "no score:update for a players save (the score packet is unchanged)");
+    assert.deepStrictEqual((await stored()).players, want);
+    assert.deepStrictEqual((await getJson("/api/match/" + match)).body.players, want, "the 10 s match cache was cleared");
+    assert.ok(serverLog.some((l) => l.includes("players saved: it_scorer1 " + match + " 2+1")), "who/which/how many is logged");
+    assert.ok(!serverLog.some((l) => l.includes("Rahul Sharma")), "names are never logged");
+
+    // a second phone that still has version 0 cannot overwrite the newer list
+    const old = await put(match, { A: "Someone", B: "", version: 0 }, tAdm);
+    assert.strictEqual(old.status, 409, JSON.stringify(old.body));
+    assert.match(old.body.error, /someone else changed the players/);
+    assert.deepStrictEqual((await stored()).players, want);
+
+    // bad lists: a clear message with the team name, nothing saved
+    const b1 = await put(match, { A: "7 Rahul", B: "0 Amit", version: 1 }, t1);
+    assert.deepStrictEqual([b1.status, b1.body.error], [400, "IT line 1: shirt number must be 1 to 999"]);
+    const b2 = await put(match, { A: "7 a\n7 b", B: "", version: 1 }, t1);
+    assert.deepStrictEqual([b2.status, b2.body.error], [400, "CSE: shirt 7 is used twice (line 1 and line 2)"]);
+    for (const body of [{ A: "x", B: "" }, { A: "x", B: "", version: "1" }, { A: "x", B: "", version: -1 }, { A: ["x"], B: "", version: 1 }]) {
+      assert.strictEqual((await put(match, body, t1)).status, 400, JSON.stringify(body));
+    }
+    assert.strictEqual((await stored()).players_version, 1, "nothing saved by the bad tries");
+
+    // no lock: scoring has started, the admin still fixes a name; an empty list clears a team
+    assert.strictEqual((await act(await scorer("it_scorer1"), match, point("A", 1))).ok, true);
+    const a = await put(match, { A: "7 Rahul Sharma", B: "", version: 1 }, tAdm);
+    assert.deepStrictEqual([a.status, a.body.version], [200, 2], JSON.stringify(a.body));
+
+    // the admin "edit match" save does not wipe the players
+    const edit = await fetch(baseUrl + "/api/admin/matches/" + match, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + tAdm },
+      body: JSON.stringify({ sport: "simple", name: "Integration players renamed", teamA: "CSE", teamB: "IT", scorers: ["it_scorer1"] }),
+    });
+    assert.strictEqual(edit.status, 200, await edit.text());
+    assert.deepStrictEqual((await stored()).players, { A: [{ shirt: 7, name: "Rahul Sharma" }], B: [] });
+    assert.strictEqual((await stored()).players_version, 2);
+
+    // badminton (singles): no players box, a save is refused, the match page sends empty lists
+    assert.deepStrictEqual((await getJson("/api/match/" + bd + "/players", t1)).body.enabled, false);
+    const nb = await put(bd, { A: "Asha", B: "", version: 0 }, t1);
+    assert.deepStrictEqual([nb.status, nb.body.error], [400, "this sport has no team players"]);
+    assert.deepStrictEqual((await getJson("/api/match/" + bd)).body.players, { A: [], B: [] });
+  } finally {
+    for (const id of [match, bd]) {
+      await pool.query("DELETE FROM events WHERE match_id = $1", [id]);
+      await pool.query("DELETE FROM match_scorers WHERE match_id = $1", [id]);
+      await pool.query("DELETE FROM matches WHERE id = $1", [id]);
+    }
+  }
+});
+
 async function main() {
   const watchdog = setTimeout(() => { console.error("FAIL: integration tests took over 3 minutes"); finish(1); }, 180000);
 

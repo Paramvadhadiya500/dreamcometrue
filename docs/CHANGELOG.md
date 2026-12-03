@@ -9,6 +9,34 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - Team players, part 1 of 4: database + server (no page shows them yet)
+- **What:**
+  - `migrations/014_players.sql`: two new columns on `matches`: `players` (JSON, both teams' lists, empty by default)
+    and `players_version` (goes up by 1 on every save).
+  - `players.js` (new): reads the typed text, one player per line, shirt number optional at the start
+    (`7 Rahul`, `#7 Rahul`, `7. Rahul`). At most 30 players per team, names up to 40 letters, shirt 1-999 and not
+    twice in one team, empty lines skipped, hidden control / text-direction characters removed (Hindi / Gujarati
+    joiners kept). No players for badminton, Valorant, BGMI.
+  - `server.js`: `GET /api/match/:id/players` and `PUT /api/match/:id/players`: only the scorer assigned to the match
+    or an admin (same check as scoring). No lock: allowed before, during and after the match. A save must send the
+    version it loaded; if someone saved in between it is refused (409, "Reload"), so an old list never overwrites a
+    newer one. After a save: the 10 s match cache is cleared and open match pages get a small `players:update`
+    message. `/api/match/:id` now also returns `players`. The score update sent on every point is NOT changed.
+    The log says who saved, which match and how many players; names are not logged.
+  - Tests: `test-players.js` (new, called from `test.js`), `test-integration.js` case 9k. `PROJECT_CONTEXT.md` updated.
+- **Why:** user (2026-12-03): show the player names of both teams on the match page; teams change right before a match,
+  so the scorer types them. Decisions: no lock, shirt optional, full names, 30 per team, all sports except
+  badminton / Valorant / BGMI. Player stats (batting, bowling, raids) are NOT part of this.
+- **Checked:** `node test.js` -> All tests passed. `node test-integration.js` (docker-compose.test.yml) -> All
+  integration tests passed (23 cases, new 9k: who may read/save, live message, 409 on an old version, bad lists,
+  save after scoring started, admin "edit match" keeps the players, badminton refused).
+  NOT tested: Playwright e2e (no page changed yet), the real server, the migration on the real database.
+- **Deploy note:** needs migration 014 on the server: build, then `docker compose run --rm app node migrate.js`
+  (must print "applied 014_players.sql"), then `up -d` (DEPLOY.md order). New code on the old database would fail
+  every `/api/match/:id` (the `players` column would be missing).
+- **Undo:** `git revert <this commit>`. The two columns stay in the database (harmless, nothing reads them);
+  never edit 014: to remove them, add a new migration.
+
 ## 2026-12-03 - Home page: Athletics, Throwball, Table Football circles removed (frontend only)
 - **What:** `public/js/home-logic.js`: the three sports are out of the fixed circle list (14 circles now, plus "Other"
   when needed). `public/js/home.js`: their icons removed (the runner drawing stays, Kho-Kho uses it).
