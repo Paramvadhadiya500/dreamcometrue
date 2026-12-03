@@ -9,6 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - SERVER: deployed team players (014) + volleyball college rule + home page circles
+- **What (done by hand on the server, DEPLOY.md section B):** backup, `git pull` to `90e870f`, `docker compose build`,
+  `migrate.js` applied `014_players.sql`, `docker compose up -d`. This also put live the commits that were pushed
+  but not deployed before: `d8a0851` (volleyball college rule) and `1ae6871` (home page: 3 circles removed).
+- **Why:** user: team players should be live before the mock event and the event (4 Jan 2027).
+- **Checked:** user: migration applied, works on a phone (scorer box saves, students see the Teams card).
+  CI was green for `90e870f` before the deploy. NOT checked by me on the server: `/ready` and `security-check.sh`
+  output were not shared with me.
+- **Undo:** on the server: `git checkout 1ae6871 && docker compose up -d --build` (code before team players; the two
+  new columns can stay, the old code ignores them). Or restore the backup taken just before the deploy.
+
 ## 2026-12-03 - Team players, part 4 of 4: docs (scorer notes, mock-event check)
 - **What:** `docs/PRE_EVENT_TESTS.md` test 5: new step 7 (type players in 2 matches, change one during the match,
   Wi-Fi off while saving, two scorers on one match, students see the card live), a pass condition, and short
