@@ -497,7 +497,7 @@ app.put("/api/match/:id/players", requireRole("scorer", "admin"), async (req, re
     // names are not logged (only who, which match, how many)
     console.log("players saved:", req.user.username, id, parsed.players.A.length + "+" + parsed.players.B.length);
     matchMetaCache.delete(id);                                 // the next /api/match/:id has the new names
-    io.to(id).emit("players:update", { matchId: id, players: parsed.players });   // open pages, every server
+    io.to(id).emit("players:update", { matchId: id, players: parsed.players, version });   // open pages, every server
     res.json({ ok: true, players: parsed.players, version });
   } catch (e) {
     console.error(e);

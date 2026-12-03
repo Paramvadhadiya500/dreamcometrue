@@ -879,7 +879,7 @@ test("9k. team players (migration 014): who may read/save, live message to viewe
     assert.strictEqual(s1.status, 200, JSON.stringify(s1.body));
     const want = { A: [{ shirt: 7, name: "Rahul Sharma" }, { shirt: null, name: "<script>alert(1)</script>" }], B: [{ shirt: null, name: "Amit" }] };
     assert.deepStrictEqual(s1.body, { ok: true, players: want, version: 1 });
-    assert.deepStrictEqual(await live, { matchId: match, players: want });
+    assert.deepStrictEqual(await live, { matchId: match, players: want, version: 1 });
     assert.strictEqual(v.updates.length, 0, "no score:update for a players save (the score packet is unchanged)");
     assert.deepStrictEqual((await stored()).players, want);
     assert.deepStrictEqual((await getJson("/api/match/" + match)).body.players, want, "the 10 s match cache was cleared");

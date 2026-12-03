@@ -34,6 +34,14 @@
   #wktBtn { width: 92%; background: #f99; font-size: 24px; padding: 14px; }
   .small { font-size: 15px; padding: 10px; }
   .hint { color: #630; min-height: 22px; padding: 0 12px; }
+  /* team players: two big text boxes (18px: phones do not zoom in), full team names */
+  #plBox { padding: 0 12px; }
+  #plToggle { width: 100%; margin: 6px 0; text-align: left; overflow-wrap: anywhere; }
+  #plBox .hint { padding: 0; }
+  #plBox .plLabel { font-weight: bold; margin-top: 8px; overflow-wrap: anywhere; }
+  #plBox textarea { font-size: 18px; width: 100%; box-sizing: border-box; padding: 8px; }
+  #plSave { width: 100%; margin: 8px 0; font-size: 20px; padding: 14px; }
+  #plReload { margin: 4px 0; }
   button.names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vs { font-size: 18px; font-weight: bold; }
   /* sending status and warnings */
@@ -232,6 +240,20 @@
       <button onclick="discardOthers()">Discard</button>
     </div>
     <p id="err" class="err"></p>
+  </div>
+
+  <div id="plBox" style="display:none">
+    <button id="plToggle" class="small" onclick="plToggle()">Team players</button>
+    <div id="plForm" style="display:none">
+      <div class="hint">One player per line. Shirt number first is optional: "7 Rahul Sharma". At most 30 per team. Students see these names. You can change them any time.</div>
+      <div id="plLabelA" class="plLabel"></div>
+      <textarea id="plA" rows="6" oninput="plEdited()" autocapitalize="words" autocomplete="off" spellcheck="false" placeholder="7 Rahul Sharma&#10;Amit Patel"></textarea>
+      <div id="plLabelB" class="plLabel"></div>
+      <textarea id="plB" rows="6" oninput="plEdited()" autocapitalize="words" autocomplete="off" spellcheck="false" placeholder="10 Karan Mehta&#10;Dev Shah"></textarea>
+      <button id="plSave" onclick="plSave()">SAVE PLAYERS</button>
+      <div id="plMsg" class="hint"></div>
+      <button id="plReload" class="small" style="display:none" onclick="plReloadClicked()">Load the saved list</button>
+    </div>
   </div>
 
   <div id="startBox" style="display:none">
@@ -2351,6 +2373,144 @@
     }
     $("status").textContent = isStream ? "LIVE STREAM ONLY: no scoring" : statusText(s);
     updateStartUI();
+    plUpdateUI();                                              // team names on the labels; folds once the match has started
+  }
+
+  // ---------- team players (names only; the server checks the list again in players.js) ----------
+  // Every sport except badminton / Valorant / BGMI (the server answers enabled: false). No lock: the list can be
+  // changed before, during and after the match. Saved straight to the server, NOT through the entry queue,
+  // so it can never delay or mix with a score entry. Open before the match starts, folded after (the scorer can open it).
+  let plMatch = null;        // the match whose list is in the boxes
+  let plVersion = 0;         // the version the boxes were loaded from: the server refuses a save made from an older one
+  let plSaved = { A: [], B: [] };
+  let plDirty = false;       // typed but not saved
+  let plOpen = null;         // null = automatic, true / false = the scorer opened / closed it
+  let plLoaded = false, plLoading = false, plBusy = false;
+
+  const plList = (x) => (Array.isArray(x) ? x : []);
+  const plText = (list) => plList(list).map((p) => (p.shirt ? p.shirt + " " : "") + p.name).join("\n");
+  const plTeam = (t) => (lastState && lastState.matchId === plMatch ? teamName(lastState, t) : "Team " + t);
+
+  function plFill(players) {
+    plSaved = { A: plList(players && players.A), B: plList(players && players.B) };
+    $("plA").value = plText(plSaved.A);
+    $("plB").value = plText(plSaved.B);
+    plDirty = false;
+  }
+
+  function plSessionGone() {
+    logout();
+    $("loginErr").textContent = "Session expired. Please log in again.";
+  }
+
+  // keep = "reload" (the scorer asked) or "update" (someone else saved): same match, the box stays where it is
+  async function plLoad(matchId, keep) {
+    if (!keep) {
+      plMatch = matchId; plDirty = false; plOpen = null; plVersion = 0; plLoaded = false;
+      $("plBox").style.display = "none";
+      $("plMsg").textContent = "";
+      $("plReload").style.display = "none";
+    }
+    if (!matchId || !session) return;
+    plLoading = true;
+    try {
+      const r = await fetch("/api/match/" + encodeURIComponent(matchId) + "/players", { headers: { Authorization: "Bearer " + session.token } });
+      if (plMatch !== matchId) return;                                // another match was chosen meanwhile
+      if (r.status === 401) { plSessionGone(); return; }
+      if (!r.ok) return;
+      const d = await r.json();
+      if (plMatch !== matchId || !d || d.enabled !== true || !Number.isInteger(d.version)) return;
+      plVersion = d.version;
+      plFill(d.players);
+      plLoaded = true;
+      $("plReload").style.display = "none";
+      $("plMsg").textContent = keep === "reload" ? "Loaded the saved list." : keep === "update" ? "Someone else saved the team players: showing their list." : "";
+      $("plBox").style.display = "block";
+      plUpdateUI();
+    } catch (e) {
+      /* offline: no box now; it loads when the phone is back online (socket connect) */
+    } finally {
+      if (plMatch === matchId) plLoading = false;
+    }
+  }
+
+  function plUpdateUI() {
+    if ($("plBox").style.display !== "block") return;
+    const started = !!(lastState && lastState.matchId === plMatch && lastState.started !== false);
+    const open = plOpen !== null ? plOpen : plDirty || !started;
+    $("plForm").style.display = open ? "block" : "none";
+    const a = plTeam("A"), b = plTeam("B");
+    $("plLabelA").textContent = a + " players";
+    $("plLabelB").textContent = b + " players";
+    $("plToggle").textContent = open ? "Hide team players"
+      : "Team players: " + a + " " + plSaved.A.length + ", " + b + " " + plSaved.B.length + (plDirty ? " (NOT SAVED)" : "") + ". Tap to edit";
+  }
+
+  function plToggle() {
+    plOpen = $("plForm").style.display !== "block";
+    plUpdateUI();
+  }
+
+  function plEdited() {
+    plDirty = true;
+    $("plMsg").textContent = "Not saved yet. Tap SAVE PLAYERS.";
+  }
+
+  async function plSave() {
+    if (plBusy || !session || !plMatch || !plLoaded) return;
+    const matchId = plMatch;
+    const sentA = $("plA").value, sentB = $("plB").value;
+    plBusy = true;
+    $("plSave").disabled = true;
+    $("plMsg").textContent = "Saving...";
+    try {
+      const r = await fetch("/api/match/" + encodeURIComponent(matchId) + "/players", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.token },
+        body: JSON.stringify({ A: sentA, B: sentB, version: plVersion }),
+      });
+      if (plMatch !== matchId) return;
+      if (r.status === 401) { plSessionGone(); return; }
+      let d = null;
+      try { d = await r.json(); } catch (e) { d = null; }
+      if (plMatch !== matchId) return;
+      if (r.ok && d && d.ok) {
+        plVersion = d.version;
+        if ($("plA").value === sentA && $("plB").value === sentB) {
+          plFill(d.players);                                          // the cleaned list, as students see it
+          $("plMsg").textContent = "Saved ✓ " + new Date().toTimeString().slice(0, 5);
+        } else {
+          plSaved = { A: plList(d.players && d.players.A), B: plList(d.players && d.players.B) };
+          $("plMsg").textContent = "Saved, but you typed more after that. Tap SAVE PLAYERS again.";
+        }
+        $("plReload").style.display = "none";
+        plUpdateUI();
+        return;
+      }
+      if (r.status === 409) $("plReload").style.display = "inline-block";   // someone else saved first
+      $("plMsg").textContent = "NOT saved: " + ((d && d.error) || "server problem, try again") + ". Your text is kept.";
+    } catch (e) {
+      if (plMatch === matchId) $("plMsg").textContent = "NOT saved: no network. Your text is kept. Tap SAVE PLAYERS again.";
+    } finally {
+      plBusy = false;
+      $("plSave").disabled = false;
+    }
+  }
+
+  function plReloadClicked() {
+    if (plDirty && !confirm("Load the saved list? What you typed here will be lost.")) return;
+    plLoad(plMatch, "reload");
+  }
+
+  // before changing the match: typed names that are not saved would be lost
+  function plLeaveOk() {
+    if (!plDirty) return true;
+    if (!Array.from(sel.options).some((o) => o.value === plMatch)) return true;   // that match is no longer yours
+    return confirm("The team players you typed are NOT saved. Leave without saving?");
+  }
+
+  if (typeof window.addEventListener === "function") {
+    window.addEventListener("beforeunload", (e) => { if (plDirty) { e.preventDefault(); e.returnValue = ""; } });
   }
 
   function hideAllViews() {
@@ -2376,7 +2536,21 @@
     if (socket) socket.disconnect();
     socket = io({ auth: { token: session.token } });
 
-    socket.on("connect", () => { join(); nextTryAt = 0; render(); flush(true); });   // back online: send at once
+    socket.on("connect", () => {
+      join(); nextTryAt = 0; render(); flush(true);                // back online: send at once
+      if (sel.value && (plMatch !== sel.value || (!plLoaded && !plLoading))) plLoad(sel.value);   // team players box
+    });
+    // someone (another phone, the admin) saved the team players of this match
+    socket.on("players:update", (m) => {
+      if (!m || m.matchId !== sel.value || m.matchId !== plMatch || plBusy || !plLoaded) return;
+      if (Number.isInteger(m.version) && m.version <= plVersion) return;   // our own save (or older): already shown
+      if (plDirty) {
+        $("plMsg").textContent = "Someone else just saved the team players. Tap \"Load the saved list\" to see them (your typing will be lost).";
+        $("plReload").style.display = "inline-block";
+        return;
+      }
+      plLoad(m.matchId, "update");
+    });
     socket.on("disconnect", render);
     socket.on("connect_error", (err) => {
       if (err.message === "invalid token") {            // expired or fake token
@@ -2400,6 +2574,8 @@
   }
 
   sel.onchange = () => {
+    if (plMatch && sel.value !== plMatch && !plLeaveOk()) { sel.value = plMatch; return; }   // unsaved players: asked first
+    plLoad(sel.value);
     hideAllViews();
     mode = null;
     lastState = null;

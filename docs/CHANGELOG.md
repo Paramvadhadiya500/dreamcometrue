@@ -9,6 +9,27 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-03 - Team players, part 2 of 4: the box on the scorer page
+- **What:**
+  - `public/scorer.html`: a "Team players" box under the match name: two text boxes (one per team, labelled with
+    the team names), SAVE PLAYERS, a message line. Open before the match starts; folded after the start
+    ("Team players: CSE 11, IT 9. Tap to edit"), the scorer can open it any time (no lock). Hidden for badminton,
+    Valorant and BGMI (the server says so). Saved straight to the server, NOT through the score queue.
+    Messages: "Not saved yet", "Saved ✓ 10:42", the server's error ("IT line 1: ..."), "no network" (the typed text
+    always stays). Someone else saved: the list is reloaded, or, while this phone has unsaved typing, a
+    "Load the saved list" button (asks first). A double tap sends one save. Changing the match or closing the page
+    with unsaved names asks first. Not loaded because offline: it loads when the phone is back online.
+  - `server.js`: the `players:update` message now also carries the version, so a phone ignores its own save.
+  - Tests: `test-scorer-page.js` cases 15 + 16 (fake page; `makeWorld` takes a `fetchFn`), new
+    `e2e/scorer-players.spec.js` (real browser, 360 px phone), `test-integration.js` 9k updated.
+- **Why:** part 2 of the team players plan (user, 2026-12-03): the scorer types the teams before the match.
+- **Checked:** `node test.js` -> All tests passed (a deliberate break of the "own save" check made case 15 fail, then
+  restored). `node test-integration.js` -> All integration tests passed. `npx playwright test` -> 96 passed
+  (new: type, bad line refused with text kept, saved + cleaned list in the database, folded after start and still
+  saves, second phone refused and loads the new list, no box for badminton, page fits 360 px).
+  NOT tested: a real phone (iPhone / Android keyboard), the real server. Students do not see the names yet (part 3).
+- **Undo:** `git revert <this commit>`. No database change.
+
 ## 2026-12-03 - Team players, part 1 of 4: database + server (no page shows them yet)
 - **What:**
   - `migrations/014_players.sql`: two new columns on `matches`: `players` (JSON, both teams' lists, empty by default)

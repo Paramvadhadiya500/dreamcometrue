@@ -6,7 +6,7 @@ const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 const pageJs = blocks[blocks.length - 1][1];
 const queueJs = fs.readFileSync(path.join(__dirname, "public", "queue.js"), "utf8");
 
-function makeWorld({ storageBlocked = false, preset = {} } = {}) {
+function makeWorld({ storageBlocked = false, preset = {}, fetchFn = null } = {}) {
   let clock = 1_000_000;
   const timers = []; let tid = 0;
   const els = {};
@@ -39,9 +39,9 @@ function makeWorld({ storageBlocked = false, preset = {} } = {}) {
     document: { getElementById: el, createElement: () => mkEl("new") },
     io: () => socket,
     confirm: (m) => { confirms.push(m); return confirmAnswer; },
-    fetch: async (url) => url === "/login"
+    fetch: fetchFn || (async (url) => url === "/login"
       ? { status: 200, ok: true, json: async () => ({ token: "t", username: "rahul", role: "scorer", matches: [{ id: "m1", name: "Match 1" }] }) }
-      : { status: 200, ok: true, json: async () => [{ id: "m1", name: "Match 1" }] },
+      : { status: 200, ok: true, json: async () => [{ id: "m1", name: "Match 1" }] }),
     setTimeout: (fn, ms) => { timers.push({ id: ++tid, fn, at: clock + ms, ms, interval: false }); return tid; },
     clearTimeout: (id) => { const i = timers.findIndex((t) => t.id === id); if (i >= 0) timers.splice(i, 1); },
     setInterval: (fn, ms) => { timers.push({ id: ++tid, fn, at: clock + ms, ms, interval: true }); return tid; },
@@ -63,6 +63,7 @@ function makeWorld({ storageBlocked = false, preset = {} } = {}) {
     retryPending() { return timers.some((x) => !x.interval); },
     ack(res) { const s = sent.shift(); assert.ok(s, "something was sent"); s.cb(res === "TIMEOUT" ? new Error("timeout") : null, res === "TIMEOUT" ? undefined : res); return s.payload; },
     render() { ctx.render(); },
+    serverSays(ev, data) { handlers[ev](data); },     // a socket message from the server
   };
 }
 
@@ -1553,6 +1554,171 @@ const blockedTest = (async () => {
   w.el("match").onchange();
   assert.ok(!shown(w, "streamNote"), "another match chosen: note hidden");
   ok("Valorant / BGMI: no buttons on the scorer page");
+}
+
+// ---- 15. team players box: load, open before START / folded after, save, refused, someone else saved, offline, leave ----
+{
+  const shown = (w, id) => w.el(id).style.display === "block";
+  const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  const calls = [];
+  let srv = { enabled: true, players: { A: [{ shirt: 7, name: "Rahul" }], B: [] }, version: 3 };
+  let mode = "ok";                                         // ok | bad | conflict | offline | expired
+  const fetchFn = async (url, opts = {}) => {
+    const method = opts.method || "GET";
+    calls.push({ url, method, auth: opts.headers && opts.headers.Authorization, body: opts.body ? JSON.parse(opts.body) : null });
+    if (url === "/api/my-matches") return { status: 200, ok: true, json: async () => [{ id: "m1", name: "Match 1" }, { id: "m2", name: "Match 2" }] };
+    if (!url.startsWith("/api/match/")) return { status: 200, ok: true, json: async () => ({}) };
+    if (mode === "offline") throw new Error("network down");
+    if (mode === "expired") return { status: 401, ok: false, json: async () => ({ error: "login required" }) };
+    if (method === "GET") return { status: 200, ok: true, json: async () => (url.includes("/m2/") ? { enabled: false, players: { A: [], B: [] }, version: 0 } : srv) };
+    if (mode === "bad") return { status: 400, ok: false, json: async () => ({ error: "IT line 1: shirt number must be 1 to 999" }) };
+    if (mode === "conflict") return { status: 409, ok: false, json: async () => ({ error: "someone else changed the players. Reload to see their list, then make your change again" }) };
+    srv = { enabled: true, players: { A: [{ shirt: 9, name: "Amit Patel" }], B: [{ shirt: null, name: "Dev" }] }, version: srv.version + 1 };
+    return { status: 200, ok: true, json: async () => ({ ok: true, players: srv.players, version: srv.version }) };
+  };
+  const gets = () => calls.filter((c) => c.method === "GET" && c.url.startsWith("/api/match/")).length;
+  const puts = () => calls.filter((c) => c.method === "PUT");
+  const st = (started) => ({ matchId: "m1", name: "Match 1", sport: "simple", teamA: "CSE", teamB: "IT", scoreA: 0, scoreB: 0, status: "live", winner: null, version: 0, started });
+
+  const w = makeWorld({ preset: { "scorer-session": session }, fetchFn });
+  assert.ok(!shown(w, "plBox"), "nothing shown before the list has loaded");
+  w.connect();
+  await settle();
+  assert.deepStrictEqual(calls.find((c) => c.url === "/api/match/m1/players"), { url: "/api/match/m1/players", method: "GET", auth: "Bearer t", body: null });
+  assert.ok(shown(w, "plBox") && shown(w, "plForm"), "loaded; open before the match starts");
+  assert.deepStrictEqual([w.el("plA").value, w.el("plB").value], ["7 Rahul", ""]);
+
+  w.ctx.showState(st(false));
+  assert.deepStrictEqual([w.el("plLabelA").textContent, w.el("plLabelB").textContent], ["CSE players", "IT players"]);
+  assert.ok(shown(w, "plForm"), "not started: still open");
+  w.ctx.showState(st(true));
+  assert.ok(!shown(w, "plForm"), "started: folded, so the score buttons stay on top");
+  assert.strictEqual(w.el("plToggle").textContent, "Team players: CSE 1, IT 0. Tap to edit");
+  w.ctx.plToggle();
+  assert.ok(shown(w, "plForm"), "no lock: opens after the start");
+  assert.strictEqual(w.el("plToggle").textContent, "Hide team players");
+  w.ctx.showState(st(true));
+  assert.ok(shown(w, "plForm"), "a new score does not close what the scorer opened");
+
+  // typed, refused by the server: message, text kept, still not saved
+  w.el("plA").value = "9 Amit Patel"; w.el("plB").value = "Dev"; w.ctx.plEdited();
+  assert.strictEqual(w.el("plMsg").textContent, "Not saved yet. Tap SAVE PLAYERS.");
+  mode = "bad";
+  await w.ctx.plSave();
+  assert.deepStrictEqual(puts()[0], { url: "/api/match/m1/players", method: "PUT", auth: "Bearer t", body: { A: "9 Amit Patel", B: "Dev", version: 3 } });
+  assert.strictEqual(w.el("plMsg").textContent, "NOT saved: IT line 1: shirt number must be 1 to 999. Your text is kept.");
+  assert.deepStrictEqual([w.el("plA").value, w.el("plB").value], ["9 Amit Patel", "Dev"]);
+  w.ctx.plToggle();
+  assert.strictEqual(w.el("plToggle").textContent, "Team players: CSE 1, IT 0 (NOT SAVED). Tap to edit");
+  w.ctx.plToggle();
+
+  // saved: the cleaned list from the server, the new version is used next time; never through the score queue
+  mode = "ok";
+  const p1 = w.ctx.plSave(), p2 = w.ctx.plSave();          // a double tap
+  await Promise.all([p1, p2]);
+  assert.strictEqual(puts().length, 2, "the double tap sent ONE more save");
+  assert.ok(/^Saved \u2713 \d\d:\d\d$/.test(w.el("plMsg").textContent), w.el("plMsg").textContent);
+  assert.deepStrictEqual([w.el("plA").value, w.el("plB").value], ["9 Amit Patel", "Dev"]);
+  assert.strictEqual(w.sent.length, 0, "no score entry was sent");
+
+  // the server's live message about our own save: ignored (no reload, message stays)
+  const g0 = gets();
+  w.serverSays("players:update", { matchId: "m1", players: srv.players, version: 4 });
+  await settle();
+  assert.strictEqual(gets(), g0);
+  // someone else saved (version 5), nothing typed here: the new list is loaded
+  srv = { enabled: true, players: { A: [{ shirt: 1, name: "Om" }], B: [] }, version: 5 };
+  w.serverSays("players:update", { matchId: "m1", players: srv.players, version: 5 });
+  w.serverSays("players:update", { matchId: "m2", players: srv.players, version: 9 });   // another match: ignored
+  await settle();
+  assert.strictEqual(gets(), g0 + 1);
+  assert.strictEqual(w.el("plA").value, "1 Om");
+  assert.strictEqual(w.el("plMsg").textContent, "Someone else saved the team players: showing their list.");
+  // someone else saved while we were typing: our text stays, a button offers their list
+  w.el("plB").value = "Raj"; w.ctx.plEdited();
+  srv = { ...srv, version: 6 };
+  w.serverSays("players:update", { matchId: "m1", players: srv.players, version: 6 });
+  await settle();
+  assert.strictEqual(gets(), g0 + 1, "not loaded over the typing");
+  assert.strictEqual(w.el("plB").value, "Raj");
+  assert.ok(w.el("plMsg").textContent.startsWith("Someone else just saved the team players."));
+  assert.strictEqual(w.el("plReload").style.display, "inline-block");
+
+  // saving from the old version is refused (409): text kept; "Load the saved list" asks first
+  mode = "conflict";
+  await w.ctx.plSave();
+  assert.strictEqual(puts().at(-1).body.version, 5);
+  assert.ok(w.el("plMsg").textContent.startsWith("NOT saved: someone else changed the players."));
+  assert.strictEqual(w.el("plB").value, "Raj");
+  w.setConfirm(false);
+  w.ctx.plReloadClicked();
+  await settle();
+  assert.strictEqual(w.el("plB").value, "Raj", "said no: typing kept");
+  assert.ok(w.confirms.at(-1).includes("What you typed here will be lost"));
+  w.setConfirm(true);
+  w.ctx.plReloadClicked();
+  await settle();
+  assert.deepStrictEqual([w.el("plA").value, w.el("plB").value, w.el("plMsg").textContent], ["1 Om", "", "Loaded the saved list."]);
+  assert.strictEqual(w.el("plReload").style.display, "none");
+  mode = "ok";
+  await w.ctx.plSave();
+  assert.strictEqual(puts().at(-1).body.version, 6, "after loading, the save uses the new version");
+
+  // no network: clear message, text kept
+  w.el("plA").value = "5 Jay"; w.ctx.plEdited();
+  mode = "offline";
+  await w.ctx.plSave();
+  assert.strictEqual(w.el("plMsg").textContent, "NOT saved: no network. Your text is kept. Tap SAVE PLAYERS again.");
+  assert.strictEqual(w.el("plA").value, "5 Jay");
+
+  // another match while names are not saved: asked first; "no" stays on this match
+  mode = "ok";
+  await settle();                                          // the 30 s match list (m1, m2) is in the select
+  w.setConfirm(false);
+  w.el("match").value = "m2";
+  w.el("match").onchange();
+  assert.strictEqual(w.el("match").value, "m1");
+  assert.strictEqual(w.confirms.at(-1), "The team players you typed are NOT saved. Leave without saving?");
+  assert.strictEqual(w.el("plA").value, "5 Jay");
+  w.setConfirm(true);
+  w.el("match").value = "m2";
+  w.el("match").onchange();
+  assert.ok(!shown(w, "plBox"), "box hidden at once for the new match");
+  await settle();
+  assert.ok(!shown(w, "plBox"), "m2 is badminton / Valorant / BGMI (enabled: false): no box");
+  const n = puts().length;
+  await w.ctx.plSave();
+  assert.strictEqual(puts().length, n, "no save for a match without a players box");
+
+  // login expired while loading: back to the login box
+  mode = "expired";
+  w.el("match").value = "m1";
+  w.el("match").onchange();
+  await settle();
+  assert.strictEqual(w.el("loginBox").style.display, "block");
+  assert.strictEqual(w.el("loginErr").textContent, "Session expired. Please log in again.");
+  ok("team players box: open before start, folded after, save / refused / someone else saved / offline / unsaved warning");
+}
+
+// ---- 16. team players: offline when the page opens -> the box loads when the phone is back online ----
+{
+  let online = false;
+  const fetchFn = async (url) => {
+    if (url === "/api/my-matches") return { status: 200, ok: true, json: async () => [{ id: "m1", name: "Match 1" }] };
+    if (!online) throw new Error("network down");
+    return { status: 200, ok: true, json: async () => ({ enabled: true, players: { A: [], B: [{ shirt: null, name: "Asha" }] }, version: 0 }) };
+  };
+  const settle = async () => { for (let i = 0; i < 10; i++) await new Promise((r) => setImmediate(r)); };
+  const w = makeWorld({ preset: { "scorer-session": session }, fetchFn });
+  w.connect();
+  await settle();
+  assert.notStrictEqual(w.el("plBox").style.display, "block");
+  online = true;
+  w.disconnect(); w.connect();
+  await settle();
+  assert.strictEqual(w.el("plBox").style.display, "block");
+  assert.strictEqual(w.el("plB").value, "Asha");
+  ok("team players box loads after the phone comes back online");
 }
 
 await blockedTest;
