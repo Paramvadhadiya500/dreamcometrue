@@ -65,6 +65,7 @@ services:
     environment:
       DOMAIN: "${DOMAIN:-:80}"                    # empty means plain HTTP on port 80
       ACME_PROFILE: "${ACME_PROFILE:-classic}"    # use "shortlived" when DOMAIN is an IP address
+      WWW_DOMAIN: "${WWW_DOMAIN:-}"               # optional, e.g. www.<domain>: redirected to DOMAIN
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile
       - ./public-errors:/srv/errors:ro            # the "back in a moment" page (Caddyfile, handle_errors)

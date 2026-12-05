@@ -9,6 +9,40 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Optional `www` name: redirect to the main domain (WWW_DOMAIN)
+
+- **What:** `Caddyfile` serves `{$DOMAIN} {$WWW_DOMAIN}`; a request for the www name gets a 301 to
+  `https://DOMAIN` with the same path and query. `docker-compose.yml` passes `WWW_DOMAIN` (default empty) to Caddy;
+  `.env.example` explains it. `docs/DOMAIN_SETUP.md`: spelling fixed to `sporual.in` (the bought name), new
+  section 7b with the steps. Nothing changes on a server whose `.env` has no `WWW_DOMAIN`.
+- **Why:** many people type `www.`; without this, `https://www.sporual.in` shows a certificate error.
+- **Checked:** `caddy validate` (caddy:2 image) passes for DOMAIN `:80`, an IP + shortlived, the domain alone, and
+  domain + WWW_DOMAIN. A throwaway Caddy (DOMAIN=localhost, WWW_DOMAIN=www.localhost): www gave
+  `301 -> https://localhost/match.html?id=5`, the main name was not redirected. NOT tested yet: on the real server
+  with a real `www` certificate (DOMAIN_SETUP.md 7b). `node test.js` not run (no app code changed).
+- **Undo:** remove `WWW_DOMAIN` from the server `.env` and `docker compose up -d caddy`; or `git revert` this commit.
+
+## 2026-12-05 - Server switched from the IP address to the domain sporual.in (by hand)
+
+- **What:** GoDaddy DNS: parked A record for `@` changed to the server's Elastic IP, `www` record deleted,
+  forwarding off. Server `.env`: `DOMAIN=sporual.in`, `ACME_PROFILE=classic`, then `docker compose up -d caddy`
+  (DOMAIN_SETUP.md sections 3-6).
+- **Why:** the IP address only gets 6-day certificates; a domain gets 90-day ones and is easy for posters and QR codes.
+- **Checked:** user did all checks in DOMAIN_SETUP.md section 6 (passed). From the laptop on 2026-12-06:
+  `https://sporual.in/ready` = 200, certificate valid until 5 Mar 2027 (after the 4 Jan event), `www.sporual.in`
+  has no DNS record (as planned).
+- **Undo:** on the server `.env`: old `DOMAIN` (the IP) and `ACME_PROFILE=shortlived`, `docker compose up -d caddy`.
+
+## 2026-12-05 - DEPLOYED to the server: games-big layout, long names, doubles (up to 865bddd)
+
+- **What:** done by hand on the server (DEPLOY.md section B: backup, git pull, build, migrate, up -d, ready check,
+  security check). Brings 1ea7d7e (table tennis / badminton / volleyball: game now big; long names fit),
+  9f79535 + 865bddd (tests only), and the earlier not-yet-deployed 278716d (Singles / Doubles), 97d0096 (badminton
+  match page), 622e0b2 (frisbee match page). No new migration (last is 014, applied 2026-12-03).
+- **Why:** user wanted the new score layout live before the event.
+- **Checked:** CI green on 865bddd (unit, integration, image, e2e). User checked on a phone after the deploy: works.
+- **Undo:** on the server `git checkout 0a3643f` then `docker compose up -d --build` (no database change to undo).
+
 ## 2026-12-05 - Fix the second CI e2e failure: long-name test depended on the font (test only)
 
 - **What:** `e2e/match-board.spec.js` "long names" test no longer requires "no break inside a word" (`.squeeze`).

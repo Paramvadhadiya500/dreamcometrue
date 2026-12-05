@@ -1,6 +1,6 @@
-# Domain setup: spoural.in (bought from GoDaddy)
+# Domain setup: sporual.in (bought from GoDaddy)
 
-Plan for moving the site from the bare server IP address to `https://spoural.in`.
+Plan for moving the site from the bare server IP address to `https://sporual.in`.
 Read it all once BEFORE buying. Never write passwords, keys or the server IP into this file (the repo is public):
 `<SERVER-IP>` below means the Elastic IP of the EC2 server.
 
@@ -13,7 +13,7 @@ Each step says where it runs: **[browser]**, **[PowerShell]** (your laptop), **[
 | Problem now | After the domain |
 |---|---|
 | HTTPS on a bare IP gets only a **6-day** certificate. Server off for ~6 days, or one failed renewal = every phone shows "Not secure". | Normal **90-day** certificate. Caddy renews it about 30 days before the end, so a few bad days do not matter. |
-| `https://13.x.x.x` is hard to type and looks suspicious. | `spoural.in` is easy for posters, QR codes, WhatsApp. |
+| `https://13.x.x.x` is hard to type and looks suspicious. | `sporual.in` is easy for posters, QR codes, WhatsApp. |
 | New server or new IP = every poster / QR code is wrong. | Change one DNS record; posters stay right. |
 | No way to put a shield in front during an attack. | Possible later with Cloudflare (section 9, optional). |
 
@@ -35,7 +35,7 @@ What does NOT change: the code, the database, the scores, the passwords, AWS sec
 
 ## 2. Buying on GoDaddy [browser]
 
-1. Search `spoural.in`. Check **both** prices: first year AND renewal (renewal is often higher).
+1. Search `sporual.in`. Check **both** prices: first year AND renewal (renewal is often higher).
 2. Buy **1 or 2 years** (the event plus the next one).
 3. Use your **real** name, email, phone and address. The `.in` registry (NIXI) can suspend a domain with fake
    details and may ask for ID proof.
@@ -54,7 +54,7 @@ What does NOT change: the code, the database, the scores, the passwords, AWS sec
 
 ## 3. Point the domain at the server [browser, GoDaddy]
 
-GoDaddy: My Products -> `spoural.in` -> **DNS** (DNS Management).
+GoDaddy: My Products -> `sporual.in` -> **DNS** (DNS Management).
 
 1. **Delete GoDaddy's default "Parked" A record** for `@` (it points to a GoDaddy parking page).
    If you leave it, half the visitors land on the parking page.
@@ -65,10 +65,10 @@ GoDaddy: My Products -> `spoural.in` -> **DNS** (DNS Management).
    |---|---|---|---|
    | A | `@` | `<SERVER-IP>` (the Elastic IP) | lowest GoDaddy allows (e.g. 600 seconds) |
 
-4. `www`: GoDaddy usually makes `www` a CNAME to `@`. Our Caddy serves **only** `spoural.in`, so
-   `https://www.spoural.in` would show a certificate error. Choose one:
-   - **Simple (recommended now):** delete the `www` record and always share `spoural.in` without `www`.
-   - Later: Caddy can also serve `www` and redirect it; that is a small Caddyfile change (ask first, test it).
+4. `www`: GoDaddy usually makes `www` a CNAME to `@`. Our Caddy serves **only** `sporual.in`, so
+   `https://www.sporual.in` would show a certificate error. Choose one:
+   - **Simple (recommended now):** delete the `www` record and always share `sporual.in` without `www`.
+   - Later: Caddy can also serve `www` and redirect it to `sporual.in`: section 7b.
 5. Do not add or change other records (MX etc.) unless you know why.
 
 ---
@@ -76,8 +76,8 @@ GoDaddy: My Products -> `spoural.in` -> **DNS** (DNS Management).
 ## 4. Check DNS before touching the server [PowerShell]
 
 ```powershell
-Resolve-DnsName spoural.in -Type A -Server 8.8.8.8
-Resolve-DnsName spoural.in -Type A -Server 1.1.1.1
+Resolve-DnsName sporual.in -Type A -Server 8.8.8.8
+Resolve-DnsName sporual.in -Type A -Server 1.1.1.1
 ```
 
 Both must show **only** `<SERVER-IP>`. If you still see a GoDaddy address, wait (up to the TTL, sometimes longer)
@@ -90,7 +90,7 @@ tries lock you out for a while.
 
 **Before you start:**
 - No match is live and no scorer is entering scores. Phones keep unsent entries and logins **per address**:
-  entries waiting on the old IP address will NOT appear on `spoural.in`.
+  entries waiting on the old IP address will NOT appear on `sporual.in`.
 - Ports 80 and 443 are open to everyone in the security group (`0.0.0.0/0`). They already are; only port 22 is "My IP".
 - Note the current lines so you can undo:
 
@@ -105,7 +105,7 @@ grep -E '^(DOMAIN|ACME_PROFILE)=' .env
 
 1. Edit `.env` (e.g. `nano .env`) and set:
    ```
-   DOMAIN=spoural.in
+   DOMAIN=sporual.in
    ACME_PROFILE=classic
    ```
 2. Restart only Caddy:
@@ -116,7 +116,7 @@ grep -E '^(DOMAIN|ACME_PROFILE)=' .env
    ```bash
    docker compose logs --since 5m caddy | grep -i -E "certificate|obtain|error" | tail -20
    ```
-   Good: a line like "certificate obtained successfully" for `spoural.in`. Bad: "error" lines; then go to **Undo**.
+   Good: a line like "certificate obtained successfully" for `sporual.in`. Bad: "error" lines; then go to **Undo**.
 
 **Undo (back to the IP address, as it is today):**
 
@@ -134,7 +134,7 @@ remember "always use HTTPS" for 1 day; that is fine for both the domain and the 
 
 1. **[server]** Certificate dates (should end ~90 days from today):
    ```bash
-   echo | openssl s_client -connect 127.0.0.1:443 -servername spoural.in 2>/dev/null | openssl x509 -noout -subject -dates
+   echo | openssl s_client -connect 127.0.0.1:443 -servername sporual.in 2>/dev/null | openssl x509 -noout -subject -dates
    ```
 2. **[server]** The security check now tests the domain by itself (it reads `DOMAIN` from `.env`). No FAIL allowed:
    ```bash
@@ -142,11 +142,11 @@ remember "always use HTTPS" for 1 day; that is fine for both the domain and the 
    ```
 3. **[PowerShell]**
    ```powershell
-   curl.exe -s -o NUL -w "%{http_code}`n" https://spoural.in/ready
+   curl.exe -s -o NUL -w "%{http_code}`n" https://sporual.in/ready
    ```
    Must print `200`.
 4. **[phone, on mobile data AND on college Wi-Fi]**
-   - `spoural.in` opens with the lock icon, home page shows sports and scores.
+   - `sporual.in` opens with the lock icon, home page shows sports and scores.
    - A match page updates live when a score is added (Socket.IO works).
    - Scorer login works, one test entry goes through, UNDO works.
    - Admin login works.
@@ -158,9 +158,9 @@ remember "always use HTTPS" for 1 day; that is fine for both the domain and the 
 
 | What | Change |
 |---|---|
-| UptimeRobot monitor | URL to `https://spoural.in/ready` (`docs/MONITORING.md`). Check it goes green. |
+| UptimeRobot monitor | URL to `https://sporual.in/ready` (`docs/MONITORING.md`). Check it goes green. |
 | Scorers and admins | New address; **log in again** on every phone (logins are kept per address). Delete old IP bookmarks. |
-| Posters / QR codes / WhatsApp | Use `https://spoural.in` only (no `www`, no IP). Make QR codes only AFTER section 6 passes. |
+| Posters / QR codes / WhatsApp | Use `https://sporual.in` only (no `www`, no IP). Make QR codes only AFTER section 6 passes. |
 | Old IP address | Stops working with HTTPS (the certificate is for the name). Do not share it any more. |
 | `docs/PRE_EVENT_TESTS.md` test 1 | Certificate is now 90 days; the 6-day re-checks are no longer needed. Check once that `notAfter` is after the event. |
 | `docs/ROADMAP.md` | Move "Real domain name" to done. |
@@ -168,6 +168,23 @@ remember "always use HTTPS" for 1 day; that is fine for both the domain and the 
 | Load test / mock event | Use the new address. |
 | Healthchecks.io (backups) | No change (it does not use the site address). |
 | Code, database, AWS security group | No change. |
+
+---
+
+## 7b. Optional: `www.sporual.in` sends people to `sporual.in`
+
+Needs the commit that added `WWW_DOMAIN` (Caddyfile + docker-compose.yml) on the server. Order matters:
+DNS first, then `.env` (Let's Encrypt checks the `www` name too; if it does not point to the server, Caddy logs
+errors for `www` and keeps retrying).
+
+1. **[browser, GoDaddy DNS]** Add: Type `CNAME`, Name `www`, Value `@` (or `sporual.in`), lowest TTL.
+2. **[PowerShell]** Wait until it shows the server IP: `Resolve-DnsName www.sporual.in -Server 8.8.8.8`
+3. **[server]** Deploy the commit (DEPLOY.md section B), then add to `.env`: `WWW_DOMAIN=www.sporual.in`, and
+   `docker compose up -d caddy`. Watch `docker compose logs --since 5m caddy | grep -i -E "certificate|obtain|error"`.
+4. **[PowerShell]** Must print `301 -> https://sporual.in/`:
+   `curl.exe -s -o NUL -w "%{http_code} -> %{redirect_url}`n" https://www.sporual.in/`
+
+**Undo:** remove the `WWW_DOMAIN` line from `.env`, `docker compose up -d caddy`, delete the `www` DNS record.
 
 ---
 
@@ -184,7 +201,7 @@ remember "always use HTTPS" for 1 day; that is fine for both the domain and the 
 
 Only if you want protection against a flood attack. Not required for the switch above.
 
-- Add `spoural.in` to Cloudflare (free plan), then in GoDaddy change the **nameservers** to the two Cloudflare gives.
+- Add `sporual.in` to Cloudflare (free plan), then in GoDaddy change the **nameservers** to the two Cloudflare gives.
   From then on DNS records are edited in Cloudflare, not GoDaddy.
 - Keep the record **grey cloud (DNS only)**: everything works exactly as in sections 3-6.
 - In an attack you switch it to **orange cloud (Proxied)**. That changes things that must be tested once BEFORE the

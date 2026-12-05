@@ -12,7 +12,12 @@
 }
 
 # DOMAIN is the address of the site: a domain name, an IP address, or ":80" for plain HTTP (testing only).
-{$DOMAIN} {
+# WWW_DOMAIN (optional, e.g. www.sporual.in): Caddy gets a certificate for it too and sends every visitor
+# to https://DOMAIN with the same path. Empty (the default) = only DOMAIN is served.
+{$DOMAIN} {$WWW_DOMAIN} {
+	@www host {$WWW_DOMAIN:www-not-set.invalid}
+	redir @www https://{$DOMAIN}{uri} permanent
+
 	encode gzip
 
 	header {
