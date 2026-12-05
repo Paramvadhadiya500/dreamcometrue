@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - DEPLOYED: www.sporual.in redirects to sporual.in (by hand)
+
+- **What:** GoDaddy DNS: added `CNAME www -> sporual.in` (600 s). Server: `./scripts/backup.sh`, `git pull`
+  (865bddd -> 471b7e2; no app code, no migration, so no build/migrate), `.env`: `WWW_DOMAIN=www.sporual.in`,
+  `docker compose up -d caddy`.
+- **Why:** people type `www.`; it showed a certificate error before.
+- **Checked:** Caddy log: certificate obtained for `www.sporual.in` (http-01). From the laptop:
+  `https://www.sporual.in/` = 301 -> `https://sporual.in/`, `/match.html?id=1` keeps path and query,
+  `http://www...` -> https, `https://sporual.in/ready` = 200, home = 200. www certificate valid to 5 Mar 2027.
+  Note: the app container was not rebuilt; it still runs the 865bddd image (same app code).
+- **Undo:** remove `WWW_DOMAIN` from `.env`, `docker compose up -d caddy`, delete the `www` DNS record.
+
 ## 2026-12-06 - Optional `www` name: redirect to the main domain (WWW_DOMAIN)
 
 - **What:** `Caddyfile` serves `{$DOMAIN} {$WWW_DOMAIN}`; a request for the www name gets a 301 to
