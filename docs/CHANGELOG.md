@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Student match page: navy instead of red (red only for LIVE and real red cards)
+
+- **What:** `public/css/match.css`: kabaddi "RAIDING NOW" box (border + title) and the "SUPER TACKLE on!" line, cricket
+  "MATCH TIED · SUPER OVER" banner -> navy (`--brand` #1e3a8a). Cricket W ball circle -> dark navy (`--text`) with a gold
+  ring, so it is not the same as the 6 circle (navy). `public/css/base.css`: `--alert` ("Reconnecting..." bar) -> navy.
+  Unchanged: "● LIVE" text, football/handball RED CARD marks (a real red card), the home page, the scorer page.
+  `e2e/match-board.spec.js`: the Super Over banner colour check now expects navy.
+- **Why:** user 2026-12-05: red looks like danger; on the student match page only LIVE (and red cards) stay red.
+- **Checked:** `node test.js` -> "All tests passed" (PowerShell, laptop). NOT checked: Playwright e2e (the test database
+  was not running: ECONNREFUSED 127.0.0.1:55432); not looked at in a browser or on a phone.
+- **Undo:** `git revert` this commit.
+
 ## 2026-12-05 - Cricket: a tie goes to a Super Over in EVERY match (group too, all categories)
 
 - **What:** `engines/cricket.js`: a level match now goes on with a Super Over in every match, not only quarter final /

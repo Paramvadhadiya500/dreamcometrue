@@ -45,7 +45,8 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
 .cr-big { font-size: clamp(36px, 13vw, 60px); font-weight: 900; line-height: 1.1; margin: 10px 0 4px; font-variant-numeric: tabular-nums;
           overflow-wrap: anywhere; }
 .cr-overs { font-size: 16px; color: var(--text-muted); margin: 0; font-variant-numeric: tabular-nums; }
-/* "THIS OVER" and one circle per ball: 4 light blue, 6 royal blue, W red, extras outlined, other runs grey */
+/* "THIS OVER" and one circle per ball: 4 light blue, 6 royal blue, W dark navy (with a gold ring), extras outlined, other runs grey.
+   Red on the student match page is ONLY for "LIVE" and real red cards (user decision 2026-12-05): everything else is navy. */
 .over-title { margin: 16px 0 0; font-size: 13px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); }
 .over { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 8px 0 0; }
 .over:empty { display: none; }
@@ -53,7 +54,7 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
         border-radius: 999px; font-size: 15px; font-weight: 800; background: var(--tab-bg); color: var(--text); }
 .ball.four { background: var(--upcoming-bg); color: var(--accent); }
 .ball.six { background: var(--brand); color: var(--on-brand); }
-.ball.wicket { background: var(--live); color: #fff; }
+.ball.wicket { background: var(--text); color: var(--on-brand); box-shadow: inset 0 0 0 2px var(--gold); }  /* not the same as the 6 */
 .ball.extra { background: var(--surface); color: var(--accent); box-shadow: inset 0 0 0 2px var(--upcoming-bg); font-size: 13px; }
 /* under the card: "CSE batted: 22/1 (1.0 overs)", then the chase in a royal blue banner */
 .cr-after { text-align: center; }
@@ -61,7 +62,7 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
 #crFirst:empty, .chase:empty { display: none; }
 .chase { margin: 10px 0 0; padding: 16px 14px; border-radius: 16px; background: var(--brand); color: var(--on-brand);
          font-size: 18px; font-weight: 700; line-height: 1.35; box-shadow: 0 6px 16px #1e3a8a33; }
-.cr-super { display: inline-block; background: #b00; color: #fff;   /* fixed colours: readable in BOTH themes */ padding: 4px 12px; font-weight: 800; border-radius: 4px; margin: 10px 0 0; }
+.cr-super { display: inline-block; background: var(--brand); color: var(--on-brand); padding: 4px 12px; font-weight: 800; border-radius: 4px; margin: 10px 0 0; }
 .free { display: inline-block; background: var(--highlight); color: var(--on-highlight); padding: 4px 10px; font-weight: bold; border-radius: 4px; margin: 10px 0 0; }
 #crExtras { margin: 14px 0 0; }
 
@@ -81,14 +82,14 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
           padding: 10px 12px; border-radius: var(--radius); margin: 12px 0 0; overflow-wrap: anywhere; }
 .kb-pop-in { animation: kb-pop 0.5s ease-out; }
 @keyframes kb-pop { from { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } }
-.kb-raiding { border: 3px solid var(--live); border-radius: var(--radius); padding: 8px 10px; margin: 12px 0 0; }
-.kb-raiding-title { margin: 0; font-size: 20px; font-weight: 800; color: var(--live); overflow-wrap: anywhere;
+.kb-raiding { border: 3px solid var(--brand); border-radius: var(--radius); padding: 8px 10px; margin: 12px 0 0; }
+.kb-raiding-title { margin: 0; font-size: 20px; font-weight: 800; color: var(--brand); overflow-wrap: anywhere;
                     animation: kb-blink 1.2s ease-in-out infinite; }
 @keyframes kb-blink { 50% { opacity: 0.45; } }
 .kb-badges { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .kb-badges:empty { display: none; }
 .kb-badge { background: var(--highlight); color: var(--on-highlight); font-weight: bold; font-size: 14px; padding: 3px 8px; border-radius: 4px; }
-.kb-danger p { color: var(--live); font-weight: bold; margin: 8px 0 0; }
+.kb-danger p { color: var(--brand); font-weight: bold; margin: 8px 0 0; }
 .kb-table { width: 100%; border-collapse: collapse; margin: 14px 0 0; font-size: 15px; font-variant-numeric: tabular-nums; table-layout: fixed; }
 .kb-table caption { font-weight: bold; text-align: center; margin-bottom: 4px; }
 .kb-table th, .kb-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
