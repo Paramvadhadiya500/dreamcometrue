@@ -33,20 +33,23 @@ function cricket(s) {
   return { scoreA: of("A"), scoreB: of("B"), detail };
 }
 
-// games / sets / pulls won big; the one being played now in the detail line
+// table tennis / badminton / volleyball (user 2026-12-05): live = the points of the game (set) being played now big,
+// "Game 2 of 3 · Games 1-0" in the detail; finished = games (sets) won big, the game scores in the detail
 function bestOf(s, wonA, wonB, word, finished) {
-  const live = s.status !== "finished";
-  let detail = "";
-  if (live && word) detail = word + ": " + pair(s.pointsA, s.pointsB);
-  else if (!live && finished && finished.length) detail = finished.map((g) => g.join("-")).join(", ");
-  return { scoreA: String(wonA), scoreB: String(wonB), detail };
+  const done = finished || [];
+  if (s.status === "finished") {
+    return { scoreA: String(wonA), scoreB: String(wonB), detail: done.map((g) => g.join("-")).join(", ") };
+  }
+  const now = word + " " + (done.length + 1) + (s.bestOf ? " of " + s.bestOf : "");   // an old table tennis state has no bestOf
+  const detail = done.length ? now + " · " + word + "s " + pair(wonA, wonB) : now;
+  return { scoreA: String(s.pointsA), scoreB: String(s.pointsB), detail };
 }
 
 const SPORTS = {
   cricket,
-  table_tennis: (s) => bestOf(s, s.gamesA, s.gamesB, "Game " + (s.finishedGames.length + 1), s.finishedGames),
-  badminton: (s) => bestOf(s, s.gamesA, s.gamesB, s.isDeciding ? "Deciding game" : "Game " + s.currentGame, s.finishedGames),
-  volleyball: (s) => bestOf(s, s.setsA, s.setsB, s.isDeciding ? "Deciding set" : "Set " + s.currentSet, s.finishedSets),
+  table_tennis: (s) => bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames),
+  badminton: (s) => bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames),
+  volleyball: (s) => bestOf(s, s.setsA, s.setsB, "Set", s.finishedSets),
   tug_of_war: (s) => ({
     scoreA: String(s.pullsA), scoreB: String(s.pullsB),
     detail: s.status === "finished" ? "" : s.isDeciding ? "Deciding pull" : "Pull " + s.currentPull + " of " + s.bestOf,

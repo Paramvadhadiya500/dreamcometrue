@@ -23,12 +23,15 @@ module.exports = function testCardScore() {
   const won = card("cricket", [toss("A", "bowl"), ball(6), ball(4), endInn, ball(6), ball(6)], cr);
   assert.deepStrictEqual(won, { scoreA: "12/0", scoreB: "10/0", detail: "0.2 ov" }, "finished: no 'need' any more");
 
-  // ---- volleyball / table tennis: sets or games big, the one being played in the detail ----
+  // ---- volleyball / table tennis (2026-12-05): live = points of the set / game now big, sets or games in the detail;
+  //      finished = sets or games big, the scores in the detail ----
   const P = (team) => ({ type: "point", team });
   const vbm = { config: getEngine("volleyball").collegeConfig("group") };
-  assert.deepStrictEqual(card("volleyball", [P("A"), P("A"), P("B")], vbm), { scoreA: "0", scoreB: "0", detail: "Set 1: 2-1" });
+  assert.deepStrictEqual(card("volleyball", [P("A"), P("A"), P("B")], vbm), { scoreA: "2", scoreB: "1", detail: "Set 1 of 3" });
   const set1 = Array.from({ length: 25 }, () => P("A"));
-  assert.deepStrictEqual(card("volleyball", [...set1, P("B")], vbm), { scoreA: "1", scoreB: "0", detail: "Set 2: 0-1" });
+  assert.deepStrictEqual(card("volleyball", [...set1, P("B")], vbm), { scoreA: "0", scoreB: "1", detail: "Set 2 of 3 · Sets 1-0" });
+  const tt1 = card("table_tennis", [...Array.from({ length: 11 }, () => P("A")), P("B"), P("B")], { best_of: 3 });
+  assert.deepStrictEqual(tt1, { scoreA: "0", scoreB: "2", detail: "Game 2 of 3 · Games 1-0" });
   const tt = card("table_tennis", [...Array.from({ length: 22 }, () => P("A"))], { best_of: 3 });
   assert.deepStrictEqual(tt, { scoreA: "2", scoreB: "0", detail: "11-0, 11-0" }, "finished: the games in the detail");
 

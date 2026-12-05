@@ -1617,6 +1617,17 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(scoreSentence(tt), "Games: CSE 1, ECE 0. Current game: 1 to 2.");
   const vb = st("volleyball", [...Array(25)].map(() => p("A")).concat([p("B")]), { config: { bestOf: 3 } });
   assert.strictEqual(scoreSentence(vb), "Sets: CSE 1, ECE 0. Set 2: 0 to 1.");
+  // the board (2026-12-05): live = points of the game / set now big, "Game 2 of 3", who leads + the finished ones
+  const { gameLines } = require("./public/js/match-logic");
+  assert.deepStrictEqual(gameLines(tt), { big: [1, 2], label: "Game 2 of 3", unit: "", lead: "CSE leads 1-0", line: "Game 1: 11-0" });
+  assert.deepStrictEqual(gameLines(vb), { big: [0, 1], label: "Set 2 of 3", unit: "", lead: "CSE leads 1-0", line: "Set 1: 25-0" });
+  assert.deepStrictEqual(gameLines(st("table_tennis", [])), { big: [0, 0], label: "Game 1 of 3", unit: "", lead: "", line: "" });
+  assert.deepStrictEqual(gameLines({ ...tt, bestOf: undefined }).label, "Game 2", "an old state without bestOf");
+  const ttDone = st("table_tennis", [...Array(11)].map(() => p("A")).concat([...Array(11)].map(() => p("B")), [...Array(11)].map(() => p("A"))));
+  assert.deepStrictEqual(gameLines(ttDone), { big: [2, 1], label: "", unit: "games", lead: "", line: "Game 1: 11-0\nGame 2: 0-11\nGame 3: 11-0" });
+  const vbLevel = st("volleyball", [...Array(25)].map(() => p("A")).concat([...Array(25)].map(() => p("B")), [p("B")]), { config: { bestOf: 3 } });
+  assert.strictEqual(gameLines(vbLevel).lead, "Level at 1-1");
+  assert.strictEqual(gameLines(vbLevel).line, "Set 1: 25-0\nSet 2: 0-25");
   const crCfg = { config: { overs: 2, players: 4, firstBatting: "A", freeHit: true } };
   assert.strictEqual(scoreSentence(st("cricket", [bl(4), bl(1)], crCfg)), "CSE 5 for 0 after 0.2 overs.");
   const chase = st("cricket", [...[4, 1, 0, 6, 2, 1, 0, 4, 1, 1, 0, 2].map((r) => bl(r)), bl(1), bl(0, null, "bowled"), bl(1, "noball")], crCfg);

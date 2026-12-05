@@ -5,7 +5,7 @@ const { effectivePoints, scoringEvents } = require("./engine");
 const { getEngine } = require("./engines");
 const { buildStandings } = require("./standings");
 const { buildHistory } = require("./audit");
-const { scoreSentence, badmintonLines } = require("./public/js/match-logic");
+const { scoreSentence, gameLines } = require("./public/js/match-logic");
 
 module.exports = function testBadminton() {
   const bd = getEngine("badminton");
@@ -180,15 +180,16 @@ module.exports = function testBadminton() {
 
   // ---- match page: lines and screen-reader sentence ----
   const st = (evs) => ({ matchId: "m1", sport: "badminton", teamA: "Rahul", teamB: "Amit", ...run(evs) });
-  // only the game number and scores (user 2026-12-05: no "to 15 (max 21)", no "serves" on the student page)
-  assert.deepStrictEqual(badmintonLines(st([])), { now: "Game 1: waiting for the first serve", history: "" });
-  assert.deepStrictEqual(badmintonLines(st([SERVE("B"), ...seq("AB".repeat(12) + "AAA"), P("B")])),
-    { now: "Game 2", history: "Game 1: 15-12" });
-  assert.deepStrictEqual(badmintonLines(st([SERVE("A"), ...pts(15, 0), ...pts(0, 15)])),
-    { now: "Game 3", history: "Game 1: 15-0 · Game 2: 0-15" });
-  assert.deepStrictEqual(badmintonLines(st(over)), { now: "", history: "Game 1: 15-0 · Game 2: 15-0" });
+  // only the game number and scores (user 2026-12-05: no "to 15 (max 21)", no "serves" on the student page);
+  // live: the points of the game now big, "Game 2 of 3", who leads + finished games; finished: games big, one row per game
+  assert.deepStrictEqual(gameLines(st([])), { big: [0, 0], label: "Game 1: waiting for the first serve", unit: "", lead: "", line: "" });
+  assert.deepStrictEqual(gameLines(st([SERVE("B"), ...seq("AB".repeat(12) + "AAA"), P("B")])),
+    { big: [0, 1], label: "Game 2 of 3", unit: "", lead: "Rahul leads 1-0", line: "Game 1: 15-12" });
+  assert.deepStrictEqual(gameLines(st([SERVE("A"), ...pts(15, 0), ...pts(0, 15)])),
+    { big: [0, 0], label: "Game 3 of 3", unit: "", lead: "Level at 1-1", line: "Game 1: 15-0\nGame 2: 0-15" });
+  assert.deepStrictEqual(gameLines(st(over)), { big: [2, 0], label: "", unit: "games", lead: "", line: "Game 1: 15-0\nGame 2: 15-0" });
   assert.strictEqual(scoreSentence(st([SERVE("A"), P("A"), P("A"), P("B")])),
-    "Games: Rahul 0, Amit 0. Game 1: 2 to 1.");
+    "Games: Rahul 0, Amit 0. Game 1 of 3: 2 to 1.");
   assert.strictEqual(scoreSentence({ ...st(over), resultText: "Rahul won 2-0" }), "Match finished. Rahul won 2-0. Games: Rahul 2, Amit 0.");
 
   // ---- random matches: compare with a simple model of the rules ----

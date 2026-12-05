@@ -56,9 +56,9 @@
       text = "Sets: " + A + " " + s.setsA + ", " + B + " " + s.setsB + ". " +
         (s.isDeciding ? "Deciding set" : "Set " + s.currentSet) + ": " + s.pointsA + " to " + s.pointsB + ".";
     } else if (s.sport === "badminton") {
-      var bl = badmintonLines(s);
+      var bl = gameLines(s);
       text = "Games: " + A + " " + s.gamesA + ", " + B + " " + s.gamesB + "." +
-        (s.status === "finished" ? "" : " " + bl.now + ": " + s.pointsA + " to " + s.pointsB + ".");
+        (s.status === "finished" ? "" : " " + bl.label + ": " + s.pointsA + " to " + s.pointsB + ".");
     } else if (s.sport === "basketball") {
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." + (s.status === "finished" ? "" : " " + s.periodName + ".");
     } else if (s.sport === "kabaddi") {
@@ -404,17 +404,25 @@
     return { now: now, history: history };
   }
 
-  // badminton: the game being played now and the finished games. Only the game number and the scores
-  // (user 2026-12-05: no "to 15 (max 21)", no "... serves"; the scorer page still shows both).
-  //   { now: "Game 2", history: "Game 1: 15-12 · Game 2: 13-15" }
-  function badmintonLines(s) {
-    var finished = s.status === "finished";
-    var now = finished ? ""
-      : s.needsServer ? "Game 1: waiting for the first serve"
-      : "Game " + s.currentGame;
-    var games = s.finishedGames || [];
-    var history = games.map(function (g, i) { return "Game " + (i + 1) + ": " + g.join("-"); }).join(" · ");
-    return { now: now, history: history };
+  // table tennis / badminton / volleyball (user 2026-12-05): while live, the points of the game (set) being
+  // played now are BIG, "Game 2 of 3" above them, then who leads in games (in a box), then each finished game on its
+  // own row. When finished: the games (sets) won are big and every game score is on its own row (no lead box).
+  // Only game numbers and scores: no "to 15 (max 21)", no "... serves" (the scorer page still shows both).
+  //   live:     { big: [14, 9], label: "Game 2 of 3", unit: "",      lead: "ECE leads 1-0", line: "Game 1: 15-12" }
+  //   finished: { big: [2, 1],  label: "",            unit: "games", lead: "", line: "Game 1: 15-12\nGame 2: 10-15\nGame 3: 15-8" }
+  function gameLines(s) {
+    var vb = s.sport === "volleyball";
+    var word = vb ? "Set" : "Game";
+    var wonA = vb ? s.setsA : s.gamesA, wonB = vb ? s.setsB : s.gamesB;
+    var done = (vb ? s.finishedSets : s.finishedGames) || [];
+    var scores = done.map(function (g, i) { return word + " " + (i + 1) + ": " + g.join("-"); });
+    if (s.status === "finished") return { big: [wonA, wonB], label: "", unit: vb ? "sets" : "games", lead: "", line: scores.join("\n") };
+
+    var label = s.needsServer ? "Game 1: waiting for the first serve"
+      : word + " " + (done.length + 1) + (s.bestOf ? " of " + s.bestOf : "");   // an old table tennis state has no bestOf
+    var lead = wonA === wonB ? (done.length ? "Level at " + wonA + "-" + wonB : "")
+      : teamName(s, wonA > wonB ? "A" : "B") + " leads " + Math.max(wonA, wonB) + "-" + Math.min(wonA, wonB);
+    return { big: [s.pointsA, s.pointsB], label: label, unit: "", lead: lead, line: scores.join("\n") };
   }
 
   // tug of war: a big pop-up when a NEW pull result arrives (prev = the state shown before; null = page just opened)
@@ -578,7 +586,7 @@
   var api = { ballKind: ballKind, teamsLines: teamsLines, streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     cricketLines: cricketLines, basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop,
-    badmintonLines: badmintonLines, handballLines: handballLines, handballPop: handballPop,
+    gameLines: gameLines, handballLines: handballLines, handballPop: handballPop,
     frisbeeLines: frisbeeLines, frisbeePop: frisbeePop };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MatchLogic = api;

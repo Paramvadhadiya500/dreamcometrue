@@ -31,20 +31,22 @@ test("simple sport: names beside the score, LIVE pill; finished: FINISHED pill a
   await expect(page.locator("#result")).toHaveText("CSE won");
 });
 
-test("table tennis and volleyball: games / sets big, the running game / set below, finished ones listed", async ({ page }) => {
+test("table tennis and volleyball: the points of the game / set now big, who leads and the finished ones below", async ({ page }) => {
   await show(page, states.tableTennis());
-  await expect(page.locator("#sA")).toHaveText("1");
-  await expect(page.locator("#sB")).toHaveText("0");
-  await expect(page.locator("#unit")).toHaveText("games");
-  await expect(page.locator("#current")).toContainText("Current game");
-  await expect(page.locator("#current")).toContainText("5 - 3");
-  await expect(page.locator("#history")).toHaveText("Games: 11-7");
+  await expect(page.locator("#gameNow")).toHaveText("Game 2 of 3");
+  await expect(page.locator("#sA")).toHaveText("5");
+  await expect(page.locator("#sB")).toHaveText("3");
+  await expect(page.locator("#unit")).toHaveText("");
+  await expect(page.locator("#current")).toBeHidden();
+  await expect(page.locator("#gameLead")).toHaveText("CSE leads 1-0");
+  await expect(page.locator("#history")).toHaveText("Game 1: 11-7");
 
   await show(page, states.volleyball());
-  await expect(page.locator("#unit")).toHaveText("sets");
-  await expect(page.locator("#current")).toContainText("Set 2, to 25");
-  await expect(page.locator("#current")).toContainText("12 - 10");
-  await expect(page.locator("#history")).toHaveText("Sets: 25-20");
+  await expect(page.locator("#gameNow")).toHaveText("Set 2 of 3");
+  await expect(page.locator("#sA")).toHaveText("12");
+  await expect(page.locator("#sB")).toHaveText("10");
+  await expect(page.locator("#gameLead")).toHaveText("CSE leads 1-0");
+  await expect(page.locator("#history")).toHaveText("Set 1: 25-20");
 });
 
 test("basketball: total score big, the quarter now below, finished quarters listed; overtime result", async ({ page }) => {
@@ -119,4 +121,20 @@ test("360 px phone: long team names and big scores never scroll sideways", async
     const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(over, s.sport + ": sideways scroll").toBe(0);
   }
+});
+
+test("360 px phone: a long name gets smaller and breaks only between words (both names the same size)", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const names = { teamA: "Computer Science and Engineering", teamB: "Electronics and Communication" };
+  for (const [a, b] of [[12, 10], [100, 99]]) {
+    await show(page, stateFor("simple", [point("A", a), point("B", b)], names));
+    for (const id of ["#nameA", "#nameB"]) {
+      await expect(page.locator(id), a + "-" + b + " " + id).not.toHaveClass(/squeeze/);
+      expect(await page.locator(id).evaluate((e) => e.scrollWidth <= e.clientWidth), a + "-" + b + " " + id + " fits").toBe(true);
+    }
+    const sizes = await page.evaluate(() => ["nameA", "nameB"].map((i) => getComputedStyle(document.getElementById(i)).fontSize));
+    expect(sizes[0], a + "-" + b + ": same size").toBe(sizes[1]);
+  }
+  await show(page, stateFor("simple", [point("A", 3)], { teamA: "CSE", teamB: "ECE" }));
+  await expect(page.locator("#nameA")).toHaveCSS("font-size", "17px");     // a short name keeps the normal size
 });

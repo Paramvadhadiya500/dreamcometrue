@@ -9,6 +9,32 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Table tennis, badminton, volleyball: the game being played now is big
+
+- **What:** new score layout for these 3 sports (user decisions 2026-12-05: compact line, no target points,
+  games won big when finished, home cards too).
+  - Match page while live: "GAME 2 OF 3" (or "SET 3 OF 3") above the BIG points of the game / set being played now,
+    then "ECE leads 1-0" ("Level at 1-1") in a light navy box (`#gameLead`, "1-0" never splits), then each finished
+    game on its own line. No "to 15 / to 25".
+  - Long team names (EVERY sport, the shared score row): break only between words, never inside a word. `match.js`
+    `fitNames()` steps both names down together 17 -> 11 px (`.fs16`..`.fs11`); if still too wide, the big numbers get
+    smaller (`.duel.tight`, `.tighter`); only a single word too wide even then breaks inside (`.squeeze`). Classes,
+    not inline styles (CSP). Re-measured when names, number length or screen width change.
+  - Match page when finished: games / sets won big ("2 : 1", "games" under it), then one row per game.
+  - Home / sport page cards while live: the points of the game now big, detail "Game 2 of 3 · Games 1-0";
+    finished cards unchanged (games big, "15-13, 15-0").
+  - Files: `public/js/match-logic.js` `gameLines(s)` (replaces `badmintonLines`; badminton screen-reader sentence
+    now says "Game 1 of 3"), `public/js/match.js` `showGames`, `public/match.html` `#gameNow`, `public/css/match.css`,
+    `cardScore.js` `bestOf`, `engine.js` table tennis state now also has `bestOf` (an old cached state without it
+    shows "Game 2"). Tests: `test.js`, `test-badminton.js`, `test-card-score.js`, `e2e/match-board.spec.js`,
+    `e2e/scorer-badminton.spec.js`.
+- **Why:** students mostly want the score of the game being played now; the games won are still shown in the line under it.
+- **Checked:** `node test.js` all passed. Playwright (laptop, test DB): match-board (new test: long names fit, same
+  size, no word break at 12-10 and 100-99), scorer-badminton, scorer-kabaddi, csp specs all passed. Screenshots on a
+  360 px screen (badminton live, volleyball 3rd set, table tennis finished, very long names with 2- and 3-digit scores).
+  NOT checked: the full e2e suite, a real phone, the server.
+- **Undo:** `git revert` this commit (frontend + one extra state field; no migration, no data change).
+
 ## 2026-12-05 - Badminton and table tennis: Singles or Doubles
 
 - **What:** a new admin choice **Singles / Doubles** for badminton and table tennis, stored as `config.doubles = true`

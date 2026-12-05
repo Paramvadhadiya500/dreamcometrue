@@ -29,6 +29,7 @@ function computeTableTennis(events, bestOf = 3) {
 
     return {
         pointsA, pointsB, gamesA, gamesB,
+        bestOf,                                  // the match page shows "Game 2 of 3" (2026-12-05)
         finishedGames, winner,
         status: winner ? "finished" : "live",
     };

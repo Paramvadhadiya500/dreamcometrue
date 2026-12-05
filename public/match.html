@@ -38,6 +38,9 @@
     <p id="fbPenaltyTitle" class="kb-raiding-title"></p>
   </div>
 
+  <!-- table tennis / badminton / volleyball while live: "Game 2 of 3" above the big points of that game -->
+  <p class="game-now" id="gameNow" hidden></p>
+
   <!-- simple sport, table tennis, volleyball, basketball: names left and right, the big numbers in the middle -->
   <div class="duel" id="duel" hidden>
     <span class="team a" id="nameA"></span>
@@ -46,8 +49,10 @@
     <span class="unit" id="unit"></span>
   </div>
 
-  <!-- table tennis / volleyball / basketball: the game, set or quarter being played now, then the finished ones -->
+  <!-- basketball / kabaddi: the quarter or half being played now; then the finished ones (every sport with a history) -->
   <p class="current" id="current" hidden><span id="curLabel"></span>: <span class="nums"><span id="pA">0</span> - <span id="pB">0</span></span></p>
+  <!-- table tennis / badminton / volleyball while live: "CSE leads 1-0" in a light navy box -->
+  <p class="game-lead" id="gameLead" hidden></p>
   <p class="small" id="history"></p>
 
   <!-- kabaddi: a break banner, the players on court of each team, the big moments (not every raid) -->

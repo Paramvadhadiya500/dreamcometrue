@@ -65,6 +65,38 @@ for (const id of ["sA", "sB", "pA", "pB", "crBig"]) {
   $(id).addEventListener("animationcancel", endFlash);
 }
 
+// Long team names beside the big score (2026-12-05): break only between words; when the longest word is wider
+// than its column, step the font down 17 -> 11 px (classes fs16..fs11 in match.css). Still too wide at 11 px
+// (one very long word): .squeeze lets it break inside the word. Measured again only when the names, the
+// big numbers' length or the screen width change.
+const NAME_SIZES = ["fs16", "fs15", "fs14", "fs13", "fs12", "fs11"];
+let fittedFor = "";
+function fitNames() {
+  if ($("duel").hidden) return;
+  const key = [$("nameA").textContent, $("nameB").textContent, $("sA").textContent.length, $("sB").textContent.length, innerWidth].join("|");
+  if (key === fittedFor) return;
+  fittedFor = key;
+  // Both names get the SAME size (the smaller one needed), so the row looks even. When even 11 px is too wide,
+  // the big numbers get smaller (.tight, then .tighter, e.g. "100 : 99" with "Communication").
+  const names = [$("nameA"), $("nameB")];
+  const fits = () => names.every((e) => e.scrollWidth <= e.clientWidth);
+  const setSize = (cls) => names.forEach((e) => { e.classList.remove("squeeze", ...NAME_SIZES); if (cls) e.classList.add(cls); });
+  const duel = $("duel");
+  for (const level of ["", "tight", "tighter"]) {
+    duel.classList.remove("tight", "tighter");
+    if (level) duel.classList.add(level);
+    setSize("");
+    for (const cls of NAME_SIZES) {
+      if (fits()) return;
+      setSize(cls);
+    }
+    if (fits()) return;
+  }
+  names.forEach((e) => { if (e.scrollWidth > e.clientWidth) e.classList.add("squeeze"); });   // one very long word
+}
+window.addEventListener("resize", fitNames);
+if (document.fonts) document.fonts.ready.then(() => { fittedFor = ""; fitNames(); });   // a font that arrives late changes widths
+
 // Screen readers: "CSE 3, ECE 1." when the score changes, at most one sentence per 8 s, the newest wins
 // (MatchLogic in public/js/match-logic.js, tested in test.js). Nothing for the first score after opening
 // (the page itself is read then) and nothing when the score did not change (e.g. resent after a reconnect).
@@ -164,7 +196,10 @@ socket.on("score:update", (s) => {
   const isHB = s.sport === "handball";
   const isFR = s.sport === "frisbee";
   $("duel").hidden = isCR;
-  $("current").hidden = !(isTT || isVB || (isBD && !finished) || (isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
+  $("current").hidden = !((isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
+  const isGames = isTT || isVB || isBD;              // the points of the game now big (2026-12-05)
+  $("history").classList.toggle("games", isGames);
+  if (!isGames) { $("gameNow").hidden = true; $("gameLead").hidden = true; }
   $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW || isHB || isFR);
   $("cricket").hidden = !isCR;
   if (!isCR) $("crAfter").hidden = true;
@@ -192,50 +227,45 @@ socket.on("score:update", (s) => {
     showFrisbee(s);
   } else if (isTW) {
     showTugOfWar(s);
-  } else if (isBD) {
-    showBadminton(s);
+  } else if (isGames) {
+    showGames(s);
   } else {
-    showDuel(s, isTT, isVB);
+    showDuel(s);
   }
+  fitNames();
   const sentence = MatchLogic.scoreSentence(s);
   if (!firstScore && sentence !== lastSentence) announce(sentence);
   lastSentence = sentence;
   firstScore = false;
 });
 
-function showDuel(s, isTT, isVB) {
+function showDuel(s) {
   $("nameA").textContent = teamName(s, "A");
   $("nameB").textContent = teamName(s, "B");
-  if (isTT || isVB) {
-    setNum("sA", isVB ? s.setsA : s.gamesA);
-    setNum("sB", isVB ? s.setsB : s.gamesB);
-    $("unit").textContent = isVB ? "sets" : "games";
-    $("curLabel").textContent = isVB
-      ? (s.isDeciding ? "Deciding set, to " + s.target : "Set " + s.currentSet + ", to " + s.target)
-      : "Current game";
-    setNum("pA", s.pointsA);
-    setNum("pB", s.pointsB);
-    const done = isVB ? s.finishedSets : s.finishedGames;
-    $("history").textContent = done.length ? (isVB ? "Sets: " : "Games: ") + done.map((g) => g.join("-")).join(", ") : "";
-  } else {
-    setNum("sA", s.scoreA);
-    setNum("sB", s.scoreB);
-    $("unit").textContent = "";
-  }
+  setNum("sA", s.scoreA);
+  setNum("sB", s.scoreB);
+  $("unit").textContent = "";
 }
 
-// badminton: games won big, "Game 2" + the points of the game being played now, then "Game 1: 15-6 · ..."
-function showBadminton(s) {
+// table tennis / badminton / volleyball (2026-12-05): live = "Game 2 of 3", the points of that game big, then
+// "ECE leads 1-0" in a box, then one row per finished game; finished = games (sets) won big, one row per game
+function showGames(s) {
+  const g = MatchLogic.gameLines(s);
   $("nameA").textContent = teamName(s, "A");
   $("nameB").textContent = teamName(s, "B");
-  setNum("sA", s.gamesA);
-  setNum("sB", s.gamesB);
-  $("unit").textContent = "games (best of " + s.bestOf + ")";
-  const lines = MatchLogic.badmintonLines(s);
-  $("curLabel").textContent = lines.now;
-  setNum("pA", s.pointsA);
-  setNum("pB", s.pointsB);
-  $("history").textContent = lines.history;
+  $("gameNow").textContent = g.label;
+  $("gameNow").hidden = !g.label;
+  setNum("sA", g.big[0]);
+  setNum("sB", g.big[1]);
+  $("unit").textContent = g.unit;
+  // "CSE leads " + "1-0" in a no-wrap span, so a long name never leaves "1-" on one line and "0" on the next
+  const cut = g.lead.lastIndexOf(" ") + 1;
+  const score = document.createElement("span");
+  score.className = "nowrap";
+  score.textContent = g.lead.slice(cut);
+  $("gameLead").replaceChildren(g.lead.slice(0, cut), score);
+  $("gameLead").hidden = !g.lead;
+  $("history").textContent = g.line;
 }
 
 // tug of war: pulls won big, the pull being played now, then who won each pull; a pop-up for a NEW pull result

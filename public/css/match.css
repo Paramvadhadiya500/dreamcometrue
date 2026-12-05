@@ -30,7 +30,16 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
 
 /* names left and right, big numbers in the middle (simple sport, table tennis, volleyball) */
 .duel { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 10px; margin: 14px 0 0; }
-.team { font-weight: bold; font-size: 17px; overflow-wrap: anywhere; }
+/* a long name breaks only BETWEEN words; match.js fitNames() makes the font smaller until the longest word fits
+   (min-width: 0 lets the column stay its size, so the page can see the word is too wide). A single word that is
+   too wide even at the smallest size gets .squeeze (breaks inside the word, never sideways scrolling). */
+.team { font-weight: bold; font-size: 17px; line-height: 1.2; min-width: 0; overflow-wrap: normal; }
+.team.squeeze { overflow-wrap: anywhere; }
+.team.fs16 { font-size: 16px; } .team.fs15 { font-size: 15px; } .team.fs14 { font-size: 14px; }
+.team.fs13 { font-size: 13px; } .team.fs12 { font-size: 12px; } .team.fs11 { font-size: 11px; }
+.duel.tight, .duel.tighter { column-gap: 6px; }
+.duel.tight .big { font-size: clamp(36px, 11vw, 72px); }
+.duel.tighter .big { font-size: clamp(30px, 9vw, 72px); }
 .team.a { text-align: right; }
 .team.b { text-align: left; }
 .big { font-size: clamp(44px, 15vw, 72px); font-weight: 900; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -39,6 +48,15 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
 .current { font-size: 18px; margin: 12px 0 0; }
 .current .nums { font-weight: bold; font-variant-numeric: tabular-nums; }
 #history { margin: 8px 0 0; }
+/* table tennis / badminton / volleyball (2026-12-05): "GAME 2 OF 3" above the big points, then one easy-to-read line
+   ("ECE leads 1-0 · Game 1: 15-12"); when finished, one row per game ("\n" in the text) */
+.game-now { margin: 14px 0 0; font-size: 15px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); }
+.game-now:not([hidden]) + .duel { margin-top: 4px; }
+#history.games { font-size: 17px; color: var(--text); line-height: 1.6; white-space: pre-line; margin-top: 10px; }
+/* "CSE leads 1-0": a light navy box so it stands out (navy, not red: red is only for LIVE and red cards) */
+.game-lead .nowrap { white-space: nowrap; }      /* "1-0" never splits at the dash */
+.game-lead { display: inline-block; margin: 14px 0 0; padding: 8px 16px; border-radius: 14px; background: var(--upcoming-bg);
+             color: var(--accent); font-size: 17px; font-weight: 800; overflow-wrap: break-word; max-width: 100%; box-sizing: border-box; }
 
 /* cricket */
 #crToss { margin: 14px 0 0; font-size: 16px; }
