@@ -123,13 +123,16 @@ test("360 px phone: long team names and big scores never scroll sideways", async
   }
 });
 
-test("360 px phone: a long name gets smaller and breaks only between words (both names the same size)", async ({ page }) => {
+// Whether a word still has to break inside (.squeeze) depends on the phone's font (system-ui): GitHub's Linux font
+// is wider than Android's Roboto. User 2026-12-05: in that rare case breaking anywhere is OK. So this test checks
+// only what is true with every font: the names fit their column and both have the same size.
+test("360 px phone: long names get smaller and fit their column (both names the same size)", async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 740 });
   const names = { teamA: "Computer Science and Engineering", teamB: "Electronics and Communication" };
   for (const [a, b] of [[12, 10], [100, 99]]) {
     await show(page, stateFor("simple", [point("A", a), point("B", b)], names));
     for (const id of ["#nameA", "#nameB"]) {
-      await expect(page.locator(id), a + "-" + b + " " + id).not.toHaveClass(/squeeze/);
+      await expect(page.locator(id), a + "-" + b + " " + id).toHaveClass(/fs1\d/);           // made smaller
       expect(await page.locator(id).evaluate((e) => e.scrollWidth <= e.clientWidth), a + "-" + b + " " + id + " fits").toBe(true);
     }
     const sizes = await page.evaluate(() => ["nameA", "nameB"].map((i) => getComputedStyle(document.getElementById(i)).fontSize));

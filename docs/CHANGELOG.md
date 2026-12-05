@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Fix the second CI e2e failure: long-name test depended on the font (test only)
+
+- **What:** `e2e/match-board.spec.js` "long names" test no longer requires "no break inside a word" (`.squeeze`).
+  It now checks what is true with every font: both names made smaller (`fs1x`), they fit their column, same size;
+  a short name stays 17 px. No app code changed.
+- **Why:** CI run for 9f79535 failed only this test: GitHub's Linux `system-ui` font is wider, so "Communication"
+  did not fit even at 11 px with 12 : 10 and broke inside the word. User decision 2026-12-05: in that rare case
+  breaking anywhere is OK (not names-above, not a hyphen). Android (Roboto) / iPhone fonts are narrower.
+- **Checked:** match-board spec 9 passed in Linux (Playwright 1.64.1 image) and on Windows. GitHub's own font
+  could not be reproduced on the laptop.
+- **Undo:** `git revert` this commit (CI then fails again on GitHub's font).
+
 ## 2026-12-05 - Fix the CI e2e failure after 1ea7d7e (test only)
 
 - **What:** `e2e/match-flash.spec.js` table tennis test updated to the new layout: a point now flashes the BIG
