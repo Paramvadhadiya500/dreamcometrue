@@ -9,6 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Plan for the domain spoural.in (docs only)
+
+- **What:** new file `docs/DOMAIN_SETUP.md`: buying on GoDaddy, the DNS record, switching the server `.env`
+  (`DOMAIN`, `ACME_PROFILE`), checks, undo, the list of things that change, optional Cloudflare later.
+- **Why:** the bare-IP HTTPS certificate lasts only 6 days; a domain gets a 90-day one and an easy address.
+- **Checked:** read `Caddyfile`, `docker-compose.yml`, `.env.example`, `scripts/security-check.sh`, `server.js` CSP:
+  no code change is needed for a new address. Nothing done on the server; the domain is not bought yet.
+- **Undo:** delete `docs/DOMAIN_SETUP.md`.
+
+---
+
 ## 2026-12-04 - Fix a timing bug in the team players e2e test (CI failed on 2160eb5)
 - **What:** `e2e/scorer-players.spec.js`: the second scorer phone now waits for LIVE and the folded box
   ("... Tap to edit") before it taps the box open. Test only; no app change.
