@@ -8,11 +8,11 @@
 //   finish       the scorer abandons the match. Group match: no data, "no result".
 //                Knockout match: data = { winner: A|B, reason: toss|college } is required (the next round needs a team).
 //
-// SUPER OVER (ICC, the user's choice 2026-12-02): a KNOCKOUT match (quarter final, semi final, final) that ends level
+// SUPER OVER (ICC, the user's choice 2026-12-02; for EVERY match, group too, since 2026-12-05): a match that ends level
 // goes on with a Super Over at once (no extra button), scored ball by ball with the same events.
 // The team that batted second in the match bats first in Super Over 1; in every next Super Over the order swaps.
 // Each Super Over innings: 1 over (6 legal balls), 2 wickets end it. A level Super Over -> another one, until a winner.
-// A level GROUP match stays "Match tied" (1 point each).
+// config.knockout now only decides the abandon rule (knockout: the scorer must pick a winner; group: no result).
 
 const KINDS = ["bowled", "caught", "lbw", "stumped", "runout", "hitwicket"];
 const EXTRAS = ["wide", "noball", "bye", "legbye"];
@@ -270,8 +270,8 @@ function compute(events, match) {
       cur = 1;
       target = innings[0].runs + 1;
       innings[1].status = "live";
-    } else if (cfg.knockout && innings[1].runs === innings[0].runs) {
-      mainTied = true;           // knockout: a tie is not the end, the Super Over starts at once
+    } else if (innings[1].runs === innings[0].runs) {
+      mainTied = true;           // every match (group too, user 2026-12-05): a tie is not the end, the Super Over starts at once
       startSuperOver();
     } else {
       over = true;

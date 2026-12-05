@@ -159,7 +159,7 @@ test.describe("admin page (today's behaviour)", () => {
     await pick("male_faculty", "semi_final"); await expect(overs).toHaveValue("14");
     await expect(page.locator("#oversHint")).toHaveText("College rule: 14 overs. A tie goes to a Super Over");
     await pick("boys", "group");
-    await expect(page.locator("#oversHint")).toHaveText("College rule: 12 overs");            // group: a tie stays a tie
+    await expect(page.locator("#oversHint")).toHaveText("College rule: 12 overs. A tie goes to a Super Over");  // group too (2026-12-05)
     await pick("male_faculty", "semi_final");
     await overs.fill("9");                  // the admin can still change it (rain)
     await expect(overs).toHaveValue("9");

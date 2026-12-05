@@ -103,13 +103,14 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Wide: runs = EXTRA runs (+1 penalty added by the engine). No ball: runs = bat runs (+1 penalty), next ball is a free hit (only run out).
   Bye/legbye: runs >= 1, legal ball. Wicket kinds: bowled, caught, lbw, stumped, runout, hitwicket. Max wickets = players - 1.
   Innings ends: all out, overs complete, target reached, or scorer ends it. Result text: "Team B won by 3 wickets", "... by 5 runs", tie, abandoned.
-  SUPER OVER (user's choices 2026-12-02; config.knockout, set by admin.js from the stage: quarter_final / semi_final / final / old knockout;
-  locked once scoring started; migration 013 set it on older matches): a level KNOCKOUT match goes on with Super Over 1 at once, scored
+  SUPER OVER (user's choices 2026-12-02; since 2026-12-05 for EVERY match, group too, all categories. config.knockout, set by admin.js
+  from the stage: quarter_final / semi_final / final / old knockout; locked once scoring started; migration 013 set it on older matches;
+  it now only decides the ABANDON rule below): a level match goes on with Super Over 1 at once, scored
   ball by ball with the same ball / end_innings events (no new type). 1 over, 2 wickets (1 with 2 players); the team that batted second
   bats first; a level Super Over -> another one with the order swapped, until a winner ("CSE won the 2nd Super Over (match tied 120-120)").
   State: knockout, mainTied, superOver {number, inning, innings[2], target, need, ballsLeft, maxWickets} (the one being played, or the
   last), superOvers [{number, innings[2] short}]; innings/inning/need stay the MAIN match; freeHit follows the innings being played.
-  Points data (result()) = main match runs. A level GROUP match stays "Match tied" (1 point each).
+  Points data (result()) = main match runs; the Super Over winner gets the win (2 points), so a cricket group match no longer draws.
   Abandoned KNOCKOUT match: `finish{data:{winner A|B, reason toss|college}}` is required ("Match abandoned. CSE won (toss)");
   group: `finish` without data, "no result" (a winner is refused). Scorer page: red "MATCH TIED · SUPER OVER" banner, abandon box
   (who goes through + Toss / College decision). Match page: MatchLogic.cricketLines.

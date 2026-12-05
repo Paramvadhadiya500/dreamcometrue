@@ -1,5 +1,6 @@
-// Cricket Super Over tests (user's choices 2026-12-02): a tied KNOCKOUT match goes to a Super Over, scored ball by ball;
-// a level Super Over -> another one; an abandoned knockout match needs a winner + reason. Group matches do not change.
+// Cricket Super Over tests (user's choices 2026-12-02, and 2026-12-05: EVERY tied match, group too): a tied match goes
+// to a Super Over, scored ball by ball; a level Super Over -> another one; an abandoned knockout match needs a winner +
+// reason (an abandoned group match stays "no result").
 // Called from test.js. Pure: no database, no server.
 const assert = require("assert");
 const { effectivePoints } = require("./engine");
@@ -28,10 +29,19 @@ module.exports = function testCricketSuperOver() {
   for (const stage of ["quarter_final", "semi_final", "final", "knockout"]) assert.strictEqual(cr.isKnockoutStage(stage), true, stage);
   for (const stage of ["group", "", undefined, "toString"]) assert.strictEqual(cr.isKnockoutStage(stage), false, String(stage));
 
-  // ---- group match: a tie stays a tie (1 point each) ----
+  // ---- group match: a tie goes to a Super Over too (user 2026-12-05: every match, every category) ----
   let s = run(tie, GROUP);
-  assert.deepStrictEqual([s.status, s.winner, s.resultText, s.superOver, s.mainTied, s.knockout], ["finished", "tie", "Match tied", null, false, false]);
-  assert.strictEqual(cr.result(s).winner, "draw");
+  assert.deepStrictEqual([s.status, s.winner, s.resultText, s.mainTied, s.knockout], ["live", null, null, true, false]);
+  assert.deepStrictEqual(s.superOver.innings.map((i) => [i.battingTeam, i.status]), [["B", "live"], ["A", "waiting"]]);
+  s = run([...tie, ball(4), endInn, ball(1), endInn], GROUP);
+  assert.deepStrictEqual([s.status, s.winner, s.resultText], ["finished", "B", "Team B won the Super Over (match tied 6-6)"]);
+  assert.deepStrictEqual(cr.result(s), { finished: true, winner: "B", noResult: false, forA: 6, forB: 6, ballsA: 6, ballsB: 6 },
+    "group: the Super Over winner gets the win, the points data keeps the match runs only");
+  s = run([...tie, ball(4), endInn, ball(4), endInn], GROUP);
+  assert.deepStrictEqual([s.status, s.superOver.number], ["live", 2], "group: a level Super Over -> another one");
+  // abandoned during a group Super Over: still no result (the group abandon rule did not change)
+  s = run([...tie, ball(4), { type: "finish" }], GROUP);
+  assert.deepStrictEqual([s.status, s.winner, s.resultText], ["finished", null, "Match abandoned (no result)"]);
 
   // ---- knockout: the Super Over starts at once ----
   s = run(tie);

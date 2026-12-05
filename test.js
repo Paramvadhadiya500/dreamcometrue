@@ -205,9 +205,12 @@ assert.strictEqual(c.resultText, "Team A won by 5 runs");
 c = run([...innA, ball(6), ball(3), ...balls(10, 0)]);          // 9 runs, one short
 assert.strictEqual(c.resultText, "Team A won by 1 run");
 
-c = run([...innA, ...balls(10, 0), ball(6), ball(4)]);          // 10 runs, level
-assert.strictEqual(c.winner, "tie");
-assert.strictEqual(c.resultText, "Match tied");
+c = run([...innA, ...balls(10, 0), ball(6), ball(4)]);          // 10 runs, level: a group match goes to a Super Over too
+assert.strictEqual(c.knockout, false);
+assert.strictEqual(c.winner, null);
+assert.strictEqual(c.mainTied, true);
+assert.strictEqual(c.superOver.number, 1);
+assert.strictEqual(c.resultText, null);
 
 c = run([ball(4), ball(6), endInn, ball(6), ball(4), ball(1)], { players: 2 });   // one wicket in total
 assert.strictEqual(c.resultText, "Team B won by 1 wicket");
@@ -337,10 +340,11 @@ assert.deepStrictEqual(cricket.normalizeConfig({ knockout: true }), { ...defCfg,
     assert.strictEqual(s.innings[0].endReason, "overs complete");
     assert.strictEqual(s.maxOvers, overs);
     assert.strictEqual(s.ballsLeft, balls1, "the chasing team gets the same " + overs + " overs");
-    // second innings: same runs -> tie, one less -> team A wins by 1 run
+    // second innings: same runs -> tie, so a Super Over (every match), one less -> team A wins by 1 run
     const tie = run([...balls(balls1, 1), ...balls(balls1, 1)], { overs, players: 11 });
-    assert.strictEqual(tie.status, "finished");
-    assert.strictEqual(tie.winner, "tie");
+    assert.strictEqual(tie.status, "live");
+    assert.strictEqual(tie.mainTied, true);
+    assert.strictEqual(tie.superOver.number, 1);
     const win = run([...balls(balls1, 1), ...balls(balls1 - 1, 1), ball(0)], { overs, players: 11 });
     assert.strictEqual(win.resultText, "Team A won by 1 run");
   }
@@ -469,6 +473,13 @@ for (let g = 0; g < 400; g++) {
       assert.strictEqual(inn.extras.total, inn.extras.wides + inn.extras.noBalls + inn.extras.byes + inn.extras.legByes);
       assert.ok(inn.extras.total <= inn.runs, "extras are part of the runs");
     }
+    // a level match goes to a Super Over (every match since 2026-12-05); test-cricket-super-over.js plays those on
+    if (after.mainTied) {
+      assert.strictEqual(after.status, "live");
+      assert.strictEqual(after.innings[0].runs, after.innings[1].runs);
+      finishedGames++;
+      break;
+    }
     if (after.inning === 2 && after.status === "live") {
       assert.strictEqual(after.need, after.target - after.innings[1].runs);
       assert.ok(after.need > 0);
@@ -526,8 +537,11 @@ rr = cricket.result(crB([ball(2), abandon]));
 assert.strictEqual(rr.noResult, true);
 assert.strictEqual(rr.winner, null);
 rr = cricket.result(crB([ball(4), endInn, ...balls(11, 0), ball(4)]));       // 4 v 4 after the full 2 overs (12 balls): tie
-assert.strictEqual(rr.winner, "draw");
-assert.strictEqual(rr.noResult, false);
+assert.strictEqual(rr.finished, false, "a tie is not the end: Super Over (every match)");
+assert.strictEqual(rr.winner, null);
+// Super Over: A (batted second) bats first, 4 runs; B makes 1. A wins; the points table counts the MAIN match runs only
+rr = cricket.result(crB([ball(4), endInn, ...balls(11, 0), ball(4), ball(4), endInn, ball(1), endInn]));
+assert.deepStrictEqual(rr, { finished: true, winner: "A", noResult: false, forA: 4, forB: 4, ballsA: 12, ballsB: 1 });
 
 // ---- competition names ----
 assert.strictEqual(competitionOf({ competition: "", sport: "cricket" }), "Cricket");
@@ -2089,8 +2103,8 @@ const { createQueue } = require("./public/queue");
   // old matches and scripts: no category, overs default 10 as before
   assert.strictEqual(parseMatch(crBody({ category: undefined })).config.overs, 10);
   assert.strictEqual(parseMatch(crBody({ category: "" })).category, "");
-  // knockout comes from the stage (Super Over for a tie), never from the page
-  assert.strictEqual(parseMatch(crBody({})).config.knockout, false, "group: a tie stays a tie");
+  // knockout comes from the stage (abandon rule), never from the page
+  assert.strictEqual(parseMatch(crBody({})).config.knockout, false, "group: an abandon is no result");
   for (const stage of ["quarter_final", "semi_final", "final", "knockout"]) {
     assert.strictEqual(parseMatch(crBody({ stage })).config.knockout, true, stage + ": Super Over");
   }

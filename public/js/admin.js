@@ -305,10 +305,8 @@ function showOversHint() {
   if ($("fSport").value === "cricket") {
     if (rule) hint = "College rule: " + rule + " overs";
     else if (cat) hint = "Cricket is only for Student Boys, Student Girls and Male Faculty";
-    // same stages as cricket.isKnockoutStage on the server
-    if (["quarter_final", "semi_final", "final", "knockout"].includes($("fStage").value) && (rule || !cat)) {
-      hint += (hint ? ". " : "") + "A tie goes to a Super Over";
-    }
+    // every cricket match (group too, since 2026-12-05): a tie goes to a Super Over
+    if (rule || !cat) hint += (hint ? ". " : "") + "A tie goes to a Super Over";
   }
   $("oversHint").textContent = hint;
   $("oversHint").className = rule || !cat ? "small" : "small warn";

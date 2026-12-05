@@ -158,7 +158,8 @@ function parseMatch(body) {
       players: c.players,
       firstBatting: c.firstBatting === undefined ? "A" : c.firstBatting,
       freeHit: c.freeHit === undefined ? true : c.freeHit,
-      // from the stage, never from the page: a tied knockout match goes to a Super Over, a tied group match stays tied.
+      // from the stage, never from the page: an abandoned knockout match needs a winner, an abandoned group match is
+      // "no result". (A tie goes to a Super Over in EVERY match since 2026-12-05, so this no longer decides that.)
       // Locked once scoring started (the sameSettings check below compares the whole config).
       knockout: cricket.isKnockoutStage(stage),
     };

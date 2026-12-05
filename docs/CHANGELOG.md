@@ -9,6 +9,23 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Cricket: a tie goes to a Super Over in EVERY match (group too, all categories)
+
+- **What:** `engines/cricket.js`: a level match now goes on with a Super Over in every match, not only quarter final /
+  semi final / final. Same Super Over rules as before (1 over, 2 wickets, repeat until a winner). `config.knockout`
+  now only decides the abandon rule (knockout: the scorer picks winner + reason; group: "no result", unchanged).
+  Group points: the Super Over winner gets the win (2 points); net run rate still uses the main match runs only.
+  `public/js/admin.js`: the admin form hint "A tie goes to a Super Over" shows for every stage.
+  Tests updated: `test.js` (old "Match tied" checks now expect a Super Over; group Super Over win in the points data),
+  `test-cricket-super-over.js` (group tie -> Super Over, win, 2nd Super Over, abandon = no result),
+  `e2e/admin.spec.js` (group hint). Comments in `admin.js`, `add-match.js`, `PROJECT_CONTEXT.md`.
+  No migration, no page change (the scorer and match pages already show any Super Over from the state).
+- **Why:** user's decision 2026-12-05: every tied cricket match, in every category, is decided by a Super Over.
+- **Checked:** `node test.js` -> "All tests passed" (PowerShell, laptop). NOT checked: the e2e tests (Playwright) were
+  not run; not on the server; not on a real phone. Note: an old TEST group match that already ended "Match tied" will
+  reopen as "Super Over" after deploy (the result is computed from the events).
+- **Undo:** `git revert` this commit.
+
 ## 2026-12-05 - Football match page: only "1st half", events split per half, no scorers under the score
 
 - **What:** student match page, football only (`public/js/match-logic.js` `footballLines`, `public/js/match.js`,
