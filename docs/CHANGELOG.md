@@ -9,6 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Fix the CI e2e failure after 1ea7d7e (test only)
+
+- **What:** `e2e/match-flash.spec.js` table tennis test updated to the new layout: a point now flashes the BIG
+  numbers (`sB`, not `pB`), a new game flashes `sA` + `sB` (back to 0-0), and "CSE leads 1-0" is in `#gameLead`.
+  No app code changed.
+- **Why:** CI run for 1ea7d7e: unit, integration, image passed, e2e FAILED on this one old test (missed when 1ea7d7e
+  updated the other tests).
+- **Checked:** full e2e suite in Linux like CI (Playwright 1.64.1 Docker image, fresh test DB): 100 passed + this one
+  failed before the fix; after the fix match-flash 5 passed in Linux and on Windows.
+- **Undo:** `git revert` this commit (then CI fails again on 1ea7d7e's layout).
+
 ## 2026-12-05 - Table tennis, badminton, volleyball: the game being played now is big
 
 - **What:** new score layout for these 3 sports (user decisions 2026-12-05: compact line, no target points,

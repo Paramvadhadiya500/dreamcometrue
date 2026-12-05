@@ -36,16 +36,18 @@ test("a number that changes twice quickly flashes again from the start", async (
   expect(t[0], "and it started again").toBeLessThan(500);
 });
 
-test("table tennis: a point flashes the game score; winning the game flashes the games too", async ({ page }) => {
+// 2026-12-05: the points of the game being played now are the BIG numbers (sA / sB); games won are in the lead box
+test("table tennis: a point flashes the big game score; a new game flashes both (back to 0-0)", async ({ page }) => {
   const rallyTo = (a, b) => [...Array(b)].flatMap(() => [point("A"), point("B")]).concat([...Array(a - b)].map(() => point("A")));
   const tt = (list) => stateFor("table_tennis", list, { id: "fx-flash" });
   await openFixturePage(page, "fx-flash");
   await showState(page, tt(rallyTo(10, 5)));                                    // 10-5 in game 1
   await showState(page, tt([...rallyTo(10, 5), point("B")]));                   // 10-6
-  expect(await flashing(page)).toEqual(["pB"]);
+  expect(await flashing(page)).toEqual(["sB"]);
   await page.waitForTimeout(1700);
   await showState(page, tt([...rallyTo(10, 5), point("B"), point("A")]));       // A wins the game: games 1-0, points 0-0
-  expect((await flashing(page)).sort()).toEqual(["pA", "pB", "sA"]);
+  expect((await flashing(page)).sort()).toEqual(["sA", "sB"]);
+  await expect(page.locator("#gameLead")).toHaveText("CSE leads 1-0");
 });
 
 test("cricket: a ball that changes the score flashes it", async ({ page }) => {
