@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Match page Teams: side by side on phones too
+
+- **What:** `public/css/match.css`: the Teams card always has 2 columns (before: 1 column under 480 px). Under
+  480 px the names are a bit smaller (14 px), the gap and the shirt column narrower, so both teams fit on a phone.
+  Long names still wrap. `e2e/match-players.spec.js`: at 360 px it now expects the teams side by side and no
+  sideways scroll.
+- **Why:** the user wants the two teams side by side on every device; on a phone dd1 was under dd.
+- **Checked:** `npx playwright test` -> 99 passed. CSS only, so `node test.js` not needed. Not checked on a real
+  phone; not deployed.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-05 - Revert "Schedule tab: newest date first" (today on top again)
 
 - **What:** `git revert` of `aac6db4` (code + its test). Schedule is back to soonest first: today's next match at

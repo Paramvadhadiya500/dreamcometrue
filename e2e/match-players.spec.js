@@ -25,7 +25,7 @@ async function savePlayers(token, id, A, B) {
 }
 const rows = (page, side) => page.locator("#teams" + side + " li");
 
-test("match page Teams: hidden until saved, live update, shirts, HTML stays text, 360 px, side by side, after reconnect", async ({ page }) => {
+test("match page Teams: hidden until saved, live update, shirts, HTML stays text, side by side at 360 px and 640 px, after reconnect", async ({ page }) => {
   const pool = openDb();
   const id = "e2e-" + RUN + "-mpl";
   const bd = "e2e-" + RUN + "-mplbd";
@@ -57,9 +57,12 @@ test("match page Teams: hidden until saved, live update, shirts, HTML stays text
     const card = await page.locator("#teams").boundingBox();
     const longRow = await rows(page, "A").nth(3).boundingBox();
     expect(longRow.x + longRow.width).toBeLessThanOrEqual(card.x + card.width);
-    // on a phone the two teams are one under the other
+    // on a phone too the two teams are side by side, and nothing goes off the right edge
     const a360 = await page.locator("#teamsNameA").boundingBox(), b360 = await page.locator("#teamsNameB").boundingBox();
-    expect(b360.y).toBeGreaterThan(a360.y);
+    expect(Math.abs(a360.y - b360.y)).toBeLessThan(2);
+    expect(b360.x).toBeGreaterThan(a360.x);
+    expect(b360.x + b360.width).toBeLessThanOrEqual(360);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
 
     // the score still works, and the section stays below the score card
     const board = await page.locator("#board").boundingBox();
