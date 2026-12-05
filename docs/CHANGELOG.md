@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Revert "Schedule tab: newest date first" (today on top again)
+
+- **What:** `git revert` of `aac6db4` (code + its test). Schedule is back to soonest first: today's next match at
+  the top, then the later days; matches with no time at the bottom. New e2e test that checks this order.
+- **Why:** Schedule has only matches still to come (finished ones are in Results), so "newest date first" put the
+  furthest day on top and today at the bottom. The user wants today on top.
+- **Checked:** `public/js/home.js` is the same as at `8fc19c2`. `node test.js` -> All tests passed.
+  `npx playwright test` -> 99 passed. The new test FAILED on the `aac6db4` home.js. Not checked on a real phone;
+  not deployed.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-05 - Schedule tab: newest date first
 
 - **What:** `public/js/home.js`: the Schedule tab now lists the newest date first (latest match at the top, then

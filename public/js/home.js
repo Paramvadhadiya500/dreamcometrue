@@ -330,11 +330,8 @@ function render() {
       // only matches still to come; live ones are on the Live tab, finished ones on the Results tab
       const ahead = list.filter((m) => m.status === "upcoming" || m.status === "soon");
       if (ahead.length === 0) message("No upcoming matches.");
-      // newest date first (the server sends oldest first); matches with no time yet stay at the bottom
-      const dated = ahead.filter((m) => m.startTime).reverse();
-      const noTime = ahead.filter((m) => !m.startTime);
       let lastDay = null;
-      dated.concat(noTime).forEach((m) => {
+      ahead.forEach((m) => {
         const day = fmtDay(m.startTime);
         if (day !== lastDay) { heading(day); lastDay = day; }
         matchCard(m);
