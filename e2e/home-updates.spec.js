@@ -122,3 +122,17 @@ test("Schedule shows only matches still to come; Results only finished ones", as
   await refreshNow(page);
   await expect(page.locator("#list")).toContainText("No upcoming matches.");
 });
+
+test("Schedule: newest date first, matches with no time at the bottom", async ({ page }) => {
+  const data = { home: { matches: [                                   // the server sends oldest first
+    match("m1", "soon", "Red m1 0 - 0 Blue m1", { startTime: "2027-01-03T04:30:00.000Z" }),
+    match("m2", "upcoming", "Red m2 0 - 0 Blue m2", { startTime: "2027-01-04T04:30:00.000Z" }),
+    match("m3", "upcoming", "Red m3 0 - 0 Blue m3", { startTime: "2027-01-04T06:30:00.000Z" }),
+    match("m4", "upcoming", "Red m4 0 - 0 Blue m4")], competitions: ["Football"] } };
+  await page.route("**/api/home", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(data.home) }));
+  await page.goto("/#football/schedule");
+  const hrefs = page.locator("a.card");
+  await expect(hrefs).toHaveCount(4);
+  const ids = await hrefs.evaluateAll((els) => els.map((e) => e.getAttribute("href").split("=")[1]));
+  expect(ids).toEqual(["m3", "m2", "m1", "m4"]);
+});

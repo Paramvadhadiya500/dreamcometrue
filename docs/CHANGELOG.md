@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Schedule tab: newest date first
+
+- **What:** `public/js/home.js`: the Schedule tab now lists the newest date first (latest match at the top, then
+  older days). Matches with no time yet ("Time to be announced") stay at the bottom. New e2e test for the order
+  in `e2e/home-updates.spec.js`.
+- **Why:** user decision: show the newest date first, then the older ones (same direction as the Results tab).
+- **Checked:** `node test.js` -> All tests passed. `npx playwright test` -> 99 passed. The new test FAILED on the
+  old `home.js` (git stash). Not checked on a real phone; not deployed.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-05 - Schedule tab: only matches still to come (no repeats with Live / Results)
 
 - **What:** `public/js/home.js`: the Schedule tab now shows only "upcoming" and "starting soon" matches (still by
