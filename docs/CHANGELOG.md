@@ -9,6 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Frisbee match page: no "Match events" list
+
+- **What:** `public/match.html`: the frisbee `frEventsTitle` / `frEvents` list is removed; `public/js/match.js`
+  `showFrisbee` no longer fills it. Still shown: the score, "HT 3-2" (and FT), "2nd half · game to 11",
+  HALF TIME / TIME UP banner, the timeout countdown, the short GOAL pop-up. `MatchLogic.frisbeeLines` still builds
+  `events` (tested in test.js), so it is easy to bring back.
+- **Why:** user 2026-12-05: on the frisbee score card only the current score and the half-time score.
+- **Checked:** `node test.js` -> "All tests passed" (PowerShell, laptop). No e2e test looks at the frisbee events list.
+  NOT checked: Playwright e2e not run (test database not running); not looked at in a browser or on a phone.
+- **Undo:** `git revert` this commit.
+
 ## 2026-12-05 - Student match page: navy instead of red (red only for LIVE and real red cards)
 
 - **What:** `public/css/match.css`: kabaddi "RAIDING NOW" box (border + title) and the "SUPER TACKLE on!" line, cricket

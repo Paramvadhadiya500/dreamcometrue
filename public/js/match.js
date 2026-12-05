@@ -497,7 +497,7 @@ function showHandball(s) {
   hbTimer = lines.ticking ? setInterval(() => { const l = handballClock(); if (!l || !l.ticking) { clearInterval(hbTimer); hbTimer = null; } }, 1000) : null;
 }
 
-// frisbee: total goals big, "game to 9" / HALF TIME / TIME UP, the timeout countdown, the newest moments,
+// frisbee: total goals big, the HT score, "game to 9" / HALF TIME / TIME UP, the timeout countdown (no events list),
 // and a pop-up for a NEW goal, timeout or TIME UP. The countdown redraws every second only while a timeout runs.
 let lastFrisbee = null;
 let frTimer = null;
@@ -524,8 +524,7 @@ function showFrisbee(s) {
   $("frPeriod").hidden = !lines.period;
   $("frBanner").textContent = lines.banner;
   $("frBanner").hidden = !lines.banner;
-  fillList($("frEvents"), lines.events);
-  $("frEventsTitle").hidden = lines.events.length === 0;
+  // no "Match events" list for frisbee (user 2026-12-05): lines.events is not shown
   clearInterval(frTimer);
   frTimer = lines.ticking ? setInterval(() => { const l = frisbeeClock(); if (!l || !l.ticking) { clearInterval(frTimer); frTimer = null; } }, 1000) : null;
 }
