@@ -57,12 +57,12 @@ test("football scorer on a 360 px phone: kick-off, goal, penalty, card, remove, 
     await student.goto("/match.html?id=" + id);
     await expect(student.locator("#football")).toBeVisible();
     await expect(student.locator("#fbBanner")).toHaveText("Kick-off soon");
-    await expect(student.locator("#fbPeriod")).toHaveText("5-a-side, 2 x 7 min");
+    await expect(student.locator("#fbPeriod"), "no 5-a-side, 2 x 7 min line before kick-off").toBeHidden();
 
     await page.locator("#fbKickoff").click();
     await expect(page.locator("#fbEnd")).toHaveText("END 1ST HALF");
     await expect(student.locator("#fbBanner")).toBeHidden();
-    await expect(student.locator("#fbPeriod")).toHaveText("1st half (5-a-side, 2 x 7 min)");
+    await expect(student.locator("#fbPeriod")).toHaveText("1st half");
     await fits(["fbGoalA", "fbPenA", "fbCardA", "fbGoalB", "fbPenB", "fbCardB", "fbEnd", "fbFixBtn"]);
 
     // a goal: GOAL under B, free kick, shirt 7 + name
@@ -78,11 +78,11 @@ test("football scorer on a 360 px phone: kick-off, goal, penalty, card, remove, 
     await expect(page.locator("#fbB")).toHaveText("1");
     await expect(page.locator("#fbGoals")).toHaveText("Last goals: " + B + " #7 Ravi (free kick)");
     await expect(page.locator("#fbForm")).toBeHidden();
-    // the student: a big pop-up, the score, the scorer under the team
+    // the student: a big pop-up, the score, the goal under the "1st half" heading
     await expect(student.locator("#kbPop")).toHaveText("FREE-KICK GOAL! " + B + " #7 Ravi · 0-1");
     await expect(student.locator("#sB")).toHaveText("1");
-    await expect(student.locator("#fbGoalsB li")).toHaveText(["#7 Ravi (fk)"]);
-    await expect(student.locator("#fbEvents li")).toHaveText(["GOAL · " + B + " #7 Ravi (free kick) · 1st half · 0-1"]);
+    await expect(student.locator("#fbEvents .fb-half")).toHaveText(["1st half"]);
+    await expect(student.locator("#fbEvents li")).toHaveText(["GOAL (free kick) · " + B + " · #7 Ravi · 0-1"]);
 
     // a second goal for A (shirt 9), to remove later
     await page.locator("#fbGoalA").click();
@@ -111,7 +111,7 @@ test("football scorer on a 360 px phone: kick-off, goal, penalty, card, remove, 
     await page.locator("#fbSave").click();
     await expect(page.locator("#fbForm")).toBeHidden();
     await expect(student.locator("#kbPop")).toHaveText("RED CARD! " + B + " #4");
-    await expect(student.locator("#fbEvents li").first()).toHaveText("Red card · " + B + " #4 · 1st half");
+    await expect(student.locator("#fbEvents li").first()).toHaveText("Red card · " + B + " · #4");
     await expect(student.locator("#fbEvents li .fb-card.red")).toHaveCount(1);
 
     // Fix a mistake: remove A's goal (the list comes from the server)
@@ -122,7 +122,7 @@ test("football scorer on a 360 px phone: kick-off, goal, penalty, card, remove, 
     expect(dialogs.at(-1)).toBe("REMOVE: GOAL " + A + " #9 (1st half, 1-1)? Use this only for a wrong entry. You can still press UNDO afterwards.");
     await expect(page.locator("#fbA")).toHaveText("0");
     await expect(student.locator("#sA")).toHaveText("0");
-    await expect(student.locator("#fbGoalsA li"), "the removed goal is gone for the students too").toHaveCount(0);
+    await expect(student.locator("#fbEvents li", { hasText: "GOAL · " + A }), "the removed goal is gone for the students too").toHaveCount(0);
 
     const stored = await pool.query("SELECT type, data FROM events WHERE match_id = $1 ORDER BY seq", [id]);
     expect(stored.rows.map((r) => r.type)).toEqual(["period_start", "goal", "goal", "penalty_start", "penalty", "card", "remove"]);

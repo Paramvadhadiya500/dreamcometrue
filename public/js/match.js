@@ -363,8 +363,8 @@ function showKabaddi(s) {
   }
 }
 
-// football: total goals big, the scorers under each team, the half, a banner, "PENALTY TO CSE!" while a penalty
-// waits, the shootout kick by kick, every goal / penalty / card (newest first), and a big pop-up for a NEW moment
+// football: total goals big, the half, a banner, "PENALTY TO CSE!" while a penalty waits, the shootout kick by
+// kick, every goal / penalty / card under a heading per half (newest first), and a big pop-up for a NEW moment
 let lastFootball = null;                 // the state shown before, to find moments that are NEW
 function fillList(box, items) {
   box.textContent = "";
@@ -386,10 +386,6 @@ function showFootball(s) {
   setNum("sB", s.scoreB);
   $("unit").textContent = "";
   $("history").textContent = lines.history;
-  fillList($("fbGoalsA"), lines.goalsA);
-  fillList($("fbGoalsB"), lines.goalsB);
-  $("fbGoalsA").setAttribute("aria-label", "Goals " + teamName(s, "A"));
-  $("fbGoalsB").setAttribute("aria-label", "Goals " + teamName(s, "B"));
   $("fbPeriod").textContent = lines.period || "";
   $("fbPeriod").hidden = !lines.period;
   $("fbBanner").textContent = lines.banner;
@@ -425,20 +421,29 @@ function showFootball(s) {
     }
   }
 
-  const list = $("fbEvents");
-  list.textContent = "";
-  for (const e of lines.events) {
-    const li = document.createElement("li");
-    if (e.card) {
-      const c = document.createElement("span");
-      c.className = "fb-card " + e.card;
-      c.setAttribute("aria-hidden", "true");
-      li.appendChild(c);
+  const box = $("fbEvents");
+  box.textContent = "";
+  for (const g of lines.eventGroups) {
+    const h = document.createElement("h3");
+    h.className = "fb-half";
+    h.textContent = g.title;
+    const list = document.createElement("ol");
+    list.className = "kb-moments";
+    for (const e of g.events) {
+      const li = document.createElement("li");
+      if (e.card) {
+        const c = document.createElement("span");
+        c.className = "fb-card " + e.card;
+        c.setAttribute("aria-hidden", "true");
+        li.appendChild(c);
+      }
+      li.appendChild(document.createTextNode(e.text));   // text only: names typed by the scorer never become HTML
+      list.appendChild(li);
     }
-    li.appendChild(document.createTextNode(e.text));
-    list.appendChild(li);
+    box.appendChild(h);
+    box.appendChild(list);
   }
-  $("fbEventsTitle").hidden = lines.events.length === 0;
+  $("fbEventsTitle").hidden = lines.eventGroups.length === 0;
 }
 
 // handball: total goals big, the half, a banner, who plays short with the 2-minute countdown, every card (newest first),

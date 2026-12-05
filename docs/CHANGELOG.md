@@ -9,6 +9,27 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Football match page: only "1st half", events split per half, no scorers under the score
+
+- **What:** student match page, football only (`public/js/match-logic.js` `footballLines`, `public/js/match.js`,
+  `public/match.html`, `public/css/match.css`):
+  - the line under the score is only the half ("1st half", "2nd half", "Extra time 1st half"); the
+    "6-a-side, 2 x 15 min" text is gone, and before kick-off that line is hidden ("Kick-off soon" is still shown).
+  - "Match events" has a small heading per half (newest half on top, newest moment first). Each line:
+    what happened · team · player · score, e.g. `GOAL · dd · #3 manaav · 1-0`, `Red card · ECE · #4 Amit`.
+    All events are shown (before: the newest 20).
+  - the small "⚽ #3 manaav" lists under each team's score are removed (goals are in Match events).
+  - The scorer page is not changed (it still shows the format). A card given at half time is listed under the
+    2nd half (the engine is already in period 2 then; engine not changed).
+  - Tests: `test.js` football board cases, `e2e/football-edge-cases.spec.js`, `e2e/scorer-football.spec.js`.
+- **Why:** the user wants a clean football board: only the half, and the match history split per half.
+- **Checked:** `node test.js` -> All tests passed. `npx playwright test` -> 98 passed + 1 failed (my new check
+  forgot the half-time yellow card); test fixed, the 2 football files rerun -> 7 passed. Not checked on a real
+  phone; not deployed.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-05 - Match page Teams: side by side on phones too
 
 - **What:** `public/css/match.css`: the Teams card always has 2 columns (before: 1 column under 480 px). Under

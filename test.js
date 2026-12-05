@@ -1793,24 +1793,23 @@ const { createQueue } = require("./public/queue");
   const fbSt = (list, cfg = fbG) => ({ ...st("football", list, cfg), matchId: "m", name: "M" });
 
   const f0 = fbSt([]);
-  assert.deepStrictEqual(footballLines(f0), { period: "6-a-side, 2 x 15 min", history: "", banner: "Kick-off soon", penalty: "",
-    goalsA: [], goalsB: [], events: [], shootout: null });
+  assert.deepStrictEqual(footballLines(f0), { period: null, history: "", banner: "Kick-off soon", penalty: "",
+    eventGroups: [], shootout: null }, "before kick-off: no format line (no 6-a-side, 2 x 15 min)");
   assert.strictEqual(scoreSentence(f0), "CSE 0, ECE 0. Kick-off soon.");
   const f1 = fbSt([KOF(1), GL("A", 9, "normal", "Rahul"), GL("B", 7, "free_kick"), GL("A", 4, "own_goal"),
     { type: "penalty_start", data: { team: "B" } }]);
   const l1 = footballLines(f1);
-  assert.deepStrictEqual([l1.period, l1.banner, l1.penalty, l1.goalsA, l1.goalsB],
-    ["1st half (6-a-side, 2 x 15 min)", "", "PENALTY TO ECE!", ["#9 Rahul", "#4 (og)"], ["#7 (fk)"]]);
-  assert.deepStrictEqual(l1.events.map((e) => e.text), ["OWN GOAL · CSE #4 · 1st half · 2-1", "GOAL · ECE #7 (free kick) · 1st half · 1-1",
-    "GOAL · CSE #9 Rahul · 1st half · 1-0"], "newest first");
+  assert.deepStrictEqual([l1.period, l1.banner, l1.penalty], ["1st half", "", "PENALTY TO ECE!"]);
+  assert.deepStrictEqual(l1.eventGroups.map((g) => [g.title, g.events.map((e) => e.text)]), [["1st half",
+    ["OWN GOAL · CSE · #4 · 2-1", "GOAL (free kick) · ECE · #7 · 1-1", "GOAL · CSE · #9 Rahul · 1-0"]]], "newest first");
   assert.strictEqual(scoreSentence(f1), "CSE 2, ECE 1. Penalty to ECE.");
   // penalty saved, a red card, half time
   const f2 = fbSt([KOF(1), GL("A", 9), { type: "penalty", data: { team: "B", outcome: "saved" } },
     { type: "card", data: { team: "B", color: "red", shirt: 4, name: "Amit" } }, ENDH(1)]);
   const l2 = footballLines(f2);
-  assert.deepStrictEqual([l2.period, l2.banner, l2.history], ["2nd half (6-a-side, 2 x 15 min)", "HALF TIME", "HT 1-0"]);
-  assert.deepStrictEqual(l2.events, [{ text: "Red card · ECE #4 Amit · 1st half", card: "red" }, { text: "Penalty saved · ECE · 1st half", card: null },
-    { text: "GOAL · CSE #9 · 1st half · 1-0", card: null }]);
+  assert.deepStrictEqual([l2.period, l2.banner, l2.history], ["2nd half", "HALF TIME", "HT 1-0"]);
+  assert.deepStrictEqual(l2.eventGroups, [{ title: "1st half", events: [{ text: "Red card · ECE · #4 Amit", card: "red" },
+    { text: "Penalty saved · ECE", card: null }, { text: "GOAL · CSE · #9 · 1-0", card: null }] }]);
   // full time level in a knockout, extra time, AET history
   const lvl = [KOF(1), GL("A", 9), ENDH(1), KOF(2), GL("B", 3), ENDH(2)];
   assert.deepStrictEqual([footballLines(fbSt(lvl, fbK)).banner, footballLines(fbSt(lvl, fbK)).period],
@@ -1819,6 +1818,9 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual([footballLines(fbSt(lvlET, fbK)).banner, footballLines(fbSt(lvlET, fbK)).history],
     ["Level after extra time: penalty shootout next", "HT 1-0 · FT 1-1 · ET HT 1-1 · AET 1-1"]);
   assert.strictEqual(footballLines(fbSt([...lvl, { type: "extra_time" }], fbK)).period, "Extra time 1st half");
+  // events split per half, the newest half on top
+  assert.deepStrictEqual(footballLines(fbSt(lvl, fbK)).eventGroups.map((g) => [g.title, g.events.map((e) => e.text)]),
+    [["2nd half", ["GOAL · ECE · #3 · 1-1"]], ["1st half", ["GOAL · CSE · #9 · 1-0"]]]);
   // the shootout
   const so = [...lvl, { type: "shootout_start", data: { kicks: 3, first: "B" } }, { type: "kick", data: { team: "B", outcome: "scored" } },
     { type: "kick", data: { team: "A", outcome: "saved" } }];

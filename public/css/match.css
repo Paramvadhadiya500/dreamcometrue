@@ -99,12 +99,10 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
 .kb-moments li { padding: 3px 0; }
 .kb-moments li:first-child { font-weight: bold; }
 
-/* football: scorers under each team, the shootout marks, cards in the events list */
-.fb-scorers { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; margin: 6px 0 0; }
-.fb-goals { list-style: none; margin: 0; padding: 0; font-size: 14px; color: var(--text-muted); overflow-wrap: anywhere; }
-.fb-goals.a { text-align: right; }
-.fb-goals.b { text-align: left; }
-.fb-goals li::before { content: "\26BD\FE0E  "; }
+/* football: a small heading per half in the events ("1st half"), only the newest moment in bold; shootout marks; cards */
+.fb-half { font-size: 14px; font-weight: 600; color: var(--text-muted); margin: 10px 0 2px; }
+.fb-half:first-child { margin-top: 0; }
+#fbEvents .kb-moments:not(:nth-child(2)) li:first-child { font-weight: normal; }
 .fb-shoot-score { font-size: 20px; font-weight: 800; margin: 0 0 6px; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .fb-shoot-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 8px; margin: 4px 0; text-align: left; }
 .fb-shoot-name { font-weight: bold; overflow-wrap: anywhere; }

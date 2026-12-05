@@ -302,8 +302,6 @@
 
   // ---------- football ----------
   var FB_PERIODS = ["1st half", "2nd half", "Extra time 1st half", "Extra time 2nd half"];
-  var FB_SHORT = { normal: "", free_kick: " (fk)", own_goal: " (og)", penalty: " (pen)" };
-  var FB_LONG = { normal: "", free_kick: " (free kick)", own_goal: " (own goal)", penalty: " (penalty)" };
   function fbWho(d) { return d && d.shirt ? "#" + d.shirt + (d.name ? " " + d.name : "") : ""; }
 
   // the banner over the score ("" = none)
@@ -318,32 +316,34 @@
     return "";
   }
 
-  // Football board: the half now, the score at each break (HT 0-1 · FT 1-1 · AET 2-1), the banner, the live penalty,
-  // the scorers under each team, every goal / penalty / card newest first, and the shootout.
+  // Football board: the half now ("1st half"; nothing before kick-off), the score at each break (HT 0-1 · FT 1-1 ·
+  // AET 2-1), the banner, the live penalty, every goal / penalty / card under a heading per half (newest half first,
+  // newest moment first), and the shootout.
   function footballLines(s) {
     var finished = s.status === "finished";
-    var format = s.players + "-a-side, 2 x " + s.halfMinutes + " min";
     var period = null;
-    if (!finished && !s.shootout && !s.needsDecision) {
-      period = s.kickedOff ? FB_PERIODS[s.period - 1] + (s.isExtraTime ? "" : " (" + format + ")") : format;
-    }
+    if (!finished && !s.shootout && !s.needsDecision && s.kickedOff) period = FB_PERIODS[s.period - 1];
     var labels = ["HT", "FT", "ET HT", "AET"], a = 0, b = 0;
     var history = (s.halves || []).map(function (h, i) { a += h[0]; b += h[1]; return labels[i] + " " + a + "-" + b; }).join(" · ");
-    var goals = { A: [], B: [] };
-    (s.goals || []).forEach(function (g) { goals[g.team].push((fbWho(g) || "Goal") + (FB_SHORT[g.kind] || "")); });
 
     var events = [];
+    var who = function (d) { return fbWho(d) ? " · " + fbWho(d) : ""; };
     (s.goals || []).forEach(function (g) {
-      events.push({ seq: g.seq, text: (g.kind === "own_goal" ? "OWN GOAL" : g.kind === "penalty" ? "PENALTY GOAL" : "GOAL") + " · " + teamName(s, g.team) +
-        (fbWho(g) ? " " + fbWho(g) : "") + (g.kind === "free_kick" ? " (free kick)" : "") + " · " + FB_PERIODS[g.period - 1] + " · " + g.scoreA + "-" + g.scoreB });
+      var head = g.kind === "own_goal" ? "OWN GOAL" : g.kind === "penalty" ? "PENALTY GOAL" : g.kind === "free_kick" ? "GOAL (free kick)" : "GOAL";
+      events.push({ seq: g.seq, period: g.period, text: head + " · " + teamName(s, g.team) + who(g) + " · " + g.scoreA + "-" + g.scoreB });
     });
     (s.penalties || []).forEach(function (p) {
-      events.push({ seq: p.seq, text: "Penalty " + p.outcome + " · " + teamName(s, p.team) + (fbWho(p) ? " " + fbWho(p) : "") + " · " + FB_PERIODS[p.period - 1] });
+      events.push({ seq: p.seq, period: p.period, text: "Penalty " + p.outcome + " · " + teamName(s, p.team) + who(p) });
     });
     (s.cards || []).forEach(function (c) {
-      events.push({ seq: c.seq, text: (c.color === "red" ? "Red card" : "Yellow card") + " · " + teamName(s, c.team) + " " + fbWho(c) + " · " + FB_PERIODS[c.period - 1], card: c.color });
+      events.push({ seq: c.seq, period: c.period, text: (c.color === "red" ? "Red card" : "Yellow card") + " · " + teamName(s, c.team) + who(c), card: c.color });
     });
     events.sort(function (x, y) { return y.seq - x.seq; });
+    var eventGroups = [];
+    for (var p = FB_PERIODS.length; p >= 1; p--) {
+      var list = events.filter(function (e) { return e.period === p; });
+      if (list.length) eventGroups.push({ title: FB_PERIODS[p - 1], events: list.map(function (e) { return { text: e.text, card: e.card || null }; }) });
+    }
 
     var shoot = null;
     var so = s.shootout;
@@ -365,8 +365,7 @@
       history: history,
       banner: footballBanner(s),
       penalty: !finished && s.penaltyNow ? "PENALTY TO " + teamName(s, s.penaltyNow.team).toUpperCase() + "!" : "",
-      goalsA: goals.A, goalsB: goals.B,
-      events: events.slice(0, 20).map(function (e) { return { text: e.text, card: e.card || null }; }),
+      eventGroups: eventGroups,
       shootout: shoot,
     };
   }
