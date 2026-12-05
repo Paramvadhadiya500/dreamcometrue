@@ -602,6 +602,7 @@ async function loadMeta() {
     $("back").href = "/" + HomeLogic.routeHash({ sport: sport.slug, tab: "live", cat: "" });
     $("backName").textContent = sport.name;
     const parts = [m.competition];
+    if (m.formatLabel) parts.push(m.formatLabel);      // "Doubles" (badminton / table tennis), "" for singles
     if (m.stageLabel) parts.push(m.stageLabel);
     if (m.venue) parts.push(m.venue);
     if (m.startTime) parts.push(new Date(m.startTime).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));

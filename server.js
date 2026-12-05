@@ -11,7 +11,7 @@ const { canUndo, START, scoringEvents, hasStarted, startProblem } = require("./e
 const { getEngine } = require("./engines");
 const { createHome } = require("./home");
 const { competitionOf } = require("./standings");
-const { stageLabel } = require("./categories");
+const { stageLabel, isDoubles } = require("./categories");
 const { createAdminRouter } = require("./admin");
 const { FailureLimiter } = require("./rateLimit");
 const { checkJwtSecret } = require("./config");
@@ -404,7 +404,7 @@ app.get("/api/match/:id", async (req, res) => {
     const hit = matchMetaCache.get(id);
     if (hit && Date.now() - hit.at < 10000) return res.json(hit.data);
     const r = await pool.query(
-      "SELECT id, name, sport, team_a, team_b, competition, category, stage, venue, start_time, stream_url, players, players_version FROM matches WHERE id = $1", [id]
+      "SELECT id, name, sport, config, team_a, team_b, competition, category, stage, venue, start_time, stream_url, players, players_version FROM matches WHERE id = $1", [id]
     );
     if (r.rowCount === 0) return res.status(404).json({ error: "match not found" });
     const m = r.rows[0];
@@ -413,6 +413,7 @@ app.get("/api/match/:id", async (req, res) => {
       name: m.name,
       sport: m.sport,
       competition: competitionOf({ competition: m.competition, sport: m.sport, category: m.category }),
+      formatLabel: isDoubles(m.sport, m.config) ? "Doubles" : "",   // badminton / table tennis doubles: shown in the title line
       stage: m.stage,
       stageLabel: stageLabel(m.stage),
       venue: m.venue,
@@ -421,7 +422,7 @@ app.get("/api/match/:id", async (req, res) => {
       teamB: (m.team_b || "").trim() || "Team B",
       streamUrl: m.stream_url || "",           // Valorant / BGMI: the YouTube live link (checked by admin.js); "" otherwise
       // team players (names only, typed by the scorer); empty lists when none, or for a sport without players
-      players: hasPlayers(m.sport) ? normalizePlayers(m.players) : emptyPlayers(),
+      players: hasPlayers(m.sport, m.config) ? normalizePlayers(m.players) : emptyPlayers(),
       playersVersion: m.players_version,       // the page keeps the newest list (live messages carry it too)
     };
     matchMetaCache.set(id, { at: Date.now(), data });
@@ -457,10 +458,10 @@ app.get("/api/match/:id/players", requireRole("scorer", "admin"), async (req, re
     res.set("Cache-Control", "no-store");
     const id = await playersMatch(req, res);
     if (!id) return;
-    const r = await pool.query("SELECT sport, players, players_version FROM matches WHERE id = $1", [id]);
+    const r = await pool.query("SELECT sport, config, players, players_version FROM matches WHERE id = $1", [id]);
     if (r.rowCount === 0) return res.status(404).json({ error: "match not found" });
     const m = r.rows[0];
-    res.json({ enabled: hasPlayers(m.sport), players: normalizePlayers(m.players), version: m.players_version });
+    res.json({ enabled: hasPlayers(m.sport, m.config), players: normalizePlayers(m.players), version: m.players_version });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "server error" });
@@ -478,11 +479,11 @@ app.put("/api/match/:id/players", requireRole("scorer", "admin"), async (req, re
     if (!Number.isInteger(body.version) || body.version < 0) return res.status(400).json({ error: "bad request" });
     client = await pool.connect();
     await client.query("BEGIN");
-    const r = await client.query("SELECT sport, team_a, team_b, players_version FROM matches WHERE id = $1 FOR UPDATE", [id]);
+    const r = await client.query("SELECT sport, config, team_a, team_b, players_version FROM matches WHERE id = $1 FOR UPDATE", [id]);
     const stop = async (status, error) => { await client.query("ROLLBACK"); res.status(status).json({ error }); };
     if (r.rowCount === 0) return await stop(404, "match not found");
     const m = r.rows[0];
-    if (!hasPlayers(m.sport)) return await stop(400, "this sport has no team players");
+    if (!hasPlayers(m.sport, m.config)) return await stop(400, "this sport has no team players");
     // someone else saved after this phone loaded the list: never overwrite their newer list
     if (m.players_version !== body.version) {
       return await stop(409, "someone else changed the players. Reload to see their list, then make your change again");

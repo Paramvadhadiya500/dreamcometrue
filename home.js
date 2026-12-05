@@ -2,8 +2,8 @@
 // The result is cached for 3 seconds, so thousands of students cost one rebuild, not thousands.
 const zlib = require("zlib");
 const crypto = require("crypto");
-const { buildStandings, competitionOf, POINTS } = require("./standings");
-const { stageLabel } = require("./categories");
+const { buildStandings, competitionOf, tableOf, POINTS } = require("./standings");
+const { stageLabel, isDoubles } = require("./categories");
 const stream = require("./engines/stream");
 const { cardScore } = require("./cardScore");
 
@@ -42,7 +42,7 @@ function createHome({ pool, getState, getEngine }) {
 
   async function build() {
     const r = await pool.query(
-      `SELECT m.id, m.name, m.sport, m.team_a, m.team_b, m.competition, m.category, m.stage, m.venue, m.start_time,
+      `SELECT m.id, m.name, m.sport, m.config, m.team_a, m.team_b, m.competition, m.category, m.stage, m.venue, m.start_time,
               EXISTS (SELECT 1 FROM events e WHERE e.match_id = m.id) AS started
        FROM matches m
        ORDER BY m.start_time ASC NULLS LAST, m.created_at ASC, m.id ASC
@@ -57,6 +57,7 @@ function createHome({ pool, getState, getEngine }) {
         const names = { A: m.team_a.trim() || "Team A", B: m.team_b.trim() || "Team B" };
         const engine = getEngine(m.sport);
         const competition = competitionOf(m);
+        const doubles = isDoubles(m.sport, m.config);         // badminton / table tennis doubles (a label + its own table)
 
         let headline = "";
         let resultText = "";
@@ -84,13 +85,15 @@ function createHome({ pool, getState, getEngine }) {
           }
         }
 
-        forStandings.push({ competition: m.competition, category: m.category, sport: m.sport, stage: m.stage, teamA: m.team_a, teamB: m.team_b, result });
+        forStandings.push({ competition: m.competition, category: m.category, sport: m.sport, stage: m.stage, teamA: m.team_a, teamB: m.team_b, result, doubles });
 
         return {
           id: m.id,
           name: m.name,
           sport: m.sport,
           competition,
+          formatLabel: doubles ? "Doubles" : "",   // shown after the competition: "Badminton (Boys) · Doubles · Final"
+          table: tableOf({ competition: m.competition, category: m.category, sport: m.sport, doubles }),   // its points table
           stage: m.stage,
           stageLabel: stageLabel(m.stage),
           venue: m.venue,

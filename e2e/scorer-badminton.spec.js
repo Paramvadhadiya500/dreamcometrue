@@ -1,5 +1,5 @@
 // Badminton (singles, best of 3 games to 15, win by 2, cap 21) through the REAL server, database and pages:
-//  - the ADMIN creates a Female Faculty match in the admin form: Player labels, the rule text, Mix is refused;
+//  - the ADMIN creates a Female Faculty match in the admin form: Player labels, the rule text, Singles/Doubles, Mix refused for singles;
 //  - the SCORER on a 360 px phone: "Who serves first?" before any point (the server refuses a point before it),
 //    then +1 buttons, "Serving: ..." follows the rally winner, UNDO, game 1 ends at 15-13, 2 games end the match;
 //  - a STUDENT (second 360 px phone) sees games big, "Game 2" + points, "Game 1: 15-13", the result; the home card.
@@ -24,19 +24,28 @@ test("badminton: admin creates it, scorer picks the server and scores on a 360 p
     await expect(admin.locator("#who")).toHaveText(ADMIN);
     await admin.getByRole("button", { name: "+ New match" }).click();
     await admin.locator("#fSport").selectOption("badminton");
-    await expect(admin.locator("#bdGroup")).toContainText("Singles, best of 3 games");
+    await expect(admin.locator("#bdGroup")).toContainText("Singles or doubles, best of 3 games");
+    await expect(admin.locator("#fDoubles")).toHaveValue("false");                  // a new match is singles
     await expect(admin.locator("#lblTeamA")).toHaveText("Player A (name + institute)");
     await expect(admin.locator("#lblTeamB")).toHaveText("Player B (name + institute)");
+    // doubles: team names (the 2 players go in the scorer's Team players box); back to singles
+    await admin.locator("#fDoubles").selectOption("true");
+    await expect(admin.locator("#lblTeamA")).toHaveText("Team A");
+    await admin.locator("#fDoubles").selectOption("false");
+    await expect(admin.locator("#lblTeamA")).toHaveText("Player A (name + institute)");
     await admin.locator("#fComp").fill("E2E Badminton " + RUN);
     await admin.locator("#fTeamA").fill(A);
     await admin.locator("#fTeamB").fill(B);
     await admin.locator('#fScorers input[value="' + SCORER + '"]').check();
 
-    // Mix is not a badminton category: a warning in the form and the server refuses it
+    // Mix is only for badminton DOUBLES: a warning in the form and the server refuses Mix singles
     await admin.locator("#fCat").selectOption("mix");
-    await expect(admin.locator("#bdHint")).toHaveText("Badminton is only for Student Boys, Student Girls, Male Faculty and Female Faculty");
+    await expect(admin.locator("#bdHint")).toHaveText("Badminton Mix is only for doubles: choose Doubles, or another category");
     await admin.getByRole("button", { name: "Save" }).click();
-    await expect(admin.locator("#fErr")).toContainText("badminton is only for Boys, Girls, Male Faculty and Female Faculty");
+    await expect(admin.locator("#fErr")).toContainText("badminton Mix is only for doubles");
+    await admin.locator("#fDoubles").selectOption("true");
+    await expect(admin.locator("#bdHint")).toHaveText("");                         // Mix doubles is fine
+    await admin.locator("#fDoubles").selectOption("false");
 
     await admin.locator("#fCat").selectOption("female_faculty");
     await expect(admin.locator("#bdHint")).toHaveText("");

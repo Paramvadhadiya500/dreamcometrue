@@ -9,6 +9,31 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Badminton and table tennis: Singles or Doubles
+
+- **What:** a new admin choice **Singles / Doubles** for badminton and table tennis, stored as `config.doubles = true`
+  (no migration; old matches and every other sport are singles). Scoring is NOT changed: the engines count points
+  per side, so doubles uses exactly the singles rules (badminton best of 3 to 15, win by 2, cap 21; table tennis best of).
+  - `categories.js`: `DOUBLES_SPORTS`, `isDoubles(sport, config)`.
+  - `admin.js` parseMatch: `body.doubles` (true/false, only these 2 sports); badminton **Mix only for doubles**;
+    singles <-> doubles may change after scoring started (only a label). Overview sends `config.doubles`.
+  - `players.js` `hasPlayers(sport, config)`: badminton DOUBLES has the Team players box (the 2 names); `server.js`
+    passes the config (match details + players routes) and sends `formatLabel: "Doubles"` in /api/match/:id.
+  - `standings.js` `tableOf`: doubles has its own points table, "Badminton Doubles (Boys)" (user: separate for now).
+    `home.js`: `formatLabel` and `table` per match; `public/js/home.js` filters the sport's points tables by `table`.
+  - Pages: match page title line and home card "Badminton (Boys) · Doubles · Quarter Final" (`public/js/match.js`,
+    `public/js/home.js`, `home-logic.js` CARD_FIELDS). Admin form: `#dbGroup` select, labels "Team A" for badminton
+    doubles, Mix hint, "Doubles" in the match list (`public/admin.html`, `public/js/admin.js`, `public/css/admin.css`).
+  - Tests: `test.js` (flag, parseMatch, Mix, same engine result, points tables, players), `e2e/doubles.spec.js` (new),
+    `e2e/scorer-badminton.spec.js`, `e2e/admin.spec.js`.
+- **Why:** user 2026-12-05: badminton and table tennis doubles with the same rules as singles. Answers: team name +
+  2 players in the Team players box; Mix allowed for doubles; separate points table for now (not final); "Doubles" in
+  the title line.
+- **Checked:** `node test.js` -> "All tests passed"; `npx playwright test` -> 100 passed (test database via
+  `docker-compose.test.yml`, stopped again with plain `down`). PowerShell, laptop. NOT checked: on the server; on a
+  real phone.
+- **Undo:** `git revert` this commit. Matches saved as doubles then show as singles (the extra `doubles` key is ignored).
+
 ## 2026-12-05 - Badminton match page: only the game number and scores
 
 - **What:** `public/js/match-logic.js` `badmintonLines`: the line over the current points is only "Game 1" / "Game 2" /

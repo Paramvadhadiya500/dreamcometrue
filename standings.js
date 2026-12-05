@@ -28,7 +28,16 @@ function competitionOf(m) {
   return base + " (" + cat + ")";
 }
 
-// matches: [{ competition, sport, stage, teamA, teamB, result }]
+// The points table a match counts in. Singles: its competition. Doubles (m.doubles = true, badminton / table
+// tennis): its own table, "Badminton Doubles (Boys)" (user 2026-12-05: separate for now). Not added twice if the
+// admin already typed "Doubles" in the Competition box.
+function tableOf(m) {
+  if (!m.doubles) return competitionOf(m);
+  const base = norm(m.competition) || SPORT_LABELS[m.sport] || "Other";
+  return competitionOf({ ...m, competition: /\bdoubles\b/i.test(base) ? base : base + " Doubles" });
+}
+
+// matches: [{ competition, sport, stage, teamA, teamB, result, doubles? }]
 //   result = null (not started) or what engine.result(state) returns:
 //   { finished, winner: "A"|"B"|"draw"|null, noResult?, forA, forB, ballsA?, ballsB? }
 function buildStandings(matches) {
@@ -41,7 +50,7 @@ function buildStandings(matches) {
     const nameB = norm(m.teamB);
     if (!nameA || !nameB || keyOf(nameA) === keyOf(nameB)) continue;
 
-    const comp = competitionOf(m);
+    const comp = tableOf(m);
     if (!groups.has(comp)) groups.set(comp, new Map());
     const teams = groups.get(comp);
 
@@ -110,4 +119,4 @@ function buildStandings(matches) {
   return out;
 }
 
-module.exports = { POINTS, competitionOf, buildStandings };
+module.exports = { POINTS, competitionOf, tableOf, buildStandings };

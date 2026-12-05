@@ -2377,7 +2377,8 @@
   }
 
   // ---------- team players (names only; the server checks the list again in players.js) ----------
-  // Every sport except badminton / Valorant / BGMI (the server answers enabled: false). No lock: the list can be
+  // Every sport except badminton SINGLES / Valorant / BGMI (the server answers enabled: false; badminton doubles has
+  // it, 2026-12-05). No lock: the list can be
   // changed before, during and after the match. Saved straight to the server, NOT through the entry queue,
   // so it can never delay or mix with a score entry. Open before the match starts, folded after (the scorer can open it).
   let plMatch = null;        // the match whose list is in the boxes

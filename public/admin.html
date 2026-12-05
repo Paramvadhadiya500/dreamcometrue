@@ -107,6 +107,15 @@
           </div>
         </div>
 
+        <!-- badminton and table tennis: Singles or Doubles (same scoring; doubles = team name + 2 players
+             in the scorer's Team players box, and its own points table) -->
+        <div id="dbGroup">
+          <label for="fDoubles">Singles or doubles</label>
+          <select id="fDoubles"><option value="false" selected>Singles</option><option value="true">Doubles</option></select>
+          <div class="small">Doubles: type the team name (e.g. CSE) in Team A / Team B; the scorer types the 2 player
+            names in the Team players box. Same scoring rules as singles.</div>
+        </div>
+
         <div id="ttGroup">
           <label for="fBest">Table tennis: best of</label>
           <select id="fBest"><option value="1">1 game</option><option value="3" selected>3 games</option><option value="5">5 games</option><option value="7">7 games</option></select>
@@ -121,10 +130,10 @@
         <div id="bdGroup">
           <label>Badminton settings</label>
           <div id="bdHint" class="small"></div>
-          <div class="small">Singles, best of 3 games. A game is won at 15 points with a lead of 2; at 14-14 play goes on
-            until one player leads by 2, but the first to 21 wins (20-20 then 21-20). Type each player as
-            "Name (Institute)" in Player A / Player B, and the pool in Competition (e.g. "Badminton Pool A").
-            The scorer picks who serves first; the app then shows who serves.</div>
+          <div class="small">Singles or doubles, best of 3 games. A game is won at 15 points with a lead of 2; at 14-14
+            play goes on until one side leads by 2, but the first to 21 wins (20-20 then 21-20). Singles: type each
+            player as "Name (Institute)" in Player A / Player B. Doubles: the team name. The pool goes in Competition
+            (e.g. "Badminton Pool A"). The scorer picks who serves first; the app then shows who serves.</div>
         </div>
         <div id="twGroup">
           <label>Tug of War settings</label>

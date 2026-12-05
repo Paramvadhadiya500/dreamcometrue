@@ -124,6 +124,7 @@ function renderMatches() {
     if (m.sport === "football" && m.config) bits.push(m.config.players + "-a-side, 2 x " + m.config.halfMinutes + " min");
     if (m.sport === "handball" && m.config) bits.push("2 x " + m.config.halfMinutes + " min");
     if (m.sport === "frisbee" && m.config) bits.push("game to " + m.config.cap);
+    if (m.config && m.config.doubles === true) bits.push("Doubles");
     if (m.teamA) bits.push(m.teamA + " vs " + m.teamB);
     if (m.startTime) bits.push(new Date(m.startTime).toLocaleString([], timeFmt));
     if (m.venue) bits.push(m.venue);
@@ -199,8 +200,11 @@ function sportChanged() {
   $("frGroup").style.display = s === "frisbee" ? "block" : "none";
   $("twGroup").style.display = s === "tug_of_war" ? "block" : "none";
   $("bdGroup").style.display = s === "badminton" ? "block" : "none";
-  // badminton is one player against one player: "Name (Institute)" in the two boxes
-  const bd = s === "badminton";
+  // badminton and table tennis: Singles or Doubles (same scoring)
+  const canDouble = s === "badminton" || s === "table_tennis";
+  $("dbGroup").style.display = canDouble ? "block" : "none";
+  // badminton SINGLES is one player against one player: "Name (Institute)" in the two boxes; doubles: team names
+  const bd = s === "badminton" && $("fDoubles").value !== "true";
   $("lblTeamA").textContent = bd ? "Player A (name + institute)" : "Team A";
   $("lblTeamB").textContent = bd ? "Player B (name + institute)" : "Team B";
   $("fTeamA").placeholder = bd ? "e.g. Rahul (CSPIT-CE)" : "e.g. CSE";
@@ -283,10 +287,10 @@ function showFrisbeeHint() {
   $("frHint").className = warn ? "small warn" : "small";
 }
 
-// Badminton: every category except Mix (the server refuses Mix).
+// Badminton: every category; Mix only for doubles (the server refuses Mix singles).
 function showBadmintonHint() {
-  const warn = $("fCat").value === "mix";
-  $("bdHint").textContent = warn ? "Badminton is only for Student Boys, Student Girls, Male Faculty and Female Faculty" : "";
+  const warn = $("fCat").value === "mix" && $("fDoubles").value !== "true";
+  $("bdHint").textContent = warn ? "Badminton Mix is only for doubles: choose Doubles, or another category" : "";
   $("bdHint").className = warn ? "small warn" : "small";
 }
 
@@ -353,6 +357,7 @@ function openForm(m) {
   $("fFree").value = String(c.freeHit);
   $("fBest").value = String(m ? m.bestOf : 3);
   $("fFrCap").value = String(m && m.sport === "frisbee" ? m.config.cap : 11);
+  $("fDoubles").value = String(!!(m && m.config && m.config.doubles === true));
   sportChanged();
 
   const locked = !!(m && m.events > 0);
@@ -410,6 +415,7 @@ function readForm() {
   if (isStream(sport)) body.streamUrl = $("fStream").value.trim();
   if (sport === "table_tennis") body.bestOf = parseInt($("fBest").value, 10);
   if (sport === "frisbee") body.config = { cap: Number($("fFrCap").value) };
+  if (sport === "badminton" || sport === "table_tennis") body.doubles = $("fDoubles").value === "true";
   return body;
 }
 
@@ -592,6 +598,7 @@ $("newBtn").addEventListener("click", () => openForm(null));
 $("fSport").addEventListener("change", () => { sportChanged(); fillCollegeOvers(); });
 $("fCat").addEventListener("change", () => { fillCollegeOvers(); showStreamHint(); });
 $("fStage").addEventListener("change", () => fillCollegeOvers());
+$("fDoubles").addEventListener("change", () => { sportChanged(); showBadmintonHint(); });   // labels + Mix hint
 $("fSave").addEventListener("click", () => saveForm());
 $("formCancel").addEventListener("click", () => closeForm());
 $("historyRefresh").addEventListener("click", () => loadHistory());

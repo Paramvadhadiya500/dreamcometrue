@@ -7,14 +7,19 @@
 //   Karan Mehta         -> { shirt: null, name: "Karan Mehta" }
 // User decisions 2026-12-03: no lock (edit any time), shirt optional, full names, 30 players per team.
 
-// Badminton is singles (the team name IS the player); Valorant / BGMI have only a stream link.
+const { isDoubles } = require("./categories");
+
+// Badminton singles: the team name IS the player (no list); badminton DOUBLES has a list (the 2 names,
+// user 2026-12-05). Valorant / BGMI have only a stream link.
 const NO_PLAYERS = new Set(["badminton", "valorant", "bgmi"]);
 const MAX_PLAYERS = 30;
 const MAX_NAME = 40;          // letters, counted as the reader sees them (so Hindi / Gujarati count fairly)
 const SHIRT_MAX = 999;        // same as football
 const MAX_TEXT = 4000;        // characters of typed text per team (30 lines x 40 letters + numbers fits easily)
 
-const hasPlayers = (sport) => typeof sport === "string" && !NO_PLAYERS.has(sport);
+// config = the match settings (only needed for badminton: doubles has players)
+const hasPlayers = (sport, config) =>
+  typeof sport === "string" && (!NO_PLAYERS.has(sport) || (sport === "badminton" && isDoubles(sport, config)));
 const emptyPlayers = () => ({ A: [], B: [] });
 
 // Hidden characters that could break a page or flip text direction. Zero-width joiners are KEPT:

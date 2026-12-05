@@ -13,7 +13,7 @@ const frisbee = require("./engines/frisbee");
 const badminton = require("./engines/badminton");
 const stream = require("./engines/stream");
 const { buildHistory } = require("./audit");
-const { CATEGORIES, STAGES } = require("./categories");
+const { CATEGORIES, STAGES, DOUBLES_SPORTS, isDoubles } = require("./categories");
 const { competitionOf } = require("./standings");
 const { scoringEvents } = require("./engine");
 
@@ -42,7 +42,8 @@ const KABADDI_MINUTES = Object.fromEntries(KABADDI_CATEGORIES.map((c) =>
 
 // football: { boys: { minutes: 15, players: 6 }, girls: { minutes: 7, players: 5 } } (college rule, every stage the same)
 const FOOTBALL_CATEGORIES = ["boys", "girls"];
-const BADMINTON_CATEGORIES = ["boys", "girls", "male_faculty", "female_faculty"];   // no Mix
+const BADMINTON_CATEGORIES = ["boys", "girls", "male_faculty", "female_faculty"];   // singles: no Mix
+const BADMINTON_DOUBLES_CATEGORIES = [...BADMINTON_CATEGORIES, "mix"];               // doubles: Mix too (user 2026-12-05)
 const HANDBALL_CATEGORIES = ["boys", "girls"];
 const FRISBEE_CATEGORIES = ["boys", "girls", "mix"];
 const FOOTBALL_FORMAT = Object.fromEntries(FOOTBALL_CATEGORIES.map((c) =>
@@ -103,8 +104,14 @@ function parseMatch(body) {
   if (sport === "frisbee" && category !== "" && !FRISBEE_CATEGORIES.includes(category)) {
     throw new Problem("frisbee is only for Boys, Girls and Mix");
   }
-  if (sport === "badminton" && category !== "" && !BADMINTON_CATEGORIES.includes(category)) {
-    throw new Problem("badminton is only for Boys, Girls, Male Faculty and Female Faculty");
+  // Singles / Doubles: only badminton and table tennis (same scoring; see categories.js). Not sent = singles.
+  const doubles = body.doubles === undefined || body.doubles === null ? false : body.doubles;
+  if (typeof doubles !== "boolean") throw new Problem("doubles must be true or false");
+  if (doubles && !DOUBLES_SPORTS.includes(sport)) throw new Problem("only badminton and table tennis have doubles");
+  if (sport === "badminton" && category !== "" &&
+      !(doubles ? BADMINTON_DOUBLES_CATEGORIES : BADMINTON_CATEGORIES).includes(category)) {
+    throw new Problem(category === "mix" ? "badminton Mix is only for doubles"
+      : "badminton is only for Boys, Girls, Male Faculty and Female Faculty (and Mix for doubles)");
   }
   const isStream = stream.isStreamSport(sport);
   if (isStream && !stream.STREAM_CATEGORIES.includes(category)) {
@@ -149,6 +156,7 @@ function parseMatch(body) {
   if (sport === "table_tennis") {
     bestOf = body.bestOf === undefined || body.bestOf === null ? 3 : body.bestOf;
     if (![1, 3, 5, 7].includes(bestOf)) throw new Problem("best of must be 1, 3, 5 or 7");
+    if (doubles) config = { doubles: true };       // singles keeps {} (as before)
   } else if (sport === "cricket") {
     const c = body.config && typeof body.config === "object" ? body.config : {};
     // overs not sent: the college rule for this category and stage, else the old default (10)
@@ -198,8 +206,10 @@ function parseMatch(body) {
     const problem = frisbee.checkConfig(config);
     if (problem) throw new Problem(problem);
   } else if (sport === "badminton") {
-    // college rule, not editable: best of 3 games to 15, win by 2, cap 21. Anything the page sends is ignored.
+    // college rule, not editable: best of 3 games to 15, win by 2, cap 21 (singles AND doubles).
+    // Anything else the page sends in config is ignored.
     config = badminton.normalizeConfig({});
+    if (doubles) config.doubles = true;            // the engine ignores it: same scoring
   }
 
   let scorers;
@@ -308,7 +318,8 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
               : m.sport === "kabaddi" ? kabaddi.normalizeConfig(m.config)
               : m.sport === "football" ? football.normalizeConfig(m.config)
               : m.sport === "handball" ? handball.normalizeConfig(m.config)
-              : m.sport === "frisbee" ? frisbee.normalizeConfig(m.config) : {},
+              : m.sport === "frisbee" ? frisbee.normalizeConfig(m.config)
+              : DOUBLES_SPORTS.includes(m.sport) ? { doubles: isDoubles(m.sport, m.config) } : {},
         teamA: m.team_a,
         teamB: m.team_b,
         competition: m.competition,
@@ -397,8 +408,10 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
             old.best_of === m.bestOf &&
             (m.sport !== "cricket" || JSON.stringify(cricket.normalizeConfig(old.config)) === JSON.stringify(m.config)) &&
             (m.sport !== "volleyball" || JSON.stringify(volleyball.normalizeConfig(old.config)) === JSON.stringify(m.config)) &&
-            // badminton: the points rule (15, win by 2, cap) must never change under a started match
-            (m.sport !== "badminton" || JSON.stringify(badminton.normalizeConfig(old.config)) === JSON.stringify(m.config)) &&
+            // badminton: the points rule (15, win by 2, cap) must never change under a started match.
+            // Singles <-> doubles may change (only a label, same scoring): normalizeConfig drops "doubles".
+            (m.sport !== "badminton" ||
+              JSON.stringify(badminton.normalizeConfig(old.config)) === JSON.stringify(badminton.normalizeConfig(m.config))) &&
             // kabaddi: the minutes may change (shown only), but group <-> knockout may not: it decides draw or tie-break
             (m.sport !== "kabaddi" || kabaddi.normalizeConfig(old.config).knockout === m.config.knockout) &&
             // football: same rule (group = draw allowed, knockout = extra time / penalties)

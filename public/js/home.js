@@ -80,7 +80,8 @@ function card(m) {
   a.href = "/match.html?id=" + encodeURIComponent(m.id);
 
   const top = el("div", undefined, "ctop");
-  top.appendChild(el("span", m.competition + (m.stageLabel ? " · " + m.stageLabel : ""), "meta"));
+  top.appendChild(el("span", m.competition + (m.formatLabel ? " · " + m.formatLabel : "") +
+    (m.stageLabel ? " · " + m.stageLabel : ""), "meta"));
   if (m.status === "live") top.appendChild(el("span", "LIVE", "badge live"));
   // its time has come, the scorer has not begun yet (never shown as LIVE)
   else if (m.status === "soon") top.appendChild(el("span", "STARTING SOON", "badge soon"));
@@ -345,8 +346,9 @@ function render() {
         message(failed ? "Cannot load the points table. Trying again..." : "Loading the points table...");
         return;
       }
-      // a points table belongs to this sport when its competition name is one of this sport's matches
-      const mine = new Set(list.map((m) => m.competition));
+      // a points table belongs to this sport when its name is one of this sport's matches' tables
+      // ("Badminton Doubles (Boys)" for doubles; data from before 2026-12-05 has no "table": its competition)
+      const mine = new Set(list.map((m) => m.table || m.competition));
       const tables = standings.competitions.filter((x) => mine.has(x.name));
       if (tables.length === 0) message("No finished group-stage matches yet.");
       tables.forEach((x) => nodes.push(keep("table:" + x.name, JSON.stringify(x), () => renderTable(x, standings.points))));

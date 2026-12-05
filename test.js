@@ -2239,8 +2239,68 @@ const { createQueue } = require("./public/queue");
   // every element admin.js attaches a listener to must exist, or the whole script stops at that line
   const js = fs.readFileSync(path.join(__dirname, "public", "js", "admin.js"), "utf8");
   const wired = [...js.matchAll(/\$\("([A-Za-z]+)"\)\.addEventListener/g)].map((x) => x[1]);
-  assert.strictEqual(wired.length, 13, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs)");
+  assert.strictEqual(wired.length, 14, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles");
   for (const id of wired) assert.ok(html.includes('id="' + id + '"'), "admin.html has id=\"" + id + "\" (used in admin.js)");
+}
+
+// ---------- Singles / Doubles: badminton and table tennis (user 2026-12-05) ----------
+{
+  const { parseMatch } = require("./admin");
+  const { isDoubles } = require("./categories");
+  const { tableOf } = require("./standings");
+  const P = require("./players");
+  const problem = (body) => { try { parseMatch(body); return null; } catch (e) { return e.message; } };
+  const bd = (o) => ({ sport: "badminton", teamA: "CSE", teamB: "ECE", category: "boys", stage: "group", ...o });
+  const tt = (o) => ({ ...bd(o), sport: "table_tennis", bestOf: 3, ...o });
+
+  // the flag: only true, only these two sports
+  assert.strictEqual(isDoubles("badminton", { doubles: true }), true);
+  assert.strictEqual(isDoubles("table_tennis", { doubles: true }), true);
+  for (const [s, c] of [["badminton", {}], ["badminton", null], ["badminton", { doubles: "true" }], ["cricket", { doubles: true }], ["table_tennis", undefined]]) {
+    assert.strictEqual(isDoubles(s, c), false, s + " " + JSON.stringify(c));
+  }
+
+  // admin: stored in config; singles stays as before
+  assert.deepStrictEqual(parseMatch(bd({})).config, { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21 }, "badminton singles: unchanged");
+  assert.deepStrictEqual(parseMatch(bd({ doubles: true })).config, { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21, doubles: true });
+  assert.deepStrictEqual(parseMatch(tt({})).config, {}, "table tennis singles: unchanged");
+  assert.deepStrictEqual(parseMatch(tt({ doubles: true })).config, { doubles: true });
+  assert.strictEqual(parseMatch(tt({ doubles: true, bestOf: 5 })).bestOf, 5, "table tennis doubles keeps its best of");
+  assert.deepStrictEqual(parseMatch(bd({ doubles: false })).config, { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21 });
+  assert.strictEqual(problem(bd({ doubles: "yes" })), "doubles must be true or false");
+  assert.strictEqual(problem({ sport: "cricket", teamA: "A", teamB: "B", doubles: true }), "only badminton and table tennis have doubles");
+  assert.strictEqual(problem({ sport: "volleyball", teamA: "A", teamB: "B", doubles: false }), null, "false is fine for any sport");
+  // Mix: badminton doubles only; table tennis Mix as before
+  assert.strictEqual(problem(bd({ category: "mix" })), "badminton Mix is only for doubles");
+  assert.strictEqual(problem(bd({ category: "mix", doubles: true })), null);
+  assert.strictEqual(problem(tt({ category: "mix" })), null);
+  for (const c of ["boys", "girls", "male_faculty", "female_faculty"]) assert.strictEqual(problem(bd({ category: c, doubles: true })), null, c);
+
+  // the engine does not care: same scoring
+  const bdEngine = getEngine("badminton");
+  const evs = [{ type: "toss", data: { server: "A" } }, ...Array(15).fill(0).map(() => ({ type: "point", team: "A", value: 1 }))];
+  assert.deepStrictEqual(bdEngine.compute(evs, { config: { doubles: true } }), bdEngine.compute(evs, { config: {} }));
+
+  // points table: doubles has its own, "Badminton Doubles (Boys)"
+  assert.strictEqual(tableOf({ competition: "", sport: "badminton", category: "boys" }), "Badminton (Boys)");
+  assert.strictEqual(tableOf({ competition: "", sport: "badminton", category: "boys", doubles: true }), "Badminton Doubles (Boys)");
+  assert.strictEqual(tableOf({ competition: "", sport: "table_tennis", category: "mix", doubles: true }), "Table Tennis Doubles (Mix)");
+  assert.strictEqual(tableOf({ competition: "Pool A", sport: "badminton", category: "girls", doubles: true }), "Pool A Doubles (Girls)");
+  assert.strictEqual(tableOf({ competition: "Badminton doubles", sport: "badminton", category: "boys", doubles: true }), "Badminton doubles (Boys)", "not added twice");
+  const fin = (w) => ({ finished: true, winner: w, forA: 2, forB: 0 });
+  const t = buildStandings([
+    { stage: "group", competition: "", sport: "badminton", category: "boys", teamA: "Rahul", teamB: "Amit", result: fin("A") },
+    { stage: "group", competition: "", sport: "badminton", category: "boys", teamA: "CSE", teamB: "ECE", result: fin("B"), doubles: true },
+  ]);
+  assert.deepStrictEqual(t.map((x) => [x.name, x.rows.map((r) => r.team)]),
+    [["Badminton (Boys)", ["Rahul", "Amit"]], ["Badminton Doubles (Boys)", ["ECE", "CSE"]]], "singles and doubles never share a table");
+
+  // team players: badminton doubles has the box, singles not; other sports as before
+  assert.strictEqual(P.hasPlayers("badminton", { doubles: true }), true);
+  assert.strictEqual(P.hasPlayers("badminton", {}), false);
+  assert.strictEqual(P.hasPlayers("badminton"), false);
+  assert.strictEqual(P.hasPlayers("table_tennis", {}), true, "table tennis had the box already");
+  assert.strictEqual(P.hasPlayers("valorant", { doubles: true }), false);
 }
 
 // ======================= async tests (the summary line waits for them) =======================
