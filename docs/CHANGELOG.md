@@ -9,6 +9,20 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Schedule tab: only matches still to come (no repeats with Live / Results)
+
+- **What:** `public/js/home.js`: the Schedule tab now shows only "upcoming" and "starting soon" matches (still by
+  day, oldest first). Live matches stay on the Live tab, finished ones only on the Results tab (newest first, unchanged).
+  Empty Schedule says "No upcoming matches.". `e2e/home-updates.spec.js`: new test for this; the "switching tabs"
+  test now uses an upcoming match (a live one is no longer on Schedule).
+- **Why:** user decision: Schedule listed every match, so finished ones were shown twice and pushed the next
+  matches down. Now each match is in one place and both lists stay short.
+- **Checked:** `node test.js` -> All tests passed. `npx playwright test` -> 98 passed. The new test FAILED on the
+  old `home.js` (proved with git stash). Not checked on a real phone; not deployed.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-05 - Plan for the domain spoural.in (docs only)
 
 - **What:** new file `docs/DOMAIN_SETUP.md`: buying on GoDaddy, the DNS record, switching the server `.env`

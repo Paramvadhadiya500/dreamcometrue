@@ -87,7 +87,8 @@ test("a new match gets a card without flashing; a removed match loses its card",
 });
 
 test("switching tabs or sport reuses cards and does not flash", async ({ page }) => {
-  const data = { home: { matches: [match("m1", "live", "Red m1 0 - 0 Blue m1"),
+  // m1 upcoming: shown on Live ("Coming Up") AND on Schedule (a live match is not on Schedule)
+  const data = { home: { matches: [match("m1", "upcoming", "Red m1 0 - 0 Blue m1"),
     match("m3", "finished", "Red m3 2 - 1 Blue m3", { competition: "Kabaddi", resultText: "Red m3 won" })], competitions: ["Football", "Kabaddi"] } };
   await open(page, data);
   await mark(page, "m1");
@@ -99,4 +100,25 @@ test("switching tabs or sport reuses cards and does not flash", async ({ page })
   await page.getByRole("link", { exact: true, name: "Results" }).click();
   await expect(card(page, "m3")).toBeVisible();
   await expect(page.locator("a.card.changed")).toHaveCount(0);
+});
+
+test("Schedule shows only matches still to come; Results only finished ones", async ({ page }) => {
+  const data = { home: { matches: [match("m1", "upcoming", "Red m1 0 - 0 Blue m1"), match("m2", "soon", "Red m2 0 - 0 Blue m2"),
+    match("m3", "live", "Red m3 1 - 0 Blue m3"), match("m4", "finished", "Red m4 2 - 1 Blue m4", { resultText: "Red m4 won" })],
+    competitions: ["Football"] } };
+  await open(page, data);
+  await page.getByRole("link", { exact: true, name: "Schedule" }).click();
+  await expect(card(page, "m1")).toBeVisible();
+  await expect(card(page, "m2")).toBeVisible();
+  await expect(card(page, "m3"), "live: only on the Live tab").toHaveCount(0);
+  await expect(card(page, "m4"), "finished: only on the Results tab").toHaveCount(0);
+
+  await page.getByRole("link", { exact: true, name: "Results" }).click();
+  await expect(card(page, "m4")).toBeVisible();
+  await expect(page.locator("a.card")).toHaveCount(1);
+
+  data.home.matches = [match("m4", "finished", "Red m4 2 - 1 Blue m4")];          // nothing left to play
+  await page.getByRole("link", { exact: true, name: "Schedule" }).click();
+  await refreshNow(page);
+  await expect(page.locator("#list")).toContainText("No upcoming matches.");
 });

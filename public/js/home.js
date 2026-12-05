@@ -327,9 +327,11 @@ function render() {
         coming.forEach(matchCard);
       }
     } else if (route.tab === "schedule") {
-      if (list.length === 0) message("No matches yet.");
+      // only matches still to come; live ones are on the Live tab, finished ones on the Results tab
+      const ahead = list.filter((m) => m.status === "upcoming" || m.status === "soon");
+      if (ahead.length === 0) message("No upcoming matches.");
       let lastDay = null;
-      list.forEach((m) => {
+      ahead.forEach((m) => {
         const day = fmtDay(m.startTime);
         if (day !== lastDay) { heading(day); lastDay = day; }
         matchCard(m);
