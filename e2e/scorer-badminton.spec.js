@@ -2,7 +2,7 @@
 //  - the ADMIN creates a Female Faculty match in the admin form: Player labels, the rule text, Mix is refused;
 //  - the SCORER on a 360 px phone: "Who serves first?" before any point (the server refuses a point before it),
 //    then +1 buttons, "Serving: ..." follows the rally winner, UNDO, game 1 ends at 15-13, 2 games end the match;
-//  - a STUDENT (second 360 px phone) sees games big, "Game 2, to 15 (max 21) · ... serves", the result; the home card.
+//  - a STUDENT (second 360 px phone) sees games big, "Game 2" + points, "Game 1: 15-13", the result; the home card.
 const { test, expect } = require("@playwright/test");
 const { BASE_URL, RUN, SCORER, PASSWORD, ADMIN, openDb, scorerSocket } = require("./helpers");
 
@@ -96,7 +96,7 @@ test("badminton: admin creates it, scorer picks the server and scores on a 360 p
     expect(dialogs.at(-1)).toContain(B + " serves first. Correct?");
     await expect(page.locator("#bdServe")).toBeHidden();
     await expect(page.locator("#bdServing")).toHaveText("Serving: " + B);
-    await expect(student.locator("#curLabel")).toHaveText("Game 1, to 15 (max 21) · " + B + " serves");
+    await expect(student.locator("#curLabel")).toHaveText("Game 1");      // student page: no "to 15 (max 21)", no "serves"
 
     for (const b of ["ttA", "ttB", "vbFinA", "vbFinB", "undo"]) {
       const el = page.locator("#" + b);
@@ -129,8 +129,8 @@ test("badminton: admin creates it, scorer picks the server and scores on a 360 p
     await expect(page.locator("#vbInfo")).toHaveText("Game 2, to 15 (win by 2, max 21) · Games: 15-13");
     await expect(page.locator("#bdServing")).toHaveText("Serving: " + A);
     await expect(student.locator("#sA")).toHaveText("1");
-    await expect(student.locator("#history")).toHaveText("Games: 15-13");
-    await expect(student.locator("#curLabel")).toHaveText("Game 2, to 15 (max 21) · " + A + " serves");
+    await expect(student.locator("#history")).toHaveText("Game 1: 15-13");
+    await expect(student.locator("#curLabel")).toHaveText("Game 2");
 
     // game 2: A wins 15-0 and the match
     for (let i = 0; i < 14; i++) await page.locator("#ttA").click();
@@ -141,7 +141,7 @@ test("badminton: admin creates it, scorer picks the server and scores on a 360 p
     await expect(page.locator("#bdServing")).toBeHidden();
     await expect(student.locator("#result")).toHaveText(A + " won 2-0");
     await expect(student.locator("#current")).toBeHidden();
-    await expect(student.locator("#history")).toHaveText("Games: 15-13, 15-0");
+    await expect(student.locator("#history")).toHaveText("Game 1: 15-13 · Game 2: 15-0");
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "match page: no sideways scrolling").toBeLessThanOrEqual(360);
 
     // home page: the finished match is in the Results tab (the home list is cached for 3 s: allow time)

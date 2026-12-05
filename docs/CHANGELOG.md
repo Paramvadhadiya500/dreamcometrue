@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-05 - Badminton match page: only the game number and scores
+
+- **What:** `public/js/match-logic.js` `badmintonLines`: the line over the current points is only "Game 1" / "Game 2" /
+  "Game 3" (no "to 15 (max 21)", no "... serves", no "Deciding game"); finished games are "Game 1: 15-6 · Game 2: 12-15"
+  (was "Games: 15-6, 12-15"). The `serve` field is gone; the screen-reader sentence follows. `public/js/match.js`
+  `showBadminton` uses only `lines.now`. Kept: big games won + "games (best of 3)", "Game 1: waiting for the first serve"
+  before the first point. Scorer page NOT changed (it still shows "to 15 (win by 2, max 21)" and who serves).
+  Tests: `test-badminton.js`, `e2e/scorer-badminton.spec.js`.
+- **Why:** user 2026-12-05 (answers: Game 1/2/3, "Game 1: 15-6 · ..." format, keep "best of 3", student page only).
+- **Checked:** `node test.js` -> "All tests passed" (PowerShell, laptop). NOT checked: Playwright e2e not run (test
+  database not running); not looked at in a browser or on a phone.
+- **Undo:** `git revert` this commit.
+
 ## 2026-12-05 - Frisbee match page: no "Match events" list
 
 - **What:** `public/match.html`: the frisbee `frEventsTitle` / `frEvents` list is removed; `public/js/match.js`

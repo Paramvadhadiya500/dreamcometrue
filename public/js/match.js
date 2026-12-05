@@ -224,7 +224,7 @@ function showDuel(s, isTT, isVB) {
   }
 }
 
-// badminton: games won big, the points of the game being played now (with who serves), then the finished games
+// badminton: games won big, "Game 2" + the points of the game being played now, then "Game 1: 15-6 · ..."
 function showBadminton(s) {
   $("nameA").textContent = teamName(s, "A");
   $("nameB").textContent = teamName(s, "B");
@@ -232,7 +232,7 @@ function showBadminton(s) {
   setNum("sB", s.gamesB);
   $("unit").textContent = "games (best of " + s.bestOf + ")";
   const lines = MatchLogic.badmintonLines(s);
-  $("curLabel").textContent = [lines.now, lines.serve].filter(Boolean).join(" · ");
+  $("curLabel").textContent = lines.now;
   setNum("pA", s.pointsA);
   setNum("pB", s.pointsB);
   $("history").textContent = lines.history;

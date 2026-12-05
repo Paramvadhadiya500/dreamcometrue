@@ -180,14 +180,15 @@ module.exports = function testBadminton() {
 
   // ---- match page: lines and screen-reader sentence ----
   const st = (evs) => ({ matchId: "m1", sport: "badminton", teamA: "Rahul", teamB: "Amit", ...run(evs) });
-  assert.deepStrictEqual(badmintonLines(st([])), { now: "Game 1: waiting for the first serve", serve: "", history: "" });
+  // only the game number and scores (user 2026-12-05: no "to 15 (max 21)", no "serves" on the student page)
+  assert.deepStrictEqual(badmintonLines(st([])), { now: "Game 1: waiting for the first serve", history: "" });
   assert.deepStrictEqual(badmintonLines(st([SERVE("B"), ...seq("AB".repeat(12) + "AAA"), P("B")])),
-    { now: "Game 2, to 15 (max 21)", serve: "Amit serves", history: "Games: 15-12" });
+    { now: "Game 2", history: "Game 1: 15-12" });
   assert.deepStrictEqual(badmintonLines(st([SERVE("A"), ...pts(15, 0), ...pts(0, 15)])),
-    { now: "Deciding game, to 15 (max 21)", serve: "Amit serves", history: "Games: 15-0, 0-15" });
-  assert.deepStrictEqual(badmintonLines(st(over)), { now: "", serve: "", history: "Games: 15-0, 15-0" });
+    { now: "Game 3", history: "Game 1: 15-0 · Game 2: 0-15" });
+  assert.deepStrictEqual(badmintonLines(st(over)), { now: "", history: "Game 1: 15-0 · Game 2: 15-0" });
   assert.strictEqual(scoreSentence(st([SERVE("A"), P("A"), P("A"), P("B")])),
-    "Games: Rahul 0, Amit 0. Game 1, to 15 (max 21): 2 to 1. Amit serves.");
+    "Games: Rahul 0, Amit 0. Game 1: 2 to 1.");
   assert.strictEqual(scoreSentence({ ...st(over), resultText: "Rahul won 2-0" }), "Match finished. Rahul won 2-0. Games: Rahul 2, Amit 0.");
 
   // ---- random matches: compare with a simple model of the rules ----

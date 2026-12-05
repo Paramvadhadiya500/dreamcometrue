@@ -58,7 +58,7 @@
     } else if (s.sport === "badminton") {
       var bl = badmintonLines(s);
       text = "Games: " + A + " " + s.gamesA + ", " + B + " " + s.gamesB + "." +
-        (s.status === "finished" ? "" : " " + bl.now + ": " + s.pointsA + " to " + s.pointsB + "." + (bl.serve ? " " + bl.serve + "." : ""));
+        (s.status === "finished" ? "" : " " + bl.now + ": " + s.pointsA + " to " + s.pointsB + ".");
     } else if (s.sport === "basketball") {
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." + (s.status === "finished" ? "" : " " + s.periodName + ".");
     } else if (s.sport === "kabaddi") {
@@ -404,17 +404,17 @@
     return { now: now, history: history };
   }
 
-  // badminton: the game being played now, who serves, and the finished games
-  //   { now: "Game 2, to 15 (max 21)", serve: "Rahul serves", history: "Games: 15-12, 13-15" }
+  // badminton: the game being played now and the finished games. Only the game number and the scores
+  // (user 2026-12-05: no "to 15 (max 21)", no "... serves"; the scorer page still shows both).
+  //   { now: "Game 2", history: "Game 1: 15-12 · Game 2: 13-15" }
   function badmintonLines(s) {
     var finished = s.status === "finished";
     var now = finished ? ""
       : s.needsServer ? "Game 1: waiting for the first serve"
-      : (s.isDeciding ? "Deciding game" : "Game " + s.currentGame) + ", to " + s.gamePoints + " (max " + s.cap + ")";
-    var serve = !finished && s.server ? teamName(s, s.server) + " serves" : "";
+      : "Game " + s.currentGame;
     var games = s.finishedGames || [];
-    var history = games.length ? "Games: " + games.map(function (g) { return g.join("-"); }).join(", ") : "";
-    return { now: now, serve: serve, history: history };
+    var history = games.map(function (g, i) { return "Game " + (i + 1) + ": " + g.join("-"); }).join(" · ");
+    return { now: now, history: history };
   }
 
   // tug of war: a big pop-up when a NEW pull result arrives (prev = the state shown before; null = page just opened)
