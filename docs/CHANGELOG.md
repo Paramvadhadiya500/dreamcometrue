@@ -9,6 +9,24 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Domain spelling fixed back to spoural.in; certificate check done
+
+- **What:** `docs/DOMAIN_SETUP.md` and a `Caddyfile` comment now say `spoural.in` (26 + 1 places).
+  `docs/PRE_EVENT_TESTS.md` test 1: marked done with the result below.
+  `docs/ROADMAP.md`: "Real domain name" moved from Now to Done (the user changed the UptimeRobot monitor to
+  `https://spoural.in/ready`, by hand, 2026-12-06).
+  **Note:** the entries below from 2026-12-05 and 2026-12-06 that say `sporual.in` mean `spoural.in` (wrong
+  spelling in the notes; the server, DNS and certificates always used `spoural.in`). Commit 471b7e2 "fixed" the
+  spelling the wrong way round.
+- **Why:** the certificate check was run with `-servername sporual.in` and got no certificate (Caddy serves only
+  `spoural.in` and `www.spoural.in`). The user pointed out the real name.
+- **Checked:** from the laptop: DNS `spoural.in` and `www.spoural.in` -> the server IP; `sporual.in` has no DNS
+  record. `https://spoural.in/ready` = 200. Certificates read with .NET SslStream: `CN=spoural.in` and
+  `CN=www.spoural.in`, both valid 2026-12-06 to 2027-03-06 11:44, Let's Encrypt (after the 4-20 Jan event).
+  Server: `docker compose ps` all 4 Up; Caddy log: "enabling automatic TLS certificate management" for both names,
+  no errors.
+- **Undo:** `git revert` this commit (docs and a comment only, nothing on the server changed).
+
 ## 2026-12-06 - Student pages: light / dark mode button (light is the default)
 
 - **What:** new `public/js/theme.js` (loaded in `<head>` of `index.html` and `match.html`, so no white flash):

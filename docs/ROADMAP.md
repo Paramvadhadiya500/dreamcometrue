@@ -12,7 +12,6 @@ These are needed for the first real sports month.
 
 | Item | Why | Notes |
 |---|---|---|
-| **Real domain name** | HTTPS is on, but on the bare server IP address. Let's Encrypt gives an IP address only a 6-day certificate (`Caddyfile`, `shortlived`): if one renewal fails, every browser shows an error within days. A domain gets a normal 90-day certificate. | Buy a domain, point its DNS A record at the server IP, then in the server `.env` set `DOMAIN=<domain>` and `ACME_PROFILE=classic`, then `docker compose up -d caddy`. Rollback: `DEPLOY.md` section E. Update the UptimeRobot monitor to the new address. |
 | **Full mock event (rehearsal)** | Real problems appear in rehearsal, not in tests. The rehearsal list is section 10 of the old Lesson 12 notes: `git show 84620c3^:LESSON_12.md` (the file was removed from the repo in `84620c3`). | Needs at least 3 scorers with real phones, real server, and a person with a stopwatch. Run `./scripts/security-check.sh` on the server the day before (it also checks for demo passwords). |
 | **Remaining pre-event tests** | 2,000, 5,000 and 10,000 students were tested on the real 4 GiB server on 2026-11-28 (server passed; `docs/ARCHITECTURE.md` section 9). Still to do: mock event with real phones, long run, restart under load, spike, certificate check, restore drill. | Step by step in `docs/PRE_EVENT_TESTS.md`. |
 
@@ -53,7 +52,8 @@ These are important for a production-quality service but are not urgent for the 
 
 | Item | When | What exists now |
 |---|---|---|
-| HTTPS | code 2026-10-15 (Lesson 12); confirmed live 2026-11-11 | Caddy + Let's Encrypt on the server IP address (a real domain is still in "Now") |
+| HTTPS | code 2026-10-15 (Lesson 12); confirmed live 2026-11-11 | Caddy + Let's Encrypt, on the domain since 2026-12-05 (see the row below) |
+| Real domain name | 2026-12-05 / 2026-12-06 | `spoural.in` (GoDaddy) with a 90-day certificate (valid to 2027-03-06); `www.spoural.in` redirects to it; UptimeRobot watches `https://spoural.in/ready` (`docs/DOMAIN_SETUP.md`) |
 | No demo / weak passwords | 2026-11-11 | `scripts/security-check.sh` runs `check-passwords.js`; last run: 0 failed |
 | Hourly backups that can be trusted | 2026-11-10 | Cron installed and checked; only complete backups are kept; the newest 3 are never pruned; restore drill passed (`docs/BACKUPS.md`) |
 | Backups off the server | 2026-11-11 | Every backup is copied to a private S3 bucket (30 days); healthchecks.io emails when backups stop |
