@@ -47,18 +47,15 @@ body { background: var(--bg); color: var(--text); }
 /* the page ends ABOVE the bar: the last card is never hidden under it */
 .view-sport main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 
-/* ---------- "Updated ... ago" and the connection problem bar ---------- */
-.bar { padding: 10px 16px 0; display: flex; justify-content: flex-end; min-height: 18px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
-/* home view: under the blue banner, at its right edge (the logo's right side now has the light/dark button) */
-.view-home .bar { max-width: 720px; padding-top: 8px; }
-.updated { color: var(--text-muted); font-size: 13px; }
+/* ---------- the connection problem bar ---------- */
+/* (the "Updated ... ago" line above it was removed 2026-12-06, user; its 28 / 26 px of space went to main's top padding) */
 /* role="status" in the HTML: screen readers read it out when its text changes.
    Empty = no problem: it takes no space, but stays in the page (a live region must exist BEFORE its message). */
 .note { color: var(--note); background: var(--note-bg); border-left: 4px solid var(--note); border-radius: 6px;
         font-size: 14px; padding: 8px 12px; margin: 10px 12px 0; }
 .note:empty { padding: 0; margin: 0; border: 0; }
 
-main { padding: 0 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
+main { padding: 28px 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
 .empty { color: var(--text-muted); padding: 10px 2px; margin: 0; }
 .small { font-size: 14px; }
 
@@ -96,7 +93,7 @@ main { padding: 0 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: bord
 .spi .w22 { stroke-width: 2.2; } .spi .w30 { stroke-width: 3; }   .spi .w36 { stroke-width: 3.6; }
 
 /* ---------- home view: sport cards, 2 per row on a phone ---------- */
-.view-home main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 6px 16px 40px; max-width: 720px; }
+.view-home main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 32px 16px 40px; max-width: 720px; }
 .view-home main > :not(.sport) { grid-column: 1 / -1; }
 .secthead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 18px 0 0; }
 .secthead h2 { margin: 0; font-size: 24px; font-weight: 800; }
@@ -126,7 +123,7 @@ a.sport.haslive { border-color: var(--live-soft); }          /* a faint red line
 /* very small phones (320 px): a bit smaller */
 @media (max-width: 359px) {
   .hero-art { display: none; }       /* the runner would sit on the title "College Sports Month" */
-  .view-home main { gap: 12px 10px; padding: 6px 12px 36px; }
+  .view-home main { gap: 12px 10px; padding: 32px 12px 36px; }
   a.sport { padding: 16px 8px 14px; gap: 12px; min-height: 158px; }
   .sbox { width: 68px; height: 68px; border-radius: 19px; }
   .sicon { width: 44px; height: 44px; }

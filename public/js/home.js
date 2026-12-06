@@ -432,7 +432,6 @@ async function refresh() {
     loaded = true;
     failed = false;
     failures = 0;
-    lastOk = Date.now();
     $("note").textContent = "";
   } catch (e) {
     failed = true;
@@ -443,17 +442,8 @@ async function refresh() {
   }
   render();
   restoreScroll();               // once, after the first real cards are on screen
-  showUpdated();
   schedule();
 }
-
-// "Updated 20 s ago": how old the scores on screen are. Redrawn every 5 s.
-// It is NOT a live region (a screen reader would hear it every 5 s); the problem bar is.
-let lastOk = null;               // time of the last good answer (null = none yet)
-function showUpdated() {
-  $("updated").textContent = lastOk === null ? "" : H.agoText(Date.now() - lastOk);
-}
-setInterval(() => { if (document.visibilityState !== "hidden") showUpdated(); }, 5000);
 
 // Show what the address says. Called on "hashchange" (the phone's Back / Forward, a typed address) and by go().
 function onRoute() {

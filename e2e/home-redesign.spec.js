@@ -13,7 +13,7 @@ const DATA = { home: { matches: [M("c1", "cricket", "live"), M("c2", "cricket", 
 async function open(page) {
   await page.route("**/api/home", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(DATA.home) }));
   await page.goto("/");
-  await expect(page.locator("#updated")).toHaveText(/^Updated/);       // the answer has arrived
+  await expect(page.locator("#list")).not.toContainText("Loading");   // the answer has arrived
 }
 const sport = (page, slug) => page.locator('a.sport[href="#' + slug + '"]');
 

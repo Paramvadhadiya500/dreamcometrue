@@ -1995,16 +1995,6 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(frisbeePop(frSt([FST(1, 0)]), { ...frSt(frBase), sport: "handball" }), null, "another sport: nothing");
 }
 
-// ---------- student home page: "Updated ... ago" ----------
-{
-  const { agoText } = require("./public/js/home-logic");
-  const cases = [[0, "Updated just now"], [9999, "Updated just now"], [10000, "Updated 10 s ago"], [19999, "Updated 10 s ago"],
-    [35000, "Updated 30 s ago"], [59999, "Updated 50 s ago"], [60000, "Updated 1 min ago"], [119999, "Updated 1 min ago"],
-    [130000, "Updated 2 min ago"], [3599999, "Updated 59 min ago"], [3600000, "Updated over an hour ago"],
-    [-5000, "Updated just now"]];                                   // the phone's clock jumped back
-  for (const [ms, text] of cases) assert.strictEqual(agoText(ms), text, ms + " ms");
-}
-
 // ---------- student home page: sport circles, categories, address (UI redesign Dec 2026) ----------
 {
   const H = require("./public/js/home-logic");

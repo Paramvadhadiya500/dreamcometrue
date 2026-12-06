@@ -9,6 +9,20 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Student pages: "Updated just now / ... ago" line removed
+
+- **What:** `public/index.html` (the line under the header), `public/js/home.js` (`showUpdated`, `lastOk`, its 5 s
+  timer), `public/js/home-logic.js` (`agoText`), `public/css/home.css` (`.bar`, `.updated`; its space moved into
+  `main`'s top padding so nothing else moves), `test.js` (the `agoText` test). Gone from all sports AND sport pages.
+  The red "Connection problem. Showing the last scores." bar stays. E2E tests that waited for "Updated" now wait
+  for "Loading..." to go away.
+- **Why:** user asked to remove the line from the home page.
+- **Checked:** `node test.js` all passed; full E2E 114 passed; screenshots at 390 px (all sports + a sport page).
+  NOT tested: real phones.
+- **Undo:** `git revert` this commit.
+
+---
+
 ## 2026-12-06 - Student pages: the phone's Back goes match -> sport page -> all sports -> out
 
 - **What:** `public/js/home.js`: a sport card adds one history step; the 4 tabs (Live / Schedule / Results / Points)

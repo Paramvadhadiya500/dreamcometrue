@@ -23,7 +23,7 @@ const layoutWidth = (page) => page.evaluate(() => document.documentElement.clien
 
 test("home page fits a 360 px phone: all sports, and a sport page on every tab", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("#updated")).toHaveText(/^Updated/);                // the answer arrived
+  await expect(page.locator("#list")).not.toContainText("Loading");           // the answer arrived
   expect(await layoutWidth(page), "home page laid out for a 360 px phone").toBe(360);
   expect(await overflow(page), "sideways scroll on the all-sports page").toBe(0);
   // 2 sport cards per row on a phone (redesign 2026-12-03)
