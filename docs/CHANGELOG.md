@@ -9,6 +9,22 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Admin page: live "Watching now" count
+
+- **What:** `server.js`: new `GET /api/admin/viewers` (admins only, `no-store`) gives the number of STUDENT phones
+  with a match page open right now, in total and per match (scorer/admin phones not counted). `public/admin.html`,
+  `public/js/admin.js`, `public/css/admin.css`: a "Watching now: N phones on match pages" line above "+ New match"
+  and "N watching now" on each match. It is refreshed every 15 s while logged in and the tab is visible.
+  Tests: `test-integration.js` case 9l, `e2e/admin.spec.js` "live viewer count".
+- **Why:** user wants to see how many people use the site (part A; part B = Cloudflare Web Analytics, not done yet).
+- **Limits:** the home page has no live connection, so it is NOT counted (Cloudflare will count visits). The count
+  is for this one app process: right while the server runs one app container.
+- **Checked:** `node test.js` all passed; integration all passed (incl. 9l; SIGTERM case 10 skipped on Windows as
+  usual); full E2E 115 passed. NOT tested: real phones, the real server.
+- **Undo:** `git revert` this commit (no migration, no database change).
+
+---
+
 ## 2026-12-06 - Student pages: "Updated just now / ... ago" line removed
 
 - **What:** `public/index.html` (the line under the header), `public/js/home.js` (`showUpdated`, `lastOk`, its 5 s

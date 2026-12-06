@@ -56,6 +56,8 @@ async function login() {
 function logout(message) {
   localStorage.removeItem(SKEY);
   session = null;
+  stopViewers();
+  showViewers();
   closeHistory();
   $("app").style.display = "none";
   $("loginBox").style.display = "block";
@@ -68,6 +70,7 @@ function start() {
   $("who").textContent = session.username;
   showTab("matches");
   load();
+  startViewers();
 }
 
 async function load() {
@@ -138,6 +141,9 @@ function renderMatches() {
       else row.appendChild(el("div", "No scorer assigned", "small warn"));
       row.appendChild(el("div", m.events === 0 ? "Not started" : m.events + " scoring actions", "small"));
     }
+    const watching = el("div", "", "small viewers");               // filled by showViewers()
+    watching.dataset.match = m.id;
+    row.appendChild(watching);
 
     const actions = el("div", undefined, "actions");
     const edit = el("button", "Edit");
@@ -154,6 +160,50 @@ function renderMatches() {
     row.appendChild(actions);
     box.appendChild(row);
   }
+  showViewers();                                                   // the new rows get the last known counts
+}
+
+// ---------- live viewer count ----------
+// Every 15 s (only while logged in and this tab is visible) ask how many student phones have a match page open.
+// The home page is not counted (it has no live connection); Cloudflare Web Analytics shows visits.
+let viewers = null;                                                // last answer: { total, matches: { id: n } }
+let viewersTimer = null;
+let viewersFailed = false;
+
+async function loadViewers() {
+  if (!session || document.hidden) return;
+  try {
+    viewers = await api("GET", "/viewers");
+    viewersFailed = false;
+  } catch (e) {
+    viewers = null;
+    viewersFailed = true;
+  }
+  showViewers();
+}
+
+function showViewers() {
+  const line = $("watching");
+  if (!session) line.textContent = "";
+  else if (!viewers) line.textContent = viewersFailed ? "Watching now: could not load" : "Watching now: ...";
+  else line.textContent = "Watching now: " + viewers.total + (viewers.total === 1 ? " phone" : " phones") + " on match pages";
+  for (const box of document.querySelectorAll(".viewers")) {
+    const n = viewers ? viewers.matches[box.dataset.match] || 0 : 0;
+    box.textContent = n ? n + " watching now" : "";
+  }
+}
+
+function startViewers() {
+  stopViewers();
+  loadViewers();
+  viewersTimer = setInterval(loadViewers, 15000);
+}
+
+function stopViewers() {
+  clearInterval(viewersTimer);
+  viewersTimer = null;
+  viewers = null;
+  viewersFailed = false;
 }
 
 function renderScorers() {
@@ -604,5 +654,7 @@ $("formCancel").addEventListener("click", () => closeForm());
 $("historyRefresh").addEventListener("click", () => loadHistory());
 $("historyClose").addEventListener("click", () => closeHistory());
 $("createBtn").addEventListener("click", () => createScorer());
+// coming back to this tab: show a fresh viewer count at once instead of waiting up to 15 s
+document.addEventListener("visibilitychange", () => { if (!document.hidden) loadViewers(); });
 
 if (session) start(); else $("loginBox").style.display = "block";

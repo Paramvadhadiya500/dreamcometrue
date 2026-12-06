@@ -386,4 +386,21 @@ test.describe("admin page (today's behaviour)", () => {
     await expect(page.locator("#secret .good")).toHaveCount(0, { timeout: 1000 });   // its password box is cleared
     await expect(page.locator("#newErr")).toHaveText("");
   });
+
+  test("live viewer count: a student on the match page shows as '1 watching now', gone after they leave", async ({ page, browser }) => {
+    await login(page);
+    await expect(page.locator("#watching")).toHaveText(/^Watching now: \d+ phones? on match pages$/);
+    const m = await createMatch(page);
+    const viewersBox = m.row.locator(".viewers");
+    await expect(viewersBox).toHaveText("");
+
+    const student = await browser.newPage();                         // a separate phone: no admin login
+    await student.goto("/match.html?id=" + m.id);
+    await expect(student.locator("body")).toContainText(m.teamA);
+    await page.reload();                                             // asks /api/admin/viewers at once (no 15 s wait)
+    await expect(viewersBox).toHaveText("1 watching now");
+
+    await student.close();
+    await expect.poll(async () => { await page.reload(); return m.row.locator(".viewers").textContent(); }).toBe("");
+  });
 });

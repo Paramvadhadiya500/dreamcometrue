@@ -37,3 +37,6 @@ input.wide, select.wide { width: 100%; }
 #loginBox, #app, #formBox, #lockNote, #ttGroup, #vbGroup, #bbGroup, #kbGroup, #fbGroup, #hbGroup, #frGroup, #twGroup, #bdGroup, #dbGroup, #streamGroup, #historyBox, #scorersTab { display: none; }
 .box h2, .box h3 { margin-top: 0; }
 #who { color: #cde; }
+/* live viewer count: the line above "+ New match" and the line on each match */
+.watching { font-size: 17px; font-weight: bold; margin: 4px 0 12px; }
+.row .viewers { color: #1a6b3a; }

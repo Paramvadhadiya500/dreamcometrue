@@ -358,6 +358,29 @@ async function afterMatchChange(matchId, { removed = false } = {}) {
   }
 }
 
+// ---------- live viewer count for the admin page ----------
+// How many STUDENT phones have a match page open right now (scorer and admin phones are not counted), in total
+// and per match. Only match pages hold a live connection: the home page asks /api/home and is NOT counted here
+// (Cloudflare Web Analytics counts visits). Counts the connections of THIS app process only: right for our one
+// app container; with more app containers each would show only its own share. Walking 10,000 sockets takes ~1 ms.
+function viewerCounts() {
+  let total = 0;
+  const matches = {};
+  for (const s of io.of("/").sockets.values()) {
+    if (!s.data.user || s.data.user.role !== "student") continue;
+    total++;
+    for (const room of s.rooms) {
+      if (room !== s.id) matches[room] = (matches[room] || 0) + 1;
+    }
+  }
+  return { total, matches };
+}
+
+app.get("/api/admin/viewers", requireRole("admin"), (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(viewerCounts());
+});
+
 app.use("/api/admin", createAdminRouter({ pool, requireAdmin: requireRole("admin"), afterMatchChange }));
 
 // ---------- pages for students ----------

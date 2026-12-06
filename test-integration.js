@@ -932,6 +932,38 @@ test("9k. team players (migration 014): who may read/save, live message to viewe
   }
 });
 
+test("9l. live viewer count: admins only, student phones counted per match, scorers not counted, leaving lowers it", async () => {
+  const match = await addMatch("viewers", ["it_scorer1"]);
+  const adminToken = (await login("it_admin")).body.token;
+  const scorerToken = (await login("it_scorer1")).body.token;
+  assert.strictEqual((await getJson("/api/admin/viewers")).status, 401, "no token must be refused");
+  assert.strictEqual((await getJson("/api/admin/viewers", scorerToken)).status, 403, "a scorer must be refused");
+
+  const before = await getJson("/api/admin/viewers", adminToken);
+  assert.strictEqual(before.status, 200, JSON.stringify(before.body));
+  assert.strictEqual(before.headers.get("cache-control"), "no-store");
+  assert.strictEqual(before.body.matches[match], undefined);
+
+  const v1 = await viewer(match);
+  const v2 = await viewer(match);
+  const s1 = await scorer("it_scorer1");                           // a scorer phone in the same match room
+  const joined = new Promise((resolve) => s1.once("score:update", resolve));
+  s1.emit("join-match", match);
+  await joined;
+
+  const during = (await getJson("/api/admin/viewers", adminToken)).body;
+  assert.strictEqual(during.matches[match], 2, "2 students, the scorer not counted: " + JSON.stringify(during));
+  assert.strictEqual(during.total, before.body.total + 2);
+
+  v1.socket.close();
+  for (let i = 0; i < 50; i++) {                                   // the server notices the close within moments
+    const now = (await getJson("/api/admin/viewers", adminToken)).body;
+    if (now.matches[match] === 1) { assert.strictEqual(now.total, before.body.total + 1); return; }
+    await sleep(50);
+  }
+  assert.fail("the count did not go down after a viewer left");
+});
+
 async function main() {
   const watchdog = setTimeout(() => { console.error("FAIL: integration tests took over 3 minutes"); finish(1); }, 180000);
 
