@@ -9,6 +9,27 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-07 - Scorer page: buttons that the server would refuse are grey; test that taps every button
+
+- **What:** new `e2e/scorer-all-buttons.spec.js`: for all 14 sport kinds (table tennis, badminton singles + doubles,
+  volleyball, basketball, kabaddi, football group + knockout, handball, frisbee, tug of war, cricket, simple,
+  Valorant), on a 360 px phone and a 1366 px laptop, it taps ~70 random visible buttons (pop-ups mostly OK, sometimes
+  Cancel), then Finish. It fails on any JS error, console error, refused entry, stuck entry, error line or sideways scroll.
+  Its first run found 3 kinds of buttons that could be tapped but were then refused ("NOT counted" red box):
+  UNDO with nothing to undo (every sport), a correction bigger than the score (basketball -1/-2/-3, kabaddi
+  "Take 1 point away"), kabaddi "Cancel raid" after a timeout / break / END HALF had already ended the raid. Fixed:
+  `engine.js` `undoableCount`; `server.js` sends `undoable` in the score state; `public/scorer.html` greys UNDO out
+  when nothing can be undone (counting entries still waiting on the phone), greys corrections bigger than the score
+  (only when nothing waits on the phone; otherwise the server decides), shows "Cancel raid" only while a raid goes on.
+  An old saved state without `undoable` (Redis cache right after the deploy) keeps UNDO usable: the server decides.
+- **Why:** user: make sure every scorer page and every button works, with no error.
+- **Checked:** `node test.js` all passed (new: undoableCount, UNDO grey with waiting entries, corrections, kabaddi
+  Cancel after a timeout); `npm run test:integration` all passed; full Playwright suite 148 passed (28 new).
+  NOT tested: a real phone. The new test adds about 6 minutes to the e2e job on GitHub.
+- **Undo:** `git revert` this commit (no database change; the extra `undoable` field is ignored by older pages).
+
+---
+
 ## 2026-12-06 - Scorer page: score card, status badge, full team names, players box folded
 
 - **What:** `public/scorer.html` only (no server or database change).

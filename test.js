@@ -49,6 +49,13 @@ assert.strictEqual(effectivePoints([{ type: "undo" }]).length, 0);
   assert.strictEqual(canUndo([A, U]), false);
   assert.strictEqual(canUndo([A, RS]), true);
   assert.strictEqual(canUndo([]), false);
+  // how many UNDOs are still possible (sent to the scorer page as state.undoable; it greys UNDO out at 0)
+  const { undoableCount } = require("./engine");
+  assert.strictEqual(undoableCount([]), 0);
+  assert.strictEqual(undoableCount([RS]), 0, "a raid start alone: nothing to undo");
+  assert.strictEqual(undoableCount([A, RS, A]), 2);
+  assert.strictEqual(undoableCount([A, A, U]), 1);
+  assert.strictEqual(undoableCount([A, U, U]), 0, "a refused second UNDO changes nothing");
 }
 
 // ---------- simple score mode (Lesson 9) ----------

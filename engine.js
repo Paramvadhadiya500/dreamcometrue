@@ -56,9 +56,14 @@ function effectivePoints(events) {
     return stack;
 }
 
+// how many entries UNDO can still take back (the scorer page greys UNDO out at 0)
+function undoableCount(events) {
+    return effectivePoints(events).filter((e) => !NOT_UNDOABLE.has(e.type)).length;
+}
+
 // true when an UNDO would take something back
 function canUndo(events) {
-    return effectivePoints(events).some((e) => !NOT_UNDOABLE.has(e.type));
+    return undoableCount(events) > 0;
 }
 
 // ---- START MATCH (optional, every sport except cricket and football) ----
@@ -89,4 +94,4 @@ function startProblem(sport, events) {
     return null;
 }
 
-module.exports = { computeTableTennis, effectivePoints, canUndo, NOT_UNDOABLE, START, scoringEvents, hasStarted, startProblem };
+module.exports = { computeTableTennis, effectivePoints, canUndo, undoableCount, NOT_UNDOABLE, START, scoringEvents, hasStarted, startProblem };

@@ -209,6 +209,46 @@ module.exports = async function runScorerPageTests() {
   ok("top bar: last entry sending / counted / NOT counted / offline, team names, small score, menu");
 }
 
+// ---- 4c. buttons that would be refused are grey: UNDO with nothing to undo, a correction bigger than the score ----
+{
+  const basketball = require("./engines/basketball");
+  const { effectivePoints, undoableCount } = require("./engine");
+  let version = 0;
+  const st = (events) => ({ matchId: "m1", name: "Match 1", sport: "basketball", teamA: "CSE", teamB: "ECE",
+    ...basketball.compute(effectivePoints(events), { config: { quarterMinutes: 7, overtimeMinutes: 5 } }),
+    started: effectivePoints(events).length > 0, undoable: undoableCount(events), version: ++version });
+  const P = (t, v) => ({ type: "point", team: t, value: v });
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(st([]));
+  assert.strictEqual(w.el("undo").disabled, true, "nothing to undo: grey");
+  assert.deepStrictEqual([1, 2, 3].map((n) => w.el("bbFixA" + n).disabled), [true, true, true], "0 points: nothing to take away");
+  w.ctx.act("point", "A", 2);                                   // waiting on the phone
+  assert.strictEqual(w.el("undo").disabled, false, "a waiting entry can be undone");
+  assert.deepStrictEqual([1, 2, 3].map((n) => w.el("bbFixA" + n).disabled), [false, false, false],
+    "entries waiting: the score on the phone is not exact, the server decides");
+  w.ctx.act("undo");
+  assert.strictEqual(w.el("undo").disabled, true, "the waiting UNDO takes the waiting +2: nothing left");
+  w.ack({ ok: true }); w.ack({ ok: true });
+  w.ctx.showState(st([P("A", 2), { type: "undo" }, P("A", 2)]));
+  assert.strictEqual(w.el("undo").disabled, false, "one entry on the server: UNDO possible");
+  assert.deepStrictEqual([1, 2, 3].map((n) => w.el("bbFixA" + n).disabled), [false, false, true], "2 points: -1 and -2 only");
+  assert.deepStrictEqual([1, 2, 3].map((n) => w.el("bbFixB" + n).disabled), [true, true, true]);
+  w.ctx.act("undo");
+  assert.strictEqual(w.el("undo").disabled, true, "a waiting UNDO uses up the server's one entry");
+  w.ctx.act("undo");                                            // a tap anyway (old page, fast finger): the server refuses it
+  w.ack({ ok: true });
+  w.ack({ ok: false, error: "nothing to undo" });
+  w.ctx.ackRejected();
+  w.ctx.showState({ ...st([P("A", 2), { type: "undo" }, P("A", 2), { type: "undo" }]) });
+  assert.strictEqual(w.el("undo").disabled, true);
+  // an old saved state without "undoable" (before this change): UNDO stays usable, the server decides
+  const old = st([]); delete old.undoable;
+  w.ctx.showState(old);
+  assert.strictEqual(w.el("undo").disabled, false);
+  ok("UNDO grey with nothing to undo (waiting entries counted); corrections not bigger than the score");
+}
+
 // ---- 5. reload: a new page on the same storage keeps waiting and rejected entries ----
 {
   const w = makeWorld({ preset: { "scorer-session": session } });
@@ -751,6 +791,22 @@ const blockedTest = (async () => {
   assert.strictEqual(last(w), JSON.stringify(["raid_start", null, null, { cancel: true }]));
   w.ack({ ok: true });
   assert.deepStrictEqual([text(w, "kbSummary"), w.el("kbCancel").style.display], ["Tap who raided", "none"]);
+  {
+    // (a fresh page) the raid is ended by a timeout on the server: Cancel raid hides, though the form still has the team
+    const w2 = makeWorld({ preset: { "scorer-session": session } });
+    w2.connect();
+    w2.ctx.showState(kbState([]));
+    team(w2, "A");
+    assert.strictEqual(w2.el("kbCancel").style.display, "block", "sent, no newer score yet: the raid goes on");
+    w2.ctx.showState(kbState([{ type: "raid_start", data: { team: "A" } }]));
+    assert.strictEqual(w2.el("kbCancel").style.display, "block", "the server says the raid goes on");
+    w2.ctx.showState(kbState([{ type: "raid_start", data: { team: "A" } }, BRK({ kind: "timeout", team: "B" })]));
+    assert.strictEqual(w2.el("kbCancel").style.display, "none", "a timeout ended the raid: nothing to cancel");
+    // take 1 point away: grey at 0 points
+    assert.deepStrictEqual([w2.el("kbMinusA").disabled, w2.el("kbMinusB").disabled], [true, true]);
+    w2.ctx.showState(kbState([{ type: "point", team: "B", value: 1 }]));
+    assert.deepStrictEqual([w2.el("kbMinusA").disabled, w2.el("kbMinusB").disabled], [true, false]);
+  }
   // a raid started on another phone (or before a reload): the form picks the team up, nothing is sent
   w.ctx.showState(kbState([{ type: "raid_start", data: { team: "B" } }]));
   assert.deepStrictEqual([w.el("kbRaidB").className, w.sent.length], ["teamB on", 0]);

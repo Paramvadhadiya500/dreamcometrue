@@ -7,7 +7,7 @@ const { createAdapter } = require("@socket.io/redis-adapter");
 const jwt = require("jsonwebtoken");
 const bcrypt = require("bcryptjs");
 const pool = require("./db");
-const { canUndo, START, scoringEvents, hasStarted, startProblem } = require("./engine");
+const { canUndo, undoableCount, START, scoringEvents, hasStarted, startProblem } = require("./engine");
 const { getEngine } = require("./engines");
 const { createHome } = require("./home");
 const { competitionOf } = require("./standings");
@@ -117,8 +117,9 @@ function buildState(match, events) {
   const last = events.length ? Number(events[events.length - 1].seq) : 0;
   const names = teamNames(match);
   // started: false = nothing counts yet (no entry, or all of them undone): pages show "not started", not LIVE
+  // undoable: how many entries UNDO can still take back (the scorer page greys UNDO out at 0; the server checks anyway)
   const state = { matchId: match.id, name: match.name, sport: match.sport, teamA: names.A, teamB: names.B, ...s, version: last,
-                  started: hasStarted(events) };
+                  started: hasStarted(events), undoable: undoableCount(events) };
   // the cricket engine writes "Team A won by ..."; show the real team names instead
   if (typeof state.resultText === "string") {
     state.resultText = state.resultText.replace(/\bTeam ([AB])\b/g, (_, t) => names[t]);

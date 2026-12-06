@@ -9,6 +9,8 @@
   .big { width: 45%; }
   .grid button { width: 28%; font-size: 24px; padding: 18px 4px; margin: 4px 1%; }
   #undo { width: 92%; background: #fdd; }
+  /* a button that cannot be used now (nothing to undo, not enough points to take away): clearly grey */
+  #undo:disabled, .bbRow.fix button:disabled, #kbMinusA:disabled, #kbMinusB:disabled { opacity: 0.4; }
   #bbEnd { width: 92%; background: #fe9; }
   #bbControls .small { width: 45%; font-size: 15px; padding: 10px; }
   #bbFixBtn { width: 92%; }
@@ -719,6 +721,25 @@
     if (r.ok) flush();
   }
 
+  // ---------- UNDO: grey when there is nothing to take back ----------
+  // The server says how many entries UNDO can take back (state.undoable). Entries still waiting on this phone count too:
+  // a waiting UNDO takes back the newest waiting entry first (not a raid start), else one of the server's.
+  function undoAvailable(matchId) {
+    const s = lastState && lastState.matchId === matchId ? lastState : null;
+    if (!s || typeof s.undoable !== "number" || !session) return true;   // not known (old saved state): the server decides
+    let left = s.undoable;
+    const stack = [];
+    for (const x of q.pending(session.username)) {
+      if (x.matchId !== matchId) continue;
+      if (x.type !== "undo") { stack.push(x.type); continue; }
+      let i = stack.length - 1;
+      while (i >= 0 && stack[i] === "raid_start") i--;
+      if (i >= 0) stack.splice(i, 1); else left--;
+    }
+    return left > 0 || stack.some((t) => t !== "raid_start");
+  }
+  function updateUndoUI() { $("undo").disabled = !undoAvailable(sel.value); }
+
   // ---------- START MATCH (optional; cricket has the toss, football KICK-OFF, handball THROW-OFF) ----------
   // Shown before anything counts (state.started false) and while nothing of this match waits on the phone,
   // so a second tap or a tap after the first score cannot send it (the server refuses it anyway).
@@ -816,6 +837,12 @@
     const minutes = p > 4 ? s.overtimeMinutes : s.quarterMinutes;
     $("bbPeriod").textContent = s.status === "finished" ? "" : periodNameOf(p) + " (" + minutes + " min)";
     $("bbEnd").textContent = "END " + periodNameOf(p).toUpperCase();
+    // corrections: not more than the team has (only known when nothing of this match waits on the phone)
+    const exact = waitingItems(s.matchId).length === 0;
+    for (const t of ["A", "B"]) {
+      const has = t === "A" ? s.scoreA : s.scoreB;
+      for (const n of [1, 2, 3]) $("bbFix" + t + n).disabled = exact && has < n;
+    }
   }
 
   // basketball: end the quarter (or overtime). The text says what will happen, from the last score this phone knows.
@@ -961,7 +988,10 @@
 
   function pickRaid(key, value) {
     // step 1 is also "RAID STARTED": a new team is sent at once, so students see "CSE RAIDING NOW"
-    if (key === "team" && value !== kbPick.team) act("raid_start", undefined, undefined, { team: value });
+    if (key === "team" && value !== kbPick.team) {
+      act("raid_start", undefined, undefined, { team: value });
+      kbStartVersion = lastState ? lastState.version : 0;   // until a newer score comes, this raid is going on
+    }
     kbPick[key] = value;
     if (key === "caught" && value) kbPick.out = 0;      // the players a caught raider touched are not out
     updateKabaddiUI();
@@ -999,7 +1029,22 @@
     $("kbSummary").textContent = raidSummary(s, p, exact);
     $("kbSave").disabled = !p.team;
     $("kbOver").disabled = !s.breakNow && !waiting.includes("break");
-    $("kbCancel").style.display = p.team ? "block" : "none";
+    $("kbCancel").style.display = p.team && kbRaidOn(s) ? "block" : "none";
+    // take 1 point away: not below 0 (only known when nothing waits on the phone)
+    $("kbMinusA").disabled = exact && s.scoreA < 1;
+    $("kbMinusB").disabled = exact && s.scoreB < 1;
+  }
+
+  // is a raid going on now? The server's raid, then the entries still waiting on this phone (a raid start begins one;
+  // a saved raid, a break / timeout, END HALF or a cancel ends it). "Cancel raid" is only shown while one is going on.
+  let kbStartVersion = null;   // the score version when this phone started a raid (null = none)
+  function kbRaidOn(s) {
+    let on = !!s.raidingNow || (kbStartVersion !== null && s.version <= kbStartVersion);
+    for (const x of waitingItems(s.matchId)) {
+      if (x.type === "raid_start") on = !(x.data && x.data.cancel);
+      else if (x.type === "raid" || x.type === "break" || x.type === "end_period" || x.type === "finish") on = false;
+    }
+    return on;
   }
 
   // a raid start by mistake: tell the students it is off, and empty the form
@@ -2300,6 +2345,7 @@
     updateBadmintonUI();                                       // who serves, counting the points still waiting on the phone
     updateStartUI();                                           // START MATCH hides while it (or any entry) waits on the phone
     updateCard();                                              // the score card follows what the lines above show
+    updateUndoUI();                                            // grey when there is nothing to undo
   }
 
   function join() { if (socket && sel.value) socket.emit("join-match", sel.value); }
@@ -2547,6 +2593,7 @@
     updateMini(s);                                             // the small score in the top bar (phone, scrolled down)
     showMini();
     updateCard();
+    updateUndoUI();
   }
 
   // ---------- team players (names only; the server checks the list again in players.js) ----------
