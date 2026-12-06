@@ -90,8 +90,9 @@ main { padding: 0 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: bord
 .spi .t { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .spi .s { opacity: 0.45; }
 .spi .s6 { opacity: 0.6; }
+.spi .wb { fill: var(--surface); }   /* the white body of the football (dark in dark mode, like the cards) */
 /* line widths for single parts (classes, not style="": the Content-Security-Policy blocks inline styles) */
-.spi .w16 { stroke-width: 1.6; } .spi .w18 { stroke-width: 1.8; } .spi .w20 { stroke-width: 2; }
+.spi .w06 { stroke-width: 0.6; } .spi .w16 { stroke-width: 1.6; } .spi .w18 { stroke-width: 1.8; } .spi .w20 { stroke-width: 2; }
 .spi .w22 { stroke-width: 2.2; } .spi .w30 { stroke-width: 3; }   .spi .w36 { stroke-width: 3.6; }
 
 /* ---------- home view: sport cards, 2 per row on a phone ---------- */

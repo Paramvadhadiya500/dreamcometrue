@@ -9,6 +9,21 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Home page: football, kabaddi and tug of war icons show the game itself
+
+- **What:** `public/js/home.js` `SPORT_ICONS`, three icons redrawn so the game is clear without its name:
+  football = a real football pattern like the user's reference picture (white body, pentagons and seams in the
+  sport's color; made by a small throwaway script from a truncated icosahedron, only the half facing us; ~1.2 KB,
+  not traced from the picture); kabaddi = a raider reaching across the dashed middle line toward a crouching
+  defender; tug of war = two people leaning back, pulling a rope, with the centre marker hanging from it.
+  `home.css`: `.spi .wb` (white body = `--surface`, so dark in dark mode) and `.w06` line width. The dashed line
+  uses the SVG attribute `stroke-dasharray` (an attribute, not `style=""`, so the Content-Security-Policy allows it).
+- **Why:** user: someone who sees the picture should know the game without reading its name; football should be
+  a ball like volleyball and basketball, with the classic football design.
+- **Checked:** `node test.js` all passed; full E2E 111 passed (CSP test included: nothing blocked). Looked at each
+  icon big and at card size, light and dark, and the home grid at 390 px. NOT tested: real phones.
+- **Undo:** `git revert` this commit.
+
 ## 2026-12-06 - Home page redesign: colorful sport icons, big centered sport cards, small LIVE badge
 
 - **What:** `public/js/home.js`: 15 new hand-drawn FILLED sport icons (`SPORT_ICONS`, `sportIcon()`), each sport its
