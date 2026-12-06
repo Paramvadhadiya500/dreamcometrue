@@ -9,6 +9,23 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Student pages: the phone's Back goes match -> sport page -> all sports -> out
+
+- **What:** `public/js/home.js`: a sport card adds one history step; the 4 tabs (Live / Schedule / Results / Points)
+  now REPLACE the address (no new step); the "‹ Sports" pill works like the phone's Back. A sport page opened
+  straight (shared link, QR code) puts "all sports" under itself, so Back still goes there first.
+  `public/js/match.js`: the back pill on a match opened from a QR code / link now replaces the match step.
+  E2E: `home-tabs.spec.js` (old test "Back goes through the tabs" changed to the new rule, 2 new checks) and
+  `back-link.spec.js` (2 new tests for the full Back chain).
+- **Why:** user: Back (finger swipe) walked through every old tab. Wanted: score page -> sport page (the tab they
+  came from, e.g. Schedule) -> home -> leave the site.
+- **Checked:** `node test.js` all passed; full E2E 114 passed. NOT tested: real phones (Android swipe / iPhone
+  Safari swipe), and a match page opened straight from a QR code with the phone's Back (it leaves the site at once,
+  because the match is the first page in that tab).
+- **Undo:** `git revert` this commit.
+
+---
+
 ## 2026-12-06 - Home page: football, kabaddi and tug of war icons show the game itself
 
 - **What:** `public/js/home.js` `SPORT_ICONS`, three icons redrawn so the game is clear without its name:

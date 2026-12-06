@@ -58,3 +58,30 @@ test("a sport with its own scoring: the link goes to that sport", async ({ page 
   await expect(back(page)).toHaveAttribute("href", "/#table-tennis/live");
   await expect(back(page)).toHaveText("Table Tennis");
 });
+
+// User 2026-12-06: the phone's Back goes match -> sport page (the tab used) -> all sports -> out of the site
+test("phone Back: match -> sport page (same tab) -> all sports -> out", async ({ page }) => {
+  await page.goto("/");
+  await page.locator('a.sport[href="#other"]').click();
+  await page.getByRole("link", { exact: true, name: "Schedule" }).click();
+  await page.getByRole("link", { name: m.teamA + " vs " + m.teamB }).click();
+  await expect(page).toHaveURL("/match.html?id=" + m.id);
+  await page.goBack();
+  await expect(page).toHaveURL("/#other/schedule");
+  await expect(page.getByRole("link", { exact: true, name: "Schedule" })).toHaveAttribute("aria-current", "page");
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "All Sports" })).toBeVisible();
+  await page.goBack();
+  expect(page.url()).toBe("about:blank");
+});
+
+test("opened straight from a QR code: the pill, then Back goes all sports, then out (never back to the match)", async ({ page }) => {
+  await page.goto("/match.html?id=" + m.id);
+  await expect(back(page)).toHaveAttribute("href", "/#other/live");
+  await back(page).click();
+  await expect(page).toHaveURL("/#other/live");
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "All Sports" })).toBeVisible();
+  await page.goBack();
+  expect(page.url()).toBe("about:blank");
+});

@@ -455,8 +455,8 @@ function showUpdated() {
 }
 setInterval(() => { if (document.visibilityState !== "hidden") showUpdated(); }, 5000);
 
-// A tab, sport card or back link changes the address; so do Back and Forward. Either way: "hashchange".
-window.addEventListener("hashchange", () => {
+// Show what the address says. Called on "hashchange" (the phone's Back / Forward, a typed address) and by go().
+function onRoute() {
   const r = H.parseRoute(location.hash);
   const viewChanged = r.sport !== route.sport;
   if (r.sport === route.sport && r.tab === route.tab) return;
@@ -464,6 +464,38 @@ window.addEventListener("hashchange", () => {
   render();
   if (viewChanged) window.scrollTo(0, 0);        // a new page for the eye: start at its top
   if (r.tab === "points" && r.sport) refresh();
+}
+window.addEventListener("hashchange", onRoute);
+
+// ---------- the phone's Back (user 2026-12-06) ----------
+// Back must go: match page -> its sport page (the tab the student was on) -> all sports -> out of the site.
+// So the browser history holds at most 2 steps of ours: "all sports" and ONE sport page under it.
+//   - a sport card ADDS a step (marked fromHome)
+//   - a tab (Live / Schedule / Results / Points) REPLACES the step: Back never walks through old tabs
+//   - "‹ Sports" = the phone's Back (no new step)
+//   - a sport page opened straight (QR code, shared link, the match page's back pill) puts "all sports" under
+//     itself first, so Back still goes to all sports and then out
+function go(hash, add) {
+  if (add) history.pushState({ fromHome: true }, "", hash);
+  else history.replaceState(history.state, "", hash);       // pushState/replaceState send no "hashchange":
+  onRoute();                                                // so we show the new view ourselves
+}
+if (route.sport && !(history.state && history.state.fromHome)) {
+  const here = location.hash;
+  history.replaceState(null, "", "#");
+  history.pushState({ fromHome: true }, "", here);
+}
+document.addEventListener("click", (e) => {
+  // a new tab / window (Ctrl, Shift, middle click...) works as a normal link
+  if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const a = e.target.closest && e.target.closest("a.sport, #tabs a, #sportHead a.back");
+  if (!a) return;
+  e.preventDefault();
+  if (a.classList.contains("back")) {
+    if (history.state && history.state.fromHome) history.back();   // "all sports" is the step under us
+    else go("#", false);
+  } else if (a.classList.contains("sport")) go(a.getAttribute("href"), true);
+  else go(a.getAttribute("href"), false);
 });
 
 // ---------- scroll position when coming back from a match page ("← Back" or the phone's Back button) ----------

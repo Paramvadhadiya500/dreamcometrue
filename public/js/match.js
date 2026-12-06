@@ -671,15 +671,16 @@ loadMeta();
 // "‹ Cricket" (back): the student came from our home page (any sport page, tab, category) -> the same as the phone's
 // Back button: they return to exactly where they were (home.js puts the scroll position back).
 // Opened from a QR code, a shared link or a new tab -> there is no page of ours to go back to: the link's
-// address is used (this match's sport page, set in loadMeta; "/" until then).
+// address is used (this match's sport page, set in loadMeta; "/" until then), and it REPLACES this step.
 $("back").addEventListener("click", (e) => {
   let fromHome = false;
   try {
     const ref = new URL(document.referrer);
     fromHome = ref.origin === location.origin && (ref.pathname === "/" || ref.pathname === "/index.html");
   } catch (x) { /* no referrer (typed, QR code, privacy setting): fromHome stays false */ }
-  if (fromHome && history.length > 1) {
-    e.preventDefault();
-    history.back();
-  }
+  e.preventDefault();
+  if (fromHome && history.length > 1) history.back();
+  // replace (not add) this step: then the phone's Back goes sport page -> all sports -> out of the site
+  // (home.js puts "all sports" under the sport page), never back to this match (user 2026-12-06)
+  else location.replace($("back").href);
 });
