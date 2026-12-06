@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - DEPLOYED: visitor counting (admin "Watching now" + Cloudflare Web Analytics), up to af5337e
+
+- **What:** done by hand on the server (DEPLOY.md section B without migrate: no new migration): backup, `git pull`
+  to af5337e, `docker compose build`, `docker compose up -d`. Brings 687beb1 ("Updated ... ago" line removed),
+  73fb5f5 (admin "Watching now") and af5337e (Cloudflare Web Analytics on spoural.in). No Redis flush.
+- **Why:** user wants to see how many people use the site.
+- **Checked:** `/ready` = `{"ok":true,"failed":[]}`; `security-check.sh` 29 passed, 0 warnings, 0 failed.
+  NOT yet reported: phone check, visits showing in the Cloudflare dashboard, "Watching now" on the live admin page.
+- **Undo:** on the server `git checkout 186ce79 && docker compose up -d --build` (no database change to undo).
+
+---
+
 ## 2026-12-06 - Student pages: Cloudflare Web Analytics (visitor counting)
 
 - **What:** new `public/js/analytics.js` adds Cloudflare's script (with the site token from the Cloudflare
