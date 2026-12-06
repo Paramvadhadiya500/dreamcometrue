@@ -60,7 +60,7 @@ test("a card that changes twice quickly flashes again from the start", async ({ 
 test("keyboard focus stays on a card through refreshes, also when that card's score changes", async ({ page }) => {
   const data = { home: { matches: [match("m1", "live", "Red m1 0 - 0 Blue m1"), match("m2", "live", "Red m2 0 - 0 Blue m2")], competitions: ["Football"] } };
   await open(page, data);
-  for (let i = 0; i < 6; i++) await page.keyboard.press("Tab");                // "‹ Sports", 4 tabs, first card
+  for (let i = 0; i < 7; i++) await page.keyboard.press("Tab");                // "‹ Sports", light/dark button, 4 tabs, first card
   await expect(card(page, "m1")).toBeFocused();
 
   data.home.matches[1] = match("m2", "live", "Red m2 1 - 0 Blue m2");          // another card changes

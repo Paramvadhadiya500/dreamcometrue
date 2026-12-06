@@ -4,7 +4,9 @@ body { background: var(--bg); color: var(--text); }
 #conn { background: var(--alert); color: var(--on-alert); padding: 10px; text-align: center; font-weight: bold; }
 #conn:empty { padding: 0; }
 /* "‹ Cricket": a white pill (UI redesign 2026-12-03); 44 px tall = easy to tap */
-a.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 16px 0 6px; padding: 0 16px 0 10px;
+/* top row: "‹ Cricket" left, light/dark button right (button style in base.css) */
+.toprow { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0 6px; }
+a.back { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; margin: 0; min-width: 0; padding: 0 16px 0 10px;
          box-sizing: border-box; border-radius: 999px; background: var(--surface); color: var(--link); font-size: 16px;
          font-weight: 600; text-decoration: none; box-shadow: var(--shadow); }
 a.back .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -72,7 +74,7 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
         border-radius: 999px; font-size: 15px; font-weight: 800; background: var(--tab-bg); color: var(--text); }
 .ball.four { background: var(--upcoming-bg); color: var(--accent); }
 .ball.six { background: var(--brand); color: var(--on-brand); }
-.ball.wicket { background: var(--text); color: var(--on-brand); box-shadow: inset 0 0 0 2px var(--gold); }  /* not the same as the 6 */
+.ball.wicket { background: var(--wicket); color: var(--on-brand); box-shadow: inset 0 0 0 2px var(--gold); }  /* not the same as the 6 */
 .ball.extra { background: var(--surface); color: var(--accent); box-shadow: inset 0 0 0 2px var(--upcoming-bg); font-size: 13px; }
 /* under the card: "CSE batted: 22/1 (1.0 overs)", then the chase in a royal blue banner */
 .cr-after { text-align: center; }
@@ -101,13 +103,13 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
 .kb-pop-in { animation: kb-pop 0.5s ease-out; }
 @keyframes kb-pop { from { transform: scale(0.6); opacity: 0; } 60% { transform: scale(1.06); opacity: 1; } }
 .kb-raiding { border: 3px solid var(--brand); border-radius: var(--radius); padding: 8px 10px; margin: 12px 0 0; }
-.kb-raiding-title { margin: 0; font-size: 20px; font-weight: 800; color: var(--brand); overflow-wrap: anywhere;
+.kb-raiding-title { margin: 0; font-size: 20px; font-weight: 800; color: var(--brand-text); overflow-wrap: anywhere;
                     animation: kb-blink 1.2s ease-in-out infinite; }
 @keyframes kb-blink { 50% { opacity: 0.45; } }
 .kb-badges { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .kb-badges:empty { display: none; }
 .kb-badge { background: var(--highlight); color: var(--on-highlight); font-weight: bold; font-size: 14px; padding: 3px 8px; border-radius: 4px; }
-.kb-danger p { color: var(--brand); font-weight: bold; margin: 8px 0 0; }
+.kb-danger p { color: var(--brand-text); font-weight: bold; margin: 8px 0 0; }
 .kb-table { width: 100%; border-collapse: collapse; margin: 14px 0 0; font-size: 15px; font-variant-numeric: tabular-nums; table-layout: fixed; }
 .kb-table caption { font-weight: bold; text-align: center; margin-bottom: 4px; }
 .kb-table th, .kb-table td { padding: 4px 6px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }

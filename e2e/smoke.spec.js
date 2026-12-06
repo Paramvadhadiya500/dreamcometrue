@@ -25,11 +25,12 @@ for (const url of ["/", "/match.html?id=no-such-match"]) {
   test("tab icon and browser-bar color are set on " + url, async ({ page }) => {
     await page.goto(url);
     await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^data:image\/svg\+xml,/);
-    await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);   // light only (no dark mode)
+    await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);   // one tag; js/theme.js changes its color in dark mode
   });
 }
 
-// Light only (user decision 2026-12-02): a phone set to dark mode still gets the light page.
+// Light is the default (user decisions 2026-12-02 and 2026-12-06): a phone set to dark mode still gets the light page
+// (dark only after the student taps the Dark button: e2e/theme.spec.js).
 test("a phone set to dark mode still shows the light colors", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");

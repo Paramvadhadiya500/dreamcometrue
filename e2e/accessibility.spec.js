@@ -4,6 +4,10 @@ const { test, expect } = require("@playwright/test");
 test("keyboard focus shows a clear ring; a mouse click shows none", async ({ page }) => {
   await page.goto("/#other");
   await page.keyboard.press("Tab");                                   // first stop: the back arrow
+  await page.keyboard.press("Tab");                                   // then the light/dark button (2026-12-06)
+  const themeBtn = page.locator("#sportHead [data-theme-toggle]");
+  await expect(themeBtn).toBeFocused();
+  await expect(themeBtn).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Tab");                                   // then the Live tab
   const live = page.getByRole("link", { exact: true, name: "Live" });
   await expect(live).toBeFocused();

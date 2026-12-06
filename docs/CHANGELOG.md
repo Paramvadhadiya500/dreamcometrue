@@ -9,6 +9,26 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Student pages: light / dark mode button (light is the default)
+
+- **What:** new `public/js/theme.js` (loaded in `<head>` of `index.html` and `match.html`, so no white flash):
+  a pill button at the top right of the home page, the sport page and the match page: "☾ Dark" in light mode,
+  "☀ Light" in dark mode. A tap sets `data-theme="dark"` on `<html>` and saves the choice on the phone
+  (localStorage key `theme`); every student page uses it, also on the next visit. `base.css`: a
+  `[data-theme="dark"]` block with dark values for the color tokens (from the old dark set of 2e54ad8, updated),
+  2 new tokens `--brand-text` (blue as text) and `--wicket` (cricket W ball), the button style (44 px tall, smaller
+  padding under 360 px). Home: "Updated just now" moved under the blue banner (the button took its place).
+  Match page: "‹ Cricket" and the button in one row. Admin and scorer pages unchanged (always light).
+- **Why:** user asked for a light/dark button, light by default, easy to understand, fit for phone and laptop.
+  User decisions: button on home AND match page, remember the choice, icon + word.
+- **Checked:** `node test.js` all passed. New `e2e/theme.spec.js` (6 tests: default light also on a phone set to
+  dark, tap -> dark, remembered after reload and on sport/match page, back to light, script in `<head>`, button
+  fits at 320 / 390 / 1366 px and does not cover the logo or the back pill). 3 keyboard tests now press Tab once
+  more (the button is a new Tab stop). Full E2E: 107 passed. Dark contrast measured: all text >= 4.5 : 1
+  (37 pairs). Screenshots checked by eye at 360 and 1280 px. NOT tested: real phones, Firefox/Safari, every
+  sport's match board in dark (only a simple live score was looked at; the colors are tokens, contrast checked).
+- **Undo:** `git revert` this commit (a phone that saved "dark" just shows light again: nothing else reads the key).
+
 ## 2026-12-06 - DEPLOYED: www.sporual.in redirects to sporual.in (by hand)
 
 - **What:** GoDaddy DNS: added `CNAME www -> sporual.in` (600 s). Server: `./scripts/backup.sh`, `git pull`

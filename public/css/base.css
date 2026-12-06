@@ -1,13 +1,14 @@
 /* Shared design for the student pages (index.html, match.html).
    Design tokens: every color is written ONCE here and used by name, e.g. color: var(--text-muted).
-   To change a color everywhere, change it here. LIGHT ONLY (user decision 2026-12-02): there is no dark mode;
-   a phone set to dark still shows these light colors.
+   To change a color everywhere, change it here. LIGHT is the default (also on a phone set to dark). DARK mode
+   (user decision 2026-12-06) only when the student taps the "Dark" button: js/theme.js then puts
+   data-theme="dark" on <html> and the [data-theme="dark"] block below gives the tokens their dark values.
    Each page links this file BEFORE its own <style>, so a page rule can still override a rule from here.
    Contrast rule (WCAG AA): text at least 4.5 : 1 against its background. */
 
 :root {
-  /* light only: the browser's own parts (default text color, scrollbars, form controls) stay light too,
-     even on a phone set to dark */
+  /* light by default: the browser's own parts (default text color, scrollbars, form controls) stay light too,
+     even on a phone set to dark (the dark block below switches them to dark) */
   color-scheme: light;
 
   /* page and text */
@@ -23,6 +24,8 @@
                                 icon of index.html and match.html (they cannot use var()): change those too */
   --header: #1e3a8a;         /* home page header background ALSO in <meta name="theme-color"> */
   --brand-2: #2f56c9;        /* lighter end of the header's color fade */
+  --brand-text: #1e3a8a;     /* royal blue as TEXT on the page ("Live" in the logo, kabaddi "RAIDING NOW").
+                                Light: same as --brand. Dark: a light blue (navy text on a dark page cannot be read) */
   --on-brand: #fff;          /* text on navy */
   --on-brand-muted: #d3dcf3; /* the dates under the event title (9 : 1 on navy) */
   --accent: #1e40af;         /* accent blue TEXT: time box of a coming match */
@@ -52,6 +55,7 @@
   --flash: #fff9d9;          /* a card that just changed, for a moment (all card text still >= 4.5 : 1 on it) */
   --highlight: #fc0;         /* FREE HIT background */
   --on-highlight: #000;      /* text on yellow */
+  --wicket: #111b33;         /* cricket "W" ball: a dark ball with white text and a gold ring (same as --text in light) */
 
   /* lines */
   --border: #ddd;            /* line under the tab bar */
@@ -69,7 +73,73 @@
   --font: system-ui, sans-serif;   /* the phone's own font: nothing to download */
 }
 
+/* DARK mode: only the values change, every rule above and in home.css / match.css stays the same.
+   Contrast checked like the light colors: text at least 4.5 : 1 on its background (big bold text 3 : 1). */
+:root[data-theme="dark"] {
+  color-scheme: dark;        /* the browser's own parts (scrollbars, default colors) dark too */
+  --bg: #0f1419;
+  --surface: #1b222b;
+  --text: #e6e9ed;
+  --text-muted: #a5afba;
+  --heading-muted: #a9bdd3;
+  --text-faded: #8f99a6;
+  --brand: #3a6fb3;          /* BACKGROUND with white text (5.2 : 1); chosen tab 3 : 1 against the tab bar */
+  --brand-text: #8fb8ef;
+  --header: #132a47;         /* ALSO in js/theme.js (browser-bar color): change both */
+  --brand-2: #1f467a;
+  --on-brand-muted: #e3ebf6;
+  --accent: #9cc3f5;
+  --link: #8fb8ef;
+  --icon: #b9cdea;
+  --gold-icon: #f5b301;      /* the bright gold is fine on a dark page */
+  --live: #ff6b6b;
+  --live-badge: #c62828;
+  --live-accent: #ff6b6b;
+  --live-soft: #5a2a2e;
+  --done: #3cbf8f;
+  --done-bg: #123528;
+  --done-grey-bg: #2a323c;
+  --result: #5fd3b0;
+  --upcoming: #5d9ad6;
+  --upcoming-bg: #1b2d44;
+  --note: #ffb454;
+  --note-bg: #33270f;
+  --skeleton: #2f3843;
+  --alert: #1f467a;
+  --focus: #9ec5ff;
+  --flash: #352f12;
+  --wicket: #05080c;
+  --border: #2c3540;
+  --control-border: #3a4552;
+  --line: #2a323c;
+  --table-head: #25303c;
+  --card-border: #2a3440;
+  --tab-bg: #232c37;
+  --ring: #313c4a;
+  --ring-soft: #1f2833;
+  --shadow: 0 1px 2px #0008;
+}
+
 body { font-family: var(--font); margin: 0; }
+
+/* The light / dark button (js/theme.js), at the top of the home page, the sport page and the match page.
+   A pill with an icon AND a word, so everyone understands it: "☾ Dark" in light mode, "☀ Light" in dark mode
+   (the word says what a tap does). 44 px tall = easy to tap with a thumb, on every screen size. */
+.theme-btn { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin: 0;
+             padding: 0 14px 0 11px; box-sizing: border-box; border: 1px solid var(--card-border); border-radius: 999px;
+             background: var(--surface); color: var(--text); box-shadow: var(--shadow);
+             font: inherit; font-size: 15px; font-weight: 600; line-height: 1; cursor: pointer;
+             -webkit-tap-highlight-color: transparent; }
+.theme-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.9;
+                 stroke-linecap: round; stroke-linejoin: round; }
+.theme-btn .moon { color: var(--brand-text); }
+.theme-btn .sun { display: none; color: var(--gold-icon); }
+[data-theme="dark"] .theme-btn .moon { display: none; }
+[data-theme="dark"] .theme-btn .sun { display: block; }
+@media (hover: hover) { .theme-btn:hover { border-color: var(--control-border); } }   /* mouse only (laptop) */
+.theme-btn:active { transform: scale(0.96); }
+/* very small phones (320 px): a bit narrower, still 44 px tall */
+@media (max-width: 359px) { .theme-btn { gap: 4px; padding: 0 10px 0 8px; font-size: 14px; } }
 /* The "hidden" attribute must always hide, also on elements that have a display rule (e.g. display: grid). */
 [hidden] { display: none !important; }
 .small { color: var(--text-muted); }

@@ -55,7 +55,7 @@ test("a sport card opens its page; the '‹ Sports' pill goes back to all sports
 
 test("keyboard: Tab to a tab, Enter opens it", async ({ page }) => {
   await page.goto("/#other");
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");   // "‹ Sports", Live, Schedule
+  for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");   // "‹ Sports", light/dark button, Live, Schedule
   await expect(tab(page, "Schedule")).toBeFocused();
   await page.keyboard.press("Enter");
   await expectChosen(page, "Schedule", "#other/schedule");

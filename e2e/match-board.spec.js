@@ -106,7 +106,7 @@ test("cricket Super Over (tied knockout): red banner, the Super Over innings and
   await expect(page.locator("#crFirst")).toHaveText("Match tied: CSE 6/0, ECE 6/0 · Super Over 1: ECE 4/0, CSE 4/0 · CSE batted: 4/0 (0.1 overs)");
   await expect(page.locator("#crFree")).toBeVisible();
   await expect(page.locator("#status")).toHaveText("LIVE");
-  // the banner is white on navy (no red except LIVE, 2026-12-05), also on a phone set to dark (light-only page)
+  // the banner is white on navy (no red except LIVE, 2026-12-05), also on a phone set to dark (light is the default)
   await page.emulateMedia({ colorScheme: "dark" });
   const colors = await page.locator("#crSuper").evaluate((e) => [getComputedStyle(e).color, getComputedStyle(e).backgroundColor]);
   expect(colors).toEqual(["rgb(255, 255, 255)", "rgb(30, 58, 138)"]);

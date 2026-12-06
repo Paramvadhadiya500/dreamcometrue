@@ -1,14 +1,15 @@
 /* Student home page (index.html): two views in one page (UI redesign 2026-12-03, from the user's 5 photos).
    body.view-home  = all sports (2 sport cards per row);  body.view-sport = one sport (match cards, tab bar at the bottom).
-   Colors come from base.css (tokens; light only). Mobile first: 360 px is the base, 320 px still fits. */
+   Colors come from base.css (tokens; light, or dark after the button). Mobile first: 360 px is the base, 320 px still fits. */
 body { background: var(--bg); color: var(--text); }
 .ico { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 /* ---------- home view header: dark logo on the light page, the event in a blue rounded banner ---------- */
 .top { max-width: 720px; margin: 0 auto; padding: 0 16px; box-sizing: border-box; }
-.brandbar { padding: 18px 120px 12px 0; }          /* room at the right for "Updated just now" (.bar, placed there below) */
+/* logo left, light/dark button right (the button style is in base.css) */
+.brandbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 0 12px; }
 .brand { margin: 0; font-size: 30px; font-weight: 800; letter-spacing: -0.5px; color: var(--text); }
-.brand span { font-style: italic; color: var(--brand); text-decoration: underline; text-decoration-color: var(--gold);
+.brand span { font-style: italic; color: var(--brand-text); text-decoration: underline; text-decoration-color: var(--gold);
               text-decoration-thickness: 3px; text-underline-offset: 5px; }
 .hero { position: relative; overflow: hidden; padding: 16px 18px 18px; border-radius: 18px; color: var(--on-brand);
         background: linear-gradient(100deg, var(--header) 40%, var(--brand-2)); box-shadow: 0 6px 16px #1e3a8a33; }
@@ -28,8 +29,11 @@ body { background: var(--bg); color: var(--text); }
         text-decoration: none; box-shadow: var(--shadow); }
 .back .ico { width: 20px; height: 20px; stroke-width: 2.2; }
 .sporthead h1 { position: relative; margin: 14px 0 0; font-size: 34px; font-weight: 800; line-height: 1.15; letter-spacing: -0.5px; }
-.sh-art { position: absolute; right: 10px; top: 8px; color: var(--brand); opacity: 0.12; pointer-events: none; }
-.sh-art .ico { width: 92px; height: 92px; stroke-width: 1.4; }
+/* "‹ Sports" left, light/dark button right */
+.shrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+/* the sport's icon: next to the name, below the button */
+.sh-art { position: absolute; right: 10px; top: 62px; color: var(--brand-text); opacity: 0.12; pointer-events: none; }
+.sh-art .ico { width: 64px; height: 64px; stroke-width: 1.4; }
 
 /* ---------- tab bar (sport view): fixed at the BOTTOM of the screen, the chosen tab a royal blue pill ---------- */
 .tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5;
@@ -45,8 +49,8 @@ body { background: var(--bg); color: var(--text); }
 
 /* ---------- "Updated ... ago" and the connection problem bar ---------- */
 .bar { padding: 10px 16px 0; display: flex; justify-content: flex-end; min-height: 18px; max-width: 1040px; margin: 0 auto; box-sizing: border-box; }
-/* home view: at the right of the logo (the .top above is max 720 px wide and centred: the same edge) */
-.view-home .bar { position: absolute; top: 26px; left: 0; right: 0; max-width: 720px; padding: 0 16px; pointer-events: none; }
+/* home view: under the blue banner, at its right edge (the logo's right side now has the light/dark button) */
+.view-home .bar { max-width: 720px; padding-top: 8px; }
 .updated { color: var(--text-muted); font-size: 13px; }
 /* role="status" in the HTML: screen readers read it out when its text changes.
    Empty = no problem: it takes no space, but stays in the page (a live region must exist BEFORE its message). */
