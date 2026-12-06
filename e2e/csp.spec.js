@@ -51,7 +51,7 @@ test("normal use is not blocked: home (all tabs) and a live match page with its 
     await recordBlocked(page);
 
     await page.goto("/");
-    await expect(page.locator('a.sport[href="#other"]')).toContainText(/[1-9][0-9]* live/);   // the page's script really ran
+    await expect(page.locator('a.sport[href="#other"] .badge.live')).toHaveText("LIVE");   // the page's script really ran
     expect(await blocked(page), "nothing blocked on the all-sports page (inline SVG icons too)").toEqual([]);
     await page.locator('a.sport[href="#other"]').click();                           // test matches are "Other sport"
     await expect(page.locator("a.card", { hasText: m.teamA })).toBeVisible();

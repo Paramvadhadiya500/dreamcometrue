@@ -32,8 +32,8 @@ body { background: var(--bg); color: var(--text); }
 /* "‹ Sports" left, light/dark button right */
 .shrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 /* the sport's icon: next to the name, below the button */
-.sh-art { position: absolute; right: 10px; top: 62px; color: var(--brand-text); opacity: 0.12; pointer-events: none; }
-.sh-art .ico { width: 64px; height: 64px; stroke-width: 1.4; }
+.sh-art { --cut: var(--bg); position: absolute; right: 12px; top: 64px; opacity: 0.22; pointer-events: none; }
+.sh-art .spi { width: 60px; height: 60px; }
 
 /* ---------- tab bar (sport view): fixed at the BOTTOM of the screen, the chosen tab a royal blue pill ---------- */
 .tabs { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 5;
@@ -62,40 +62,74 @@ main { padding: 0 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: bord
 .empty { color: var(--text-muted); padding: 10px 2px; margin: 0; }
 .small { font-size: 14px; }
 
+/* ---------- sport colors (home redesign 2026-12-06): one color per sport, used by its icon ----------
+   --c = the icon color. Light: dark enough for 3 : 1 on its soft square; dark mode: a lighter shade.
+   Red is NOT used (red = LIVE only). Elements with data-sport="<slug>" get the color (set by home.js). */
+[data-sport] { --c: #1e3a8a; }
+[data-sport="cricket"] { --c: #15803d; }      [data-sport="football"] { --c: #0f766e; }
+[data-sport="kabaddi"] { --c: #b45309; }      [data-sport="volleyball"] { --c: #0369a1; }
+[data-sport="basketball"] { --c: #c2410c; }   [data-sport="badminton"] { --c: #6d28d9; }
+[data-sport="table-tennis"] { --c: #be185d; } [data-sport="chess"] { --c: #334155; }
+[data-sport="handball"] { --c: #4338ca; }     [data-sport="kho-kho"] { --c: #4d7c0f; }
+[data-sport="tug-of-war"] { --c: #92400e; }   [data-sport="frisbee"] { --c: #0e7490; }
+[data-sport="valorant"] { --c: #a21caf; }     [data-sport="bgmi"] { --c: #a16207; }
+[data-theme="dark"] [data-sport] { --c: #8fb8ef; }
+[data-theme="dark"] [data-sport="cricket"] { --c: #4ade80; }      [data-theme="dark"] [data-sport="football"] { --c: #2dd4bf; }
+[data-theme="dark"] [data-sport="kabaddi"] { --c: #fbbf24; }      [data-theme="dark"] [data-sport="volleyball"] { --c: #38bdf8; }
+[data-theme="dark"] [data-sport="basketball"] { --c: #fb923c; }   [data-theme="dark"] [data-sport="badminton"] { --c: #a78bfa; }
+[data-theme="dark"] [data-sport="table-tennis"] { --c: #f472b6; } [data-theme="dark"] [data-sport="chess"] { --c: #cbd5e1; }
+[data-theme="dark"] [data-sport="handball"] { --c: #818cf8; }     [data-theme="dark"] [data-sport="kho-kho"] { --c: #a3e635; }
+[data-theme="dark"] [data-sport="tug-of-war"] { --c: #e0a96d; }   [data-theme="dark"] [data-sport="frisbee"] { --c: #22d3ee; }
+[data-theme="dark"] [data-sport="valorant"] { --c: #e879f9; }     [data-theme="dark"] [data-sport="bgmi"] { --c: #facc15; }
+
+/* the icon itself (home.js sportIcon): filled shapes in --c; "k"/"kf" parts in --cut (the color behind the icon)
+   so seams look cut out of the ball; "t" = thick lines (arms, legs, handle) */
+.spi { display: block; color: var(--c); fill: currentColor; stroke: none; }
+.spi .k { fill: none; stroke: var(--cut, var(--surface)); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.spi .kf { fill: var(--cut, var(--surface)); }
+.spi .t { fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.spi .s { opacity: 0.45; }
+.spi .s6 { opacity: 0.6; }
+/* line widths for single parts (classes, not style="": the Content-Security-Policy blocks inline styles) */
+.spi .w16 { stroke-width: 1.6; } .spi .w18 { stroke-width: 1.8; } .spi .w20 { stroke-width: 2; }
+.spi .w22 { stroke-width: 2.2; } .spi .w30 { stroke-width: 3; }   .spi .w36 { stroke-width: 3.6; }
+
 /* ---------- home view: sport cards, 2 per row on a phone ---------- */
-.view-home main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 14px; padding: 6px 16px 40px; max-width: 720px; }
+.view-home main { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 6px 16px 40px; max-width: 720px; }
 .view-home main > :not(.sport) { grid-column: 1 / -1; }
 .secthead { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 18px 0 0; }
 .secthead h2 { margin: 0; font-size: 24px; font-weight: 800; }
-.secthead span { color: var(--text-muted); font-size: 15px; }
-.secthead .livenow { color: var(--live); font-weight: 600; }
-a.sport { position: relative; display: flex; align-items: center; gap: 12px; min-height: 104px; padding: 14px 12px 12px;
-          box-sizing: border-box; border-radius: 18px; background: var(--surface); color: var(--text); text-decoration: none;
-          border: 1px solid var(--card-border); box-shadow: var(--shadow); }
+/* the card (user 2026-12-06): only the big icon and the name, CENTERED, every card the same size
+   (min-height has room for a 2-line name such as "Table Tennis") */
+a.sport { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+          min-height: 180px; padding: 18px 12px 16px; box-sizing: border-box; border-radius: 20px; background: var(--surface);
+          color: var(--text); text-align: center; text-decoration: none; border: 1px solid var(--card-border);
+          box-shadow: var(--shadow); transition: transform 0.12s; }
+a.sport:active { transform: scale(0.97); }                  /* a small "pressed" feel on a tap */
+@media (hover: hover) { a.sport:hover { border-color: var(--c); } }    /* laptop: the edge takes the sport's color */
 a.sport.haslive { border-color: var(--live-soft); }          /* a faint red line while a match of it is live */
-.sbox { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 12px; background: var(--tab-bg); }
-.sicon { width: 26px; height: 26px; color: var(--icon); }
-.stext { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-/* A name is NEVER cut inside a word ("Basketba / ll" on a 360 px phone, user 2026-12-03): the size follows the phone
-   width (clamp) and the icon box shrinks on narrow phones (below), so the longest one-word names ("Basketball",
-   "Volleyball", "Badminton") fit on one line from 320 px up. Two words ("Table Tennis") wrap at the space. */
-.sname { font-weight: 700; font-size: clamp(14px, 4vw, 16px); line-height: 1.2; overflow-wrap: normal; word-break: normal; }
-.scount { font-size: 14px; color: var(--text-muted); line-height: 1.35; }
-.badge.corner { position: absolute; top: -9px; right: 14px; }
-/* very small phones (320 px): a bit smaller */
-/* phones under 420 px (most Android phones are 360-412 px): a smaller icon box leaves the name more room */
-@media (max-width: 419px) {
-  a.sport { gap: 8px; padding: 12px 9px 10px; }
-  .sbox { width: 40px; height: 40px; border-radius: 10px; }
-  .sicon { width: 22px; height: 22px; }
+/* the soft square: the sport's color, very light (color-mix: 14 % color + 86 % card). Old browsers: grey square. */
+.sbox { --cut: var(--tab-bg); flex: none; width: 80px; height: 80px; display: grid; place-items: center; border-radius: 22px;
+        background: var(--tab-bg); }
+@supports (background: color-mix(in srgb, red 10%, white)) {
+  .sbox { --cut: color-mix(in srgb, var(--c) 14%, var(--surface)); background: var(--cut); }
 }
+.sicon { width: 52px; height: 52px; }
+/* A name is NEVER cut inside a word ("Basketba / ll" on a 360 px phone, user 2026-12-03): the size follows the phone
+   width (clamp) so the longest one-word names ("Basketball", "Volleyball", "Badminton") fit on one line from 320 px
+   up. Two words ("Table Tennis") wrap at the space. */
+.sname { font-weight: 800; font-size: clamp(17px, 5vw, 20px); line-height: 1.2; overflow-wrap: normal; word-break: normal; }
+/* LIVE on the card's corner: SMALL (user 2026-12-06: the eye must see the sport's name first, then LIVE) */
+.badge.corner { position: absolute; top: -7px; right: 12px; font-size: 9px; letter-spacing: 0.5px; padding: 1px 6px; gap: 3px; }
+.badge.corner::before { width: 4px; height: 4px; }
+/* very small phones (320 px): a bit smaller */
 @media (max-width: 359px) {
   .hero-art { display: none; }       /* the runner would sit on the title "College Sports Month" */
-  .view-home main { gap: 14px 10px; padding: 6px 12px 36px; }
-  a.sport { gap: 7px; padding: 12px 7px 10px; }
-  .sbox { width: 34px; height: 34px; border-radius: 9px; }
-  .sicon { width: 20px; height: 20px; }
-  .scount { font-size: 13px; }
+  .view-home main { gap: 12px 10px; padding: 6px 12px 36px; }
+  a.sport { padding: 16px 8px 14px; gap: 12px; min-height: 158px; }
+  .sbox { width: 68px; height: 68px; border-radius: 19px; }
+  .sicon { width: 44px; height: 44px; }
+}
 }
 
 /* ---------- badges ---------- */

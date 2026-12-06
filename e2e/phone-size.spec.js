@@ -23,7 +23,7 @@ const layoutWidth = (page) => page.evaluate(() => document.documentElement.clien
 
 test("home page fits a 360 px phone: all sports, and a sport page on every tab", async ({ page }) => {
   await page.goto("/");
-  await expect(page.locator("a.sport .scount").nth(1)).toContainText("today");   // numbers arrived
+  await expect(page.locator("#updated")).toHaveText(/^Updated/);                // the answer arrived
   expect(await layoutWidth(page), "home page laid out for a 360 px phone").toBe(360);
   expect(await overflow(page), "sideways scroll on the all-sports page").toBe(0);
   // 2 sport cards per row on a phone (redesign 2026-12-03)
@@ -38,7 +38,7 @@ test("home page fits a 360 px phone: all sports, and a sport page on every tab",
   // the texts stay inside their card (a long name such as "Table Tennis" wraps, it never spills out)
   const spill = await page.locator("a.sport").evaluateAll((els) => els.filter((e) => {
     const c = e.getBoundingClientRect();
-    return [...e.querySelectorAll(".sname, .scount")].some((t) => { const r = t.getBoundingClientRect(); return r.right > c.right || r.bottom > c.bottom; });
+    return [...e.querySelectorAll(".sbox, .sname")].some((t) => { const r = t.getBoundingClientRect(); return r.right > c.right || r.bottom > c.bottom; });
   }).length);
   expect(spill, "sport cards with text outside").toBe(0);
 

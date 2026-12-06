@@ -2070,6 +2070,7 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(H.liveTotal(list), 2, "'10 live now' counts live matches only");
   assert.strictEqual(H.liveTotal([]), 0);
 
+
   assert.strictEqual(H.categoryOf("Cricket (Boys)"), "boys");
   assert.strictEqual(H.categoryOf("Tug of War (Female Faculty)"), "female-faculty");
   assert.strictEqual(H.categoryOf("Chess (mix)"), "mix");

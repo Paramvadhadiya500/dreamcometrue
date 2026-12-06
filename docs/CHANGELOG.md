@@ -9,6 +9,30 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Home page redesign: colorful sport icons, big centered sport cards, small LIVE badge
+
+- **What:** `public/js/home.js`: 15 new hand-drawn FILLED sport icons (`SPORT_ICONS`, `sportIcon()`), each sport its
+  own color in a soft colored square (colors in `home.css`, `[data-sport]`, light and dark values; no red: red is
+  only LIVE). The old line icons of the sports were removed (pin, chevron, calendar, trophy kept). Each sport card
+  now shows ONLY the big icon (80 px square, 68 px on 320 px phones) and the sport's name (17-20 px), CENTERED,
+  every card the same size (room for a 2-line name like "Table Tennis"). No other text: "0 live" / "0 today" are gone.
+  A live sport gets a SMALL LIVE badge on the corner (9 px, so the eye sees the name first). Nothing next to
+  "All Sports". The sport page header icon is now the colorful one. Icon parts use CSS classes, not `style=""`
+  (the Content-Security-Policy blocks inline styles).
+  Tried and removed again the same day (user decisions, not in this commit): a "Live now" strip with scores, and
+  a status line per card ("Next · 3:30 PM", "See results", ...).
+- **Why:** user asked for better sport pictures and a cleaner home page, staying lightweight: colorful icons (not
+  photos / emoji), only the sport's name and LIVE, icon and name bigger so no card looks empty, centered.
+- **Checked:** `node test.js` all passed. New `e2e/home-redesign.spec.js` (4 tests: a card is only name + LIVE,
+  no other text, no strip, colorful icons; at 320 / 390 / 1280 px every card the same size, icon and name centered,
+  icon square >= 64 px, LIVE text <= 2/3 of the name's size, no sideways scroll). Updated 4 older tests that read
+  the removed "live" / "today" text or `.ico` (smoke and phone-size now wait for "Updated ..." instead).
+  Full E2E: 111 passed. Icon contrast on its square: all >= 4.1 : 1 (light and dark). Size (gzip): about
+  +1.8 KB in total (home.js +0.75 KB, home.css +1 KB); no images, no library. Screenshots checked by eye
+  (320/390/1280 px, light + dark). NOT tested: real phones, Safari/Firefox, `color-mix()` fallback on very old
+  browsers (then the square is grey and ball seams are not cut out).
+- **Undo:** `git revert` this commit.
+
 ## 2026-12-06 - Domain spelling fixed back to spoural.in; certificate check done
 
 - **What:** `docs/DOMAIN_SETUP.md` and a `Caddyfile` comment now say `spoural.in` (26 + 1 places).

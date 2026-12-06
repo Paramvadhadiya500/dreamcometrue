@@ -17,22 +17,7 @@ function el(tag, text, cls) {
 }
 
 // ---------- icons (inline SVG: nothing to download; drawn with lines in the text color) ----------
-const RUNNER = '<circle cx="15" cy="4.5" r="2"/><path d="M14 7.5l-3 5.5M13.5 9l-4.5.5M13 9.5l3 2.5 2.5-1M11 13l3 3-1 5M11 13l-3 3H5"/>';
 const ICONS = {
-  cricket: '<path d="M18 2.5l3.5 3.5L10 17.5 6.5 14z"/><path d="M8.2 15.8L3.5 20.5"/><circle cx="6" cy="6" r="2.5"/>',
-  football: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l4.3 3.1-1.6 5H9.3l-1.6-5z"/><path d="M12 3v4.5M16.3 10.6l4.3-1.4M14.7 15.6l2.6 3.7M9.3 15.6l-2.6 3.7M7.7 10.6L3.4 9.2"/>',
-  kabaddi: '<circle cx="6.5" cy="5" r="2"/><circle cx="17.5" cy="5" r="2"/><path d="M6.5 8v6M6.5 14l-2 6.5M6.5 14l2.5 6.5M6.5 10l4.5 2M17.5 8v6M17.5 14l2 6.5M17.5 14L15 20.5M17.5 10L13 12"/>',
-  volleyball: '<circle cx="12" cy="12" r="9"/><path d="M12 3c-3 3-3.5 7-1 9s7 2 10 .5M12 12c-2 2.5-5.5 4.5-9 3.5M12 12c2.5 1 4 4.5 3.5 8.5"/>',
-  basketball: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3v18M5.6 5.6c3.2 3.4 3.2 9.4 0 12.8M18.4 5.6c-3.2 3.4-3.2 9.4 0 12.8"/>',
-  badminton: '<circle cx="6.5" cy="17.5" r="2.5"/><path d="M8.3 15.7l3.4-9.2 7.3-1.5-1.5 7.3-9.2 3.4M8.3 15.7L19 5M11 9.5l3.5 3.5M13.5 7l3.5 3.5"/>',
-  "table-tennis": '<circle cx="10" cy="10" r="6.5"/><path d="M14.6 14.6L20 20"/><circle cx="19" cy="5.5" r="1.8"/>',
-  chess: '<circle cx="12" cy="6" r="2.5"/><path d="M9.5 10.5h5M10.5 10.5l-1 7h5l-1-7M7 20.5h10M8 17.5h8"/>',
-  handball: '<circle cx="14" cy="10" r="6"/><path d="M8.5 8.5c3 1 7.5 1 11 0M10 14.5c2-1.5 6-1.5 8 0M3 15h4M4 19h5"/>',
-  "kho-kho": '<g transform="translate(-5 2) scale(.85)">' + RUNNER + '</g><g transform="translate(6 2) scale(.85)">' + RUNNER + "</g>",
-  "tug-of-war": '<circle cx="4.5" cy="6" r="1.8"/><circle cx="19.5" cy="6" r="1.8"/><path d="M5.5 8.5l2 5-2.5 6.5M7.5 13.5l2 6.5M18.5 8.5l-2 5 2.5 6.5M16.5 13.5l-2 6.5M2 11.5h20M12 10v3"/>',
-  frisbee: '<ellipse cx="12" cy="12" rx="9" ry="4"/><path d="M3 12v1.5c0 2.2 4 4 9 4s9-1.8 9-4V12M8 5c2-1 6-1 8 0"/>',
-  valorant: '<path d="M6.5 8h11a4 4 0 0 1 3.9 4.9l-1 4.4a2.5 2.5 0 0 1-4.2 1.2L14 16.5h-4l-2.2 2a2.5 2.5 0 0 1-4.2-1.2l-1-4.4A4 4 0 0 1 6.5 8z"/><path d="M8 11v3M6.5 12.5h3M15.5 11.5h.01M17 13.5h.01"/>',
-  bgmi: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/>',
   other: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z"/>',
   pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>',
   chevron: '<path d="M9 5l7 7-7 7"/>',
@@ -46,6 +31,55 @@ function icon(name, cls) {
   s.setAttribute("aria-hidden", "true");
   s.setAttribute("class", "ico" + (cls ? " " + cls : ""));
   s.innerHTML = ICONS[name] || ICONS.other;     // our own fixed strings above, never data from the server
+  return s;
+}
+
+// ---------- colorful sport icons (home redesign 2026-12-06) ----------
+// Filled shapes in the sport's own color (--c, set per sport in home.css), drawn here: nothing to download,
+// sharp on every screen, about 300 bytes each. Inside a shape:
+//   class "k"  = a line in the BACKGROUND color (--cut): seams of a ball, ribs of a shuttle
+//   class "kf" = a shape filled with the background color (the pentagon of a football)
+//   class "t"  = a thick line in the sport color (arms and legs, a handle, a rope)
+//   class "s"  = a softer part (the skirt of a shuttle)
+const RUN = '<circle cx="15" cy="4.5" r="2.3"/><path class="t" d="M14 8l-3 5.5M13.5 9.5l-4.5.5M13 10l3 2.5 2.5-1M11 13.5l3 3-1 5M11 13.5l-3 3H5"/>';
+const BALL = '<circle cx="12" cy="12" r="10"/>';
+const SPORT_ICONS = {
+  cricket: '<rect x="12.4" y="1.4" width="5.6" height="14" rx="2" transform="rotate(45 15.2 8.4)"/>' +
+    '<path class="t w30" d="M10.4 13.2L4.6 19"/><circle cx="5.8" cy="5.8" r="3.4"/><path class="k" d="M3.4 4.9c1.5 1 3.3 2 4.9 1.9"/>',
+  football: '<circle class="t w22" cx="12" cy="12" r="9.6"/><path d="M12 7.8 L15.99 10.7 L14.47 15.4 L9.53 15.4 L8.01 10.7z"/>' +
+    '<path class="t w16" d="M12 7.8L12 5.1M15.99 10.7L18.56 9.87M14.47 15.4L16.06 17.58M9.53 15.4L7.94 17.58M8.01 10.7L5.44 9.87"/>' +
+    '<path d="M10.33 5.3L7.2 3.69A9.6 9.6 0 0 1 16.8 3.69L13.67 5.3zM17.85 8.34L18.42 4.87A9.6 9.6 0 0 1 21.39 14L18.88 11.52zM17.29 16.44L20.77 15.9A9.6 9.6 0 0 1 13 21.55L14.58 18.4zM9.42 18.4L11 21.55A9.6 9.6 0 0 1 3.23 15.9L6.71 16.44zM5.12 11.52L2.61 14A9.6 9.6 0 0 1 5.58 4.87L6.15 8.34z"/>',
+  kabaddi: '<circle cx="6" cy="4.6" r="2.4"/><circle cx="18" cy="4.6" r="2.4"/>' +
+    '<path class="t" d="M6 8.6v5.6l-2.3 6.4M6 14.2l2.5 6.4M6 10.4l5 2.4M18 8.6v5.6l2.3 6.4M18 14.2l-2.5 6.4M18 10.4l-5 2.4"/>',
+  volleyball: BALL + '<path class="k w16" d="M12 12C12 8 10.2 4.6 7 2.9M12 12c3.5 2 7.4 1.9 9.8-.3M12 12c-3.5 2-5.4 5.4-5 8.6M8.9 3.7c2.5 2 3.6 4.9 3.6 8M20.7 15.6c-2.9.9-5.9.4-8.5-1.3M4.2 17.8c.3-2.8 2.2-5.1 4.8-6.4"/>',
+  basketball: BALL + '<path class="k" d="M2 12h20M12 2v20M5 4.8c3.6 3.9 3.6 10.5 0 14.4M19 4.8c-3.6 3.9-3.6 10.5 0 14.4"/>',
+  badminton: '<path class="s s6" d="M8.4 12.8L12.6 2.8l8.6 8.6-10 4.2z"/><path class="k w16" d="M10 14.2l5.4-8.6M10 14.2l8.6-5.4M9.3 13.4l1.4 1.4"/>' +
+    '<circle cx="7" cy="17" r="4.4"/>',
+  "table-tennis": '<circle cx="9.6" cy="9.6" r="7.2"/><path class="t w36" d="M14.8 14.8l5.4 5.4"/>' +
+    '<circle cx="19.6" cy="4.6" r="2.4"/>',
+  chess: '<circle cx="12" cy="5.6" r="3.2"/><path d="M8.8 10h6.4l-.9 1.8c1.3 2.2 2 4.4 2 6.6H7.7c0-2.2.7-4.4 2-6.6z"/>' +
+    '<rect x="5.5" y="19" width="13" height="3" rx="1.2"/>',
+  handball: '<circle cx="14.6" cy="9.6" r="7"/><path class="k" d="M8 8.3c3.2 1.3 8.4 1.3 13 0M9.2 14c2.7-1.8 8.1-1.8 10.8 0"/>' +
+    '<path class="t w22" d="M2.6 15.4h4M3.6 19.4h6"/>',
+  "kho-kho": '<g transform="translate(-5.5 1.5) scale(.9)">' + RUN + '</g><g transform="translate(6.5 1.5) scale(.9)">' + RUN + "</g>",
+  "tug-of-war": '<circle cx="4.4" cy="5.6" r="2.2"/><circle cx="19.6" cy="5.6" r="2.2"/>' +
+    '<path class="t" d="M5.4 8.6l2 5-2.6 6.6M7.4 13.6l2 6.6M18.6 8.6l-2 5 2.6 6.6M16.6 13.6l-2 6.6"/>' +
+    '<path class="t w18" d="M1.6 11.4h20.8"/><rect x="10.8" y="9" width="2.4" height="5" rx=".8"/>',
+  frisbee: '<ellipse cx="12" cy="14" rx="10" ry="4.8"/><path class="k" d="M4.6 13c4.4-2.4 10.4-2.4 14.8 0"/>' +
+    '<path class="t w20" d="M6.5 5.4c3.4-1.4 7.6-1.4 11 0"/>',
+  valorant: '<path d="M6.4 6.5h11.2a4.4 4.4 0 0 1 4.3 5.3l-1.2 5.4a2.7 2.7 0 0 1-4.5 1.4l-2.4-2.3h-3.6l-2.4 2.3a2.7 2.7 0 0 1-4.5-1.4l-1.2-5.4a4.4 4.4 0 0 1 4.3-5.3z"/>' +
+    '<path class="k w18" d="M7.8 10.2v4M5.8 12.2h4"/><circle class="kf" cx="15.6" cy="10.8" r="1.2"/><circle class="kf" cx="17.8" cy="13.2" r="1.2"/>',
+  bgmi: BALL + '<circle class="k w18" cx="12" cy="12" r="5.4"/><circle class="kf" cx="12" cy="12" r="1.7"/>' +
+    '<path class="k w18" d="M12 2v4.2M12 17.8V22M2 12h4.2M17.8 12H22"/>',
+  other: '<path d="M7 2.8h10v5.8a5 5 0 0 1-10 0z"/><path class="t w20" d="M7 5H4.4v1.4a3.2 3.2 0 0 0 3.2 3.2M17 5h2.6v1.4a3.2 3.2 0 0 1-3.2 3.2"/>' +
+    '<rect x="10.8" y="13" width="2.4" height="4.5"/><rect x="7.5" y="17.5" width="9" height="3.6" rx="1"/>',
+};
+function sportIcon(slug, cls) {
+  const s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  s.setAttribute("viewBox", "0 0 24 24");
+  s.setAttribute("aria-hidden", "true");
+  s.setAttribute("class", "spi" + (cls ? " " + cls : ""));
+  s.innerHTML = SPORT_ICONS[slug] || SPORT_ICONS.other;    // our own fixed strings above, never data from the server
   return s;
 }
 
@@ -130,20 +164,17 @@ function card(m) {
   return a;
 }
 
-// ---------- one sport card (home view, 2 per row) ----------
-// icon in a small grey square, the name, "1 live" and "4 today"; a red LIVE badge on the corner while one is live
-function sportTile(s, count) {
-  const a = el("a", undefined, "sport" + (count && count.live > 0 ? " haslive" : ""));
+// ---------- one sport card (home view, 2 per row on a phone, 3 on a laptop) ----------
+// User 2026-12-06: ONLY the big colorful icon and the sport's name, centered; no other text. While a match of
+// the sport is live: a small red LIVE badge on the corner (small: the eye sees the name first).
+function sportTile(s, live) {
+  const a = el("a", undefined, "sport" + (live ? " haslive" : ""));
   a.href = "#" + s.slug;
+  a.dataset.sport = s.slug;            // its color (home.css)
   const box = el("span", undefined, "sbox");
-  box.appendChild(icon(s.slug, "sicon"));
-  const text = el("span", undefined, "stext");
-  text.appendChild(el("span", s.name, "sname"));
-  // before the first answer we do not know the numbers yet: show nothing rather than a wrong "0"
-  text.appendChild(el("span", count ? count.live + " live" : " ", "scount"));
-  text.appendChild(el("span", count ? count.today + " today" : " ", "scount"));
-  a.append(box, text);
-  if (count && count.live > 0) a.appendChild(el("span", "LIVE", "badge live corner"));
+  box.appendChild(sportIcon(s.slug, "sicon"));
+  a.append(box, el("span", s.name, "sname"));
+  if (live) a.appendChild(el("span", "LIVE", "badge live corner"));
   return a;
 }
 
@@ -252,7 +283,8 @@ function renderHeader() {
   document.title = sport.name + " – Sports Live";
   if ($("sportName").textContent !== sport.name) {
     $("sportName").textContent = sport.name;
-    $("sportArt").replaceChildren(icon(sport.slug));
+    $("sportHead").dataset.sport = sport.slug;     // the sport's color (home.css)
+    $("sportArt").replaceChildren(sportIcon(sport.slug));
   }
 
   // the chosen tab has aria-current (look and screen reader always agree)
@@ -286,16 +318,15 @@ function render() {
       if (counts && counts.other.total > 0) list.push(H.OTHER);   // only when a match fits no other sport
       if (!loaded && failed) message("Cannot load the scores. Trying again...");
       if (!loaded) nodes.push(keep("loading", "", () => el("p", "Loading...", "sr-only")));
-      const live = loaded ? H.liveTotal(home.matches) : null;
-      nodes.push(keep("allhead", String(live), () => {
+
+      nodes.push(keep("allhead", "", () => {
         const d = el("div", undefined, "secthead");
         d.appendChild(el("h2", "All Sports"));
-        if (live !== null) d.appendChild(el("span", live > 0 ? live + " live now" : "Nothing live now", live > 0 ? "livenow" : ""));
         return d;
       }));
       list.forEach((s) => {
-        const c = counts ? counts[s.slug] : null;
-        nodes.push(keep("sport:" + s.slug, c ? c.live + "/" + c.today : "", () => sportTile(s, c)));
+        const live = !!(counts && counts[s.slug].live > 0);
+        nodes.push(keep("sport:" + s.slug, String(live), () => sportTile(s, live)));
       });
       return;
     }

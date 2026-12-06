@@ -25,8 +25,8 @@ test("icon links have names for screen readers", async ({ page }) => {
   // the back pill "‹ Sports": the arrow is a hidden picture, the word gives the link its name
   await expect(page.getByRole("link", { exact: true, name: "Sports" })).toBeVisible();
   await page.goto("/");
-  // a sport card is read as its text ("Cricket 0 live 0 today"); the icon inside is hidden from screen readers
-  await expect(page.locator("a.sport .ico[aria-hidden='true']")).not.toHaveCount(0);
+  // a sport card is read as its text ("Cricket 1 live now 3 today"); the icon inside is hidden from screen readers
+  await expect(page.locator("a.sport svg.spi[aria-hidden='true']")).not.toHaveCount(0);
   await expect(page.locator('a.sport[href="#cricket"]')).toHaveAccessibleName(/^Cricket/);
 });
 
