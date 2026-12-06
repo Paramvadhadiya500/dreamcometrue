@@ -79,7 +79,7 @@ for (const size of SIZES) {
         await expect(page.locator("#mini")).toHaveText("CSE 3 : 0 ECE");
       } else {
         await expect(page.locator("#mini")).toBeHidden();
-        await expect(page.locator("#bbA")).toBeInViewport();     // the score on the left stays in view
+        await expect(page.locator("#scA")).toBeInViewport();     // the score card on the left stays in view
       }
     } finally {
       await pool.query("DELETE FROM events WHERE match_id = $1", [id]);

@@ -42,7 +42,10 @@
   #plBox textarea { font-size: 18px; width: 100%; box-sizing: border-box; padding: 8px; }
   #plSave { width: 100%; margin: 8px 0; font-size: 20px; padding: 14px; }
   #plReload { margin: 4px 0; }
-  button.names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* buttons with a team name: the FULL name, on 2 lines if needed (never "Compu...": the wrong team could be tapped) */
+  button.names { white-space: normal; overflow-wrap: break-word; vertical-align: top; }
+  /* big buttons with a team name: 20 px so a long name breaks between words, not inside a word */
+  .big.names { font-size: 20px; font-weight: bold; padding: 14px 6px; }
   .vs { font-size: 18px; font-weight: bold; }
   /* which game this match is (sport, category, doubles, round), so the scorer never scores the wrong one */
   #game { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 6px; background: #fde68a; color: #000; font-size: 18px; font-weight: bold; }
@@ -153,6 +156,24 @@
   #lastEntry.rejected { background: #c33; color: #fff; }
   #mini { display: none; padding: 6px 10px; font-size: 18px; font-weight: bold; background: #f3f4f6; overflow-wrap: anywhere; }
   #mini.show { display: block; }
+  /* the game line and the match status side by side */
+  #gameRow { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #gameRow #game { margin-top: 0; }
+  #status { display: inline-block; margin: 0; padding: 4px 10px; border-radius: 6px; font-size: 15px; font-weight: bold; }
+  #status:empty { display: none; }
+  #status.live { background: #16a34a; color: #fff; }
+  #status.soon { background: #e5e7eb; color: #111; }
+  #status.done { background: #1e3a8a; color: #fff; }
+  /* the score card: each team's full name and its score, in the team colours of the buttons */
+  #scoreCard { display: flex; gap: 8px; margin: 10px 0 6px; }
+  .scSide { flex: 1; min-width: 0; border-radius: 8px; padding: 8px 10px; text-align: center; }
+  .scName { font-size: 16px; font-weight: bold; overflow-wrap: anywhere; }
+  .scNum { font-size: 44px; font-weight: bold; line-height: 1.1; }
+  .scSub { font-size: 15px; font-weight: bold; color: #333; }
+  .scSub:empty { display: none; }
+  /* the old "A vs B" line and score lines: the score card shows them now (cricket keeps its own) */
+  #ttNames, #ttView > h1, #ttView > h2, #simpleNames, #simpleView > h1, #bbNames, #bbView > h1, #kbNames, #kbView > h1,
+  #fbNames, #fbView > h1, #hbNames, #hbView > h1, #frNames, #frView > h1, #twNames, #twView > h1 { display: none; }
   /* one column, never wider than 560 px (tablet, laptop window) */
   #cols { max-width: 560px; margin: 0 auto; }
   /* laptop: score and status on the left (stays in view), buttons on the right; no small score bar needed */
@@ -190,8 +211,12 @@
       <button onclick="logoutClicked()">Log out</button>
     </div>
 
-    <div id="game"></div>
+    <div id="gameRow"><div id="game"></div><span id="status"></span></div>
     <h2 id="name"></h2>
+    <div id="scoreCard" style="display:none">
+      <div class="scSide teamA"><div class="scName" id="scNameA"></div><div class="scNum" id="scA"></div><div class="scSub" id="scSubA"></div></div>
+      <div class="scSide teamB"><div class="scName" id="scNameB"></div><div class="scNum" id="scB"></div><div class="scSub" id="scSubB"></div></div>
+    </div>
 
     <div id="ttView" style="display:none">
       <div class="vs" id="ttNames"></div>
@@ -266,7 +291,6 @@
     </div>
 
     <div id="scoreEnd"></div>
-    <p id="status"></p>
     <p id="pending"></p>
     <div id="storageWarn" class="alarm" style="display:none">This phone cannot save entries (private mode or storage blocked). Do NOT reload or close this page until all entries are sent.</div>
     <div id="rejBox" class="alarm" style="display:none">
@@ -518,12 +542,15 @@
     <div class="kbTwo"><button id="twFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button><button id="twFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button></div>
   </div>
 
+  <!-- the team name once above its row, the buttons show only the number (like basketball) -->
   <div id="simpleControls" class="grid" style="display:none">
-    <div>
-      <button id="sA1" class="names" onclick="act('point','A',1)">A +1</button><button id="sA2" class="names" onclick="act('point','A',2)">A +2</button><button id="sA3" class="names" onclick="act('point','A',3)">A +3</button>
+    <div class="bbTeam teamA" id="sNameA">Team A</div>
+    <div class="teamA">
+      <button id="sA1" onclick="act('point','A',1)">+1</button><button id="sA2" onclick="act('point','A',2)">+2</button><button id="sA3" onclick="act('point','A',3)">+3</button>
     </div>
-    <div>
-      <button id="sB1" class="names" onclick="act('point','B',1)">B +1</button><button id="sB2" class="names" onclick="act('point','B',2)">B +2</button><button id="sB3" class="names" onclick="act('point','B',3)">B +3</button>
+    <div class="bbTeam teamB" id="sNameB">Team B</div>
+    <div class="teamB">
+      <button id="sB1" onclick="act('point','B',1)">+1</button><button id="sB2" onclick="act('point','B',2)">+2</button><button id="sB3" onclick="act('point','B',3)">+3</button>
     </div>
     <button id="finish" onclick="finishMatch()">FINISH MATCH</button>
   </div>
@@ -652,7 +679,7 @@
       showGame();
       if (list.some((m) => m.id === keep)) { sel.value = keep; return; }
       if (sel.onchange) sel.onchange();                  // the selected match is gone: show the first one
-      if (list.length === 0) $("name").textContent = "No matches assigned to you yet";
+      if (list.length === 0) { $("name").textContent = "No matches assigned to you yet"; $("name").style.display = ""; }
     } catch (e) { /* offline: keep the list we have */ }
   }
 
@@ -1917,12 +1944,40 @@
     }
     $("mini").textContent = t;
   }
+  // the score card at the top: full team names + score, in the team colours. Cricket and live streams keep their
+  // own lines (no card); then the match name stays as the heading. Read from the same numbers the page shows.
+  function updateCard() {
+    const s = lastState && session && lastState.matchId === sel.value ? lastState : null;
+    const card = !!s && s.stream !== true && s.sport !== "cricket";
+    $("scoreCard").style.display = card ? "flex" : "none";
+    // cricket before the toss: the big line already says "A vs B"
+    const crVs = !!s && s.sport === "cricket" && !!s.needsToss && s.status !== "finished";
+    $("name").style.display = card || crVs ? "none" : "";
+    if (!card) return;
+    $("scNameA").textContent = teamName(s, "A");
+    $("scNameB").textContent = teamName(s, "B");
+    let k = MINI_IDS[s.sport] || "s", subA = "", subB = "";
+    if (["table_tennis", "volleyball", "badminton"].includes(s.sport)) {
+      k = "p";                                                   // points of the current game / set
+      const unit = s.sport === "volleyball" ? "Sets: " : "Games: ";
+      subA = unit + $("gA").textContent;
+      subB = unit + $("gB").textContent;
+    } else if (s.sport === "tug_of_war") {
+      subA = subB = "pulls";
+    }
+    $("scA").textContent = $(k + "A").textContent;
+    $("scB").textContent = $(k + "B").textContent;
+    $("scSubA").textContent = subA;
+    $("scSubB").textContent = subB;
+  }
+
   let scoreOffScreen = false;
   function showMini() { $("mini").className = scoreOffScreen && $("mini").textContent ? "show" : ""; }
   // watches a mark just under the big score; old browsers without it simply never show the small score
   if (typeof IntersectionObserver === "function") {
     new IntersectionObserver((list) => {
-      for (const e of list) scoreOffScreen = !e.isIntersecting && e.boundingClientRect.top < 0;
+      // above the top bar (not below the screen)
+      for (const e of list) scoreOffScreen = !e.isIntersecting && e.boundingClientRect.top < (e.rootBounds ? e.rootBounds.top : 0);
       showMini();
     }, { rootMargin: "-90px 0px 0px 0px" }).observe($("scoreEnd"));
   }
@@ -2109,8 +2164,8 @@
   function updateAbandonUI() {
     const s = lastState;
     if (s) {
-      $("abA").textContent = shortName(teamName(s, "A"));
-      $("abB").textContent = shortName(teamName(s, "B"));
+      $("abA").textContent = teamName(s, "A");
+      $("abB").textContent = teamName(s, "B");
     }
     $("abA").className = "big names" + (abandonPick.winner === "A" ? " on" : "");
     $("abB").className = "big names" + (abandonPick.winner === "B" ? " on" : "");
@@ -2244,6 +2299,7 @@
     updateTugOfWarUI();                                        // the pull number while pull results wait on the phone
     updateBadmintonUI();                                       // who serves, counting the points still waiting on the phone
     updateStartUI();                                           // START MATCH hides while it (or any entry) waits on the phone
+    updateCard();                                              // the score card follows what the lines above show
   }
 
   function join() { if (socket && sel.value) socket.emit("join-match", sel.value); }
@@ -2302,8 +2358,8 @@
     if (isTT || isVB || isBD) {
       $("ttNames").textContent = nameA + " vs " + nameB;
       $("ttControls").className = isBD ? "bdMode" : "";        // badminton: full names that wrap
-      $("ttA").textContent = "+1 " + (isBD ? nameA : shortName(nameA));
-      $("ttB").textContent = "+1 " + (isBD ? nameB : shortName(nameB));
+      $("ttA").textContent = "+1 " + nameA;
+      $("ttB").textContent = "+1 " + nameB;
       $("ttUnit").textContent = isVB ? "sets" : "games";
       $("gA").textContent = isVB ? s.setsA : s.gamesA;
       $("gB").textContent = isVB ? s.setsB : s.gamesB;
@@ -2321,8 +2377,8 @@
         $("bdServeB").textContent = nameB;
       }
       if (isVB || isBD) {
-        $("vbFinA").textContent = "Finish: " + (isBD ? nameA : shortName(nameA)) + " wins";
-        $("vbFinB").textContent = "Finish: " + (isBD ? nameB : shortName(nameB)) + " wins";
+        $("vbFinA").textContent = "Finish: " + nameA + " wins";
+        $("vbFinB").textContent = "Finish: " + nameB + " wins";
       }
       if (isBD) {
         updateBadmintonUI();                                   // serve box, point buttons, who serves
@@ -2355,8 +2411,8 @@
       }
       $("bbQuarters").textContent = parts.join(" · ");
       updateBasketballUI();                                    // quarter label + END button (counts waiting presses)
-      $("bbFinA").textContent = "Finish: " + shortName(nameA) + " wins";
-      $("bbFinB").textContent = "Finish: " + shortName(nameB) + " wins";
+      $("bbFinA").textContent = "Finish: " + nameA + " wins";
+      $("bbFinB").textContent = "Finish: " + nameB + " wins";
     } else if (isKB) {
       $("kbNames").textContent = nameA + " vs " + nameB;
       for (const [t, name] of [["A", nameA], ["B", nameB]]) {
@@ -2467,8 +2523,8 @@
     } else if (isCR) {
       showCricket(s);
       if (needToss) {
-        $("tossA").textContent = shortName(nameA);
-        $("tossB").textContent = shortName(nameB);
+        $("tossA").textContent = nameA;
+        $("tossB").textContent = nameB;
         $("crBig").textContent = nameA + " vs " + nameB;
         $("crOvers").textContent = s.maxOvers + " overs per innings. Record the toss to start.";
         updateTossUI();
@@ -2476,29 +2532,34 @@
     } else if (!isStream) {
       $("simpleNames").textContent = nameA + " vs " + nameB;
       for (const n of [1, 2, 3]) {
-        $("sA" + n).textContent = shortName(nameA) + " +" + n;
-        $("sB" + n).textContent = shortName(nameB) + " +" + n;
+        $("sA" + n).textContent = "+" + n;
+        $("sB" + n).textContent = "+" + n;
       }
+      $("sNameA").textContent = nameA;
+      $("sNameB").textContent = nameB;
       $("sA").textContent = s.scoreA;
       $("sB").textContent = s.scoreB;
     }
     $("status").textContent = isStream ? "LIVE STREAM ONLY: no scoring" : statusText(s);
+    $("status").className = isStream ? "soon" : s.status === "finished" ? "done" : s.started === false ? "soon" : "live";
     updateStartUI();
     plUpdateUI();                                              // team names on the labels; folds once the match has started
     updateMini(s);                                             // the small score in the top bar (phone, scrolled down)
     showMini();
+    updateCard();
   }
 
   // ---------- team players (names only; the server checks the list again in players.js) ----------
   // Every sport except badminton SINGLES / Valorant / BGMI (the server answers enabled: false; badminton doubles has
   // it, 2026-12-05). No lock: the list can be
   // changed before, during and after the match. Saved straight to the server, NOT through the entry queue,
-  // so it can never delay or mix with a score entry. Open before the match starts, folded after (the scorer can open it).
+  // so it can never delay or mix with a score entry. Folded until the scorer opens it (user 2026-12-06).
   let plMatch = null;        // the match whose list is in the boxes
   let plVersion = 0;         // the version the boxes were loaded from: the server refuses a save made from an older one
   let plSaved = { A: [], B: [] };
   let plDirty = false;       // typed but not saved
   let plOpen = null;         // null = automatic, true / false = the scorer opened / closed it
+  let plWasStarted = null;   // was the match started at the last update? (null = not known yet)
   let plLoaded = false, plLoading = false, plBusy = false;
 
   const plList = (x) => (Array.isArray(x) ? x : []);
@@ -2520,7 +2581,7 @@
   // keep = "reload" (the scorer asked) or "update" (someone else saved): same match, the box stays where it is
   async function plLoad(matchId, keep) {
     if (!keep) {
-      plMatch = matchId; plDirty = false; plOpen = null; plVersion = 0; plLoaded = false;
+      plMatch = matchId; plDirty = false; plOpen = null; plWasStarted = null; plVersion = 0; plLoaded = false;
       $("plBox").style.display = "none";
       $("plMsg").textContent = "";
       $("plReload").style.display = "none";
@@ -2550,8 +2611,12 @@
 
   function plUpdateUI() {
     if ($("plBox").style.display !== "block") return;
+    // folded until the scorer opens it (user 2026-12-06: the toss / START buttons must be near the top on a phone);
+    // open while typed names are not saved
     const started = !!(lastState && lastState.matchId === plMatch && lastState.started !== false);
-    const open = plOpen !== null ? plOpen : plDirty || !started;
+    if (started && plWasStarted === false) plOpen = null;     // the match just started: fold (stays open if not saved)
+    if (lastState && lastState.matchId === plMatch) plWasStarted = started;
+    const open = plOpen !== null ? plOpen : plDirty;
     $("plForm").style.display = open ? "block" : "none";
     const a = plTeam("A"), b = plTeam("B");
     $("plLabelA").textContent = a + " players";
@@ -2715,7 +2780,10 @@
     $("crLast").textContent = "";
     $("name").textContent = "Loading...";
     showGame();
-    $("mini").textContent = "";                // the small score of the old match must not stay
+    $("scoreCard").style.display = "none";     // the old match's card, status and small score must not stay
+    $("name").style.display = "";
+    $("status").textContent = "";
+    $("mini").textContent = "";
     showMini();
     showLastEntry();
     join();

@@ -26,6 +26,7 @@ test("badminton doubles: scorer types the 2 players, student sees Doubles and th
     await expect(page.locator("#conn")).toHaveText("Connected");
     await page.locator("#match").selectOption(id);
     await expect(page.locator("#status")).toHaveText("NOT STARTED YET");
+    await page.locator("#plToggle").click();                                // folded until opened (user 2026-12-06)
     await expect(page.locator("#plForm")).toBeVisible();
     await expect(page.locator("#plLabelA")).toHaveText("CSE players");
     await page.locator("#plA").fill("Rahul Shah\nAmit Patel");

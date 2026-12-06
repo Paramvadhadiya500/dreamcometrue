@@ -9,6 +9,28 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Scorer page: score card, status badge, full team names, players box folded
+
+- **What:** `public/scorer.html` only (no server or database change).
+  Score card: each team's FULL name and score side by side in the team colours (blue / orange, like the buttons);
+  table tennis / badminton show games, volleyball sets, tug of war "pulls". Cricket and live streams keep their own lines.
+  The match name heading is hidden when the card (or the cricket "A vs B" line before the toss) already shows the teams.
+  Status badge next to the game line: LIVE (green), NOT STARTED YET (grey), FINISHED (dark blue).
+  Team-name buttons show the full name (no more "Compu…"): +1 buttons, toss, finish, abandon; big ones 20 px and
+  break between words. "Simple" sport: team name row + "+1 +2 +3" buttons (like basketball).
+  Team players box: folded also before the match (user 2026-12-06, was open before the start), so the toss / START
+  buttons are near the top on a phone; still folds itself when the match starts; stays open while names are not saved.
+  Tests: `test-scorer-page.js` (card, badge, cricket heading, players box), `e2e/scorer-players.spec.js`,
+  `e2e/doubles.spec.js` and `e2e/scorer-layout.spec.js` updated for the folded box and the card.
+- **Why:** user: make the scorer page better for phone and laptop.
+- **Checked:** `node test.js` all passed; full Playwright suite 120 passed (one earlier run: 1 timing failure in
+  `football-edge-cases` 9-12, it passed 5 times after, not related: it reads a pop-up right after a click);
+  screenshots at 360 px and 1366 px of volleyball, cricket, kabaddi, basketball looked right.
+  NOT tested: a real phone (iPhone Safari / Android Chrome).
+- **Undo:** `git revert` this commit.
+
+---
+
 ## 2026-12-06 - Scorer page: phone + laptop layout, "last entry" line, Log out in a menu
 
 - **What:** `public/scorer.html` only (no server or database change).

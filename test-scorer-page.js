@@ -180,6 +180,26 @@ module.exports = async function runScorerPageTests() {
   w.ctx.showState(st([{ type: "point", team: "A", value: 3 }]));
   assert.strictEqual(w.el("mini").textContent, "CSE 3 : 0 ECE");
   assert.strictEqual(w.el("mini").className, "", "not shown while the big score is on screen");
+  // the score card: full names + score in the team colours; the match name heading is hidden (no double name)
+  assert.strictEqual(w.el("scoreCard").style.display, "flex");
+  assert.deepStrictEqual([w.el("scNameA").textContent, w.el("scA").textContent, w.el("scNameB").textContent, w.el("scB").textContent],
+    ["CSE", "3", "ECE", "0"]);
+  assert.strictEqual(w.el("name").style.display, "none");
+  assert.strictEqual(w.el("status").className, "live");
+  w.ctx.showState({ ...st([{ type: "point", team: "A", value: 3 }]), status: "finished", winner: "A", version: 2 });
+  assert.strictEqual(w.el("status").className, "done");
+  // cricket: no card (it keeps its own line). Before the toss its big line says "CSE vs ECE": no heading.
+  const cricket = require("./engines/cricket");
+  const cr = (events, started, version) => ({ matchId: "m1", name: "Match 1", sport: "cricket", teamA: "CSE", teamB: "ECE",
+    ...cricket.compute(effectivePoints(events), { config: { overs: 12, players: 11 } }), started, version });
+  w.ctx.showState(cr([], false, 3));
+  assert.strictEqual(w.el("scoreCard").style.display, "none");
+  assert.strictEqual(w.el("crBig").textContent, "CSE vs ECE");
+  assert.strictEqual(w.el("name").style.display, "none", "no double name before the toss");
+  assert.strictEqual(w.el("status").className, "soon");
+  // after the toss the big line shows only the batting team ("ECE 0/0"): the match name heading shows again
+  w.ctx.showState(cr([{ type: "toss", data: { winner: "B", choice: "bat" } }], true, 4));
+  assert.strictEqual(w.el("name").style.display, "");
   // the menu: Log out is behind the menu button
   w.el("menuBox").style.display = "none";            // as in the page: closed at the start
   w.ctx.toggleMenu();
@@ -1621,14 +1641,17 @@ const blockedTest = (async () => {
   w.connect();
   await settle();
   assert.deepStrictEqual(calls.find((c) => c.url === "/api/match/m1/players"), { url: "/api/match/m1/players", method: "GET", auth: "Bearer t", body: null });
-  assert.ok(shown(w, "plBox") && shown(w, "plForm"), "loaded; open before the match starts");
+  assert.ok(shown(w, "plBox") && !shown(w, "plForm"), "loaded; folded also before the start (user 2026-12-06: toss / START near the top)");
   assert.deepStrictEqual([w.el("plA").value, w.el("plB").value], ["7 Rahul", ""]);
 
   w.ctx.showState(st(false));
   assert.deepStrictEqual([w.el("plLabelA").textContent, w.el("plLabelB").textContent], ["CSE players", "IT players"]);
-  assert.ok(shown(w, "plForm"), "not started: still open");
+  assert.ok(!shown(w, "plForm"), "not started: still folded");
+  assert.strictEqual(w.el("plToggle").textContent, "Team players: CSE 1, IT 0. Tap to edit");
+  w.ctx.plToggle();
+  assert.ok(shown(w, "plForm"), "opened before the start");
   w.ctx.showState(st(true));
-  assert.ok(!shown(w, "plForm"), "started: folded, so the score buttons stay on top");
+  assert.ok(!shown(w, "plForm"), "the match started: folded, so the score buttons stay on top");
   assert.strictEqual(w.el("plToggle").textContent, "Team players: CSE 1, IT 0. Tap to edit");
   w.ctx.plToggle();
   assert.ok(shown(w, "plForm"), "no lock: opens after the start");

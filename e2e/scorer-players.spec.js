@@ -30,7 +30,9 @@ test("team players: scorer types and saves on a 360 px phone, errors keep the te
     await loginScorer(page);
     await page.locator("#match").selectOption(id);
     await expect(page.locator("#status")).toHaveText("NOT STARTED YET");
-    await expect(page.locator("#plForm")).toBeVisible();                     // open before the match starts
+    await expect(page.locator("#plForm")).toBeHidden();                      // folded until opened (user 2026-12-06)
+    await page.locator("#plToggle").click();
+    await expect(page.locator("#plForm")).toBeVisible();
     await expect(page.locator("#plLabelA")).toHaveText("CSE players");
     await expect(page.locator("#plLabelB")).toHaveText("IT players");
     const box = await page.locator("#plA").boundingBox();
