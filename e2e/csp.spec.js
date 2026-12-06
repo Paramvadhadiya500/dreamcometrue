@@ -24,6 +24,19 @@ for (const url of ["/", "/match.html?id=no-such-match", "/admin.html"]) {
     expect(res.headers()["permissions-policy"]).toContain("camera=()");
   });
 
+  test("Cloudflare Web Analytics on " + url + ": allowed on student pages only, and NOT loaded off spoural.in", async ({ page }) => {
+    const res = await page.goto(url);
+    const csp = res.headers()["content-security-policy"] || "";
+    if (url === "/admin.html") {
+      expect(csp).not.toContain("cloudflareinsights");               // the admin page trusts no other site
+    } else {
+      expect(csp).toContain("script-src 'self' https://static.cloudflareinsights.com;");
+      expect(csp).toContain("connect-src 'self' https://cloudflareinsights.com;");
+      await page.waitForLoadState("load");
+      expect(await page.locator("script[data-cf-beacon]").count(), "no fake visits from tests/laptop").toBe(0);
+    }
+  });
+
   test("an injected inline script does NOT run on " + url, async ({ page }) => {
     await recordBlocked(page);
     await page.goto(url);

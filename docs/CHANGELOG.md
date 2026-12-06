@@ -9,6 +9,25 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Student pages: Cloudflare Web Analytics (visitor counting)
+
+- **What:** new `public/js/analytics.js` adds Cloudflare's script (with the site token from the Cloudflare
+  dashboard; the token is public by design, it is in every page's source) ONLY when the address is spoural.in or
+  www.spoural.in, so the laptop, tests and demo copies send no fake visits. Loaded by `public/index.html` and
+  `public/match.html` (not admin.html, not scorer.html). `server.js`: the student pages' CSP now also allows
+  `script-src https://static.cloudflareinsights.com` and `connect-src https://cloudflareinsights.com`; the admin
+  page's CSP is unchanged (nothing from other sites). `e2e/csp.spec.js`: new test per page (student pages allow
+  Cloudflare, admin does not, no beacon off spoural.in).
+- **Why:** user wants to see how many people visit the site (part B; part A = admin "Watching now").
+  Dashboard: dash.cloudflare.com -> Web Analytics -> spoural.in. Ad blockers hide some visits.
+- **Checked:** `node test.js` all passed; integration all passed; full E2E 118 passed. Scratch check: Chrome with
+  spoural.in mapped to the local test server: the real Cloudflare script loads (200) on home and match page, tries
+  to send to cloudflareinsights.com (caught by the check, never sent), zero CSP violations. NOT tested: the real
+  server, real phones, data showing up in the Cloudflare dashboard (check after deploy).
+- **Undo:** `git revert` this commit.
+
+---
+
 ## 2026-12-06 - Admin page: live "Watching now" count
 
 - **What:** `server.js`: new `GET /api/admin/viewers` (admins only, `no-store`) gives the number of STUDENT phones

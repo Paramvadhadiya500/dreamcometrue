@@ -46,26 +46,38 @@ app.use((req, res, next) => {
 });
 
 // Content-Security-Policy for the student pages (index.html, match.html) and the admin page (admin.html): the browser
-// runs only script and style FILES from this site (no inline code, nothing from other sites), images from this site
+// runs only script and style FILES from this site (no inline code, nothing from other sites except the Cloudflare
+// Web Analytics script on the student pages, see below), images from this site
 // or data: (the tab icon), connects only to this site (API and the Socket.IO WebSocket), and never shows the page
 // inside another site. A script injected into the page (e.g. through a team name) would not run - on admin.html it
 // could otherwise steal the admin token from localStorage. The scorer page still uses inline code, so it does not get
 // it yet. Set here and not in the Caddyfile, so the tests (real server.js, no Caddy) check it. Tested in e2e/csp.spec.js.
-const CSP_PAGES = new Set(["index.html", "match.html", "admin.html"].map((f) => path.join(__dirname, "public", f)));
-const PAGE_CSP = [
-  "default-src 'self'",
-  "script-src 'self'",
-  "style-src 'self'",
-  "img-src 'self' data:",
-  "connect-src 'self'",
-  "base-uri 'none'",
-  "form-action 'self'",
-  "frame-ancestors 'none'",
-  "object-src 'none'",
-].join("; ");
+// The student pages also allow Cloudflare Web Analytics (public/js/analytics.js): its script file, and sending
+// the visit to Cloudflare. The admin page stays strict: nothing from another site.
+function makeCsp({ analytics }) {
+  const cf = analytics ? " https://static.cloudflareinsights.com" : "";
+  const cfSend = analytics ? " https://cloudflareinsights.com" : "";
+  return [
+    "default-src 'self'",
+    "script-src 'self'" + cf,
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "connect-src 'self'" + cfSend,
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    "object-src 'none'",
+  ].join("; ");
+}
+const STUDENT_CSP = makeCsp({ analytics: true });
+const ADMIN_CSP = makeCsp({ analytics: false });
+const CSP_PAGES = new Map([
+  ["index.html", STUDENT_CSP], ["match.html", STUDENT_CSP], ["admin.html", ADMIN_CSP],
+].map(([f, csp]) => [path.join(__dirname, "public", f), csp]));
 app.use(express.static(path.join(__dirname, "public"), {
   setHeaders(res, filePath) {
-    if (CSP_PAGES.has(filePath)) res.set("Content-Security-Policy", PAGE_CSP);
+    const csp = CSP_PAGES.get(filePath);
+    if (csp) res.set("Content-Security-Policy", csp);
   },
 }));
 const httpServer = createServer(app);
