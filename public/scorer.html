@@ -44,6 +44,9 @@
   #plReload { margin: 4px 0; }
   button.names { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .vs { font-size: 18px; font-weight: bold; }
+  /* which game this match is (sport, category, doubles, round), so the scorer never scores the wrong one */
+  #game { display: inline-block; margin-top: 8px; padding: 4px 12px; border-radius: 6px; background: #fde68a; color: #000; font-size: 18px; font-weight: bold; }
+  #game:empty { display: none; }
   /* sending status and warnings */
   #pending { padding: 6px 8px; border-radius: 4px; }
   #pending.slow { background: #fd8; }
@@ -149,6 +152,7 @@
     <button onclick="logoutClicked()" style="width:auto; font-size:14px; padding:4px 10px">Log out</button><br>
     <select id="match"></select>
 
+    <div id="game"></div>
     <h2 id="name"></h2>
 
     <div id="ttView" style="display:none">
@@ -573,6 +577,14 @@
     }
   }
 
+  // the match list text: the game first ("Badminton (Boys) · Final: A vs B"); old saved lists have no label
+  function optionText(m) { return m.label ? m.label + ": " + m.name : m.name; }
+  // the yellow line above the match name: which game the points go to
+  function showGame() {
+    const m = ((session && session.matches) || []).find((mm) => mm.id === sel.value);
+    $("game").textContent = m && m.label ? m.label : "";
+  }
+
   // asks the server which matches this scorer has now, so a new assignment shows up without logging in again
   let refreshTimer = null;
   async function refreshMatches() {
@@ -584,7 +596,7 @@
       if (!r.ok) return;
       const list = await r.json();
       const keep = sel.value;
-      const same = list.length === sel.options.length && list.every((m, i) => sel.options[i].value === m.id && sel.options[i].textContent === m.name);
+      const same = list.length === sel.options.length && list.every((m, i) => sel.options[i].value === m.id && sel.options[i].textContent === optionText(m));
       if (same) return;
       session.matches = list;
       saveSession();
@@ -592,9 +604,10 @@
       for (const m of list) {
         const o = document.createElement("option");
         o.value = m.id;
-        o.textContent = m.name;
+        o.textContent = optionText(m);
         sel.appendChild(o);
       }
+      showGame();
       if (list.some((m) => m.id === keep)) { sel.value = keep; return; }
       if (sel.onchange) sel.onchange();                  // the selected match is gone: show the first one
       if (list.length === 0) $("name").textContent = "No matches assigned to you yet";
@@ -2530,9 +2543,10 @@
     for (const m of session.matches) {
       const o = document.createElement("option");
       o.value = m.id;
-      o.textContent = m.name;
+      o.textContent = optionText(m);
       sel.appendChild(o);
     }
+    showGame();
 
     if (socket) socket.disconnect();
     socket = io({ auth: { token: session.token } });
@@ -2600,6 +2614,7 @@
     twLockUntil = 0;
     $("crLast").textContent = "";
     $("name").textContent = "Loading...";
+    showGame();
     join();
   };
 

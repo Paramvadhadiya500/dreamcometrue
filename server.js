@@ -270,15 +270,22 @@ function requireRole(...roles) {
 }
 
 // the matches a scorer may score (an admin may score all of them)
+// label: which game this is, so the scorer knows where the points go, e.g. "Badminton (Boys) · Doubles · Final"
 async function listMatchesFor(username, role) {
+  const cols = "m.id, m.name, m.sport, m.config, m.competition, m.category, m.stage";
   const r = role === "admin"
-    ? await pool.query("SELECT id, name, sport FROM matches ORDER BY start_time ASC NULLS LAST, created_at ASC, id ASC")
+    ? await pool.query(`SELECT ${cols} FROM matches m ORDER BY m.start_time ASC NULLS LAST, m.created_at ASC, m.id ASC`)
     : await pool.query(
-        `SELECT m.id, m.name, m.sport FROM matches m
+        `SELECT ${cols} FROM matches m
          JOIN match_scorers ms ON ms.match_id = m.id
          WHERE ms.username = $1
          ORDER BY m.start_time ASC NULLS LAST, m.created_at ASC, m.id ASC`, [username]);
-  return r.rows;
+  return r.rows.map((m) => ({
+    id: m.id,
+    name: m.name,
+    sport: m.sport,
+    label: [competitionOf(m), isDoubles(m.sport, m.config) ? "Doubles" : "", stageLabel(m.stage)].filter(Boolean).join(" · "),
+  }));
 }
 
 // ---------- login (with limits on failed attempts) ----------

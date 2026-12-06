@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Scorer page: shows which game the match is (sport, category, doubles, round)
+
+- **What:** `server.js` `listMatchesFor` (login + `/api/my-matches`) now also sends `label`, e.g.
+  "Badminton (Boys) · Doubles · Final" (same words as the student pages). `public/scorer.html`: the match list
+  shows "label: match name", and a yellow line above the match name shows the label. No migration.
+- **Why:** user: the scorer had no idea which game they were adding a score to.
+- **Checked:** `node test.js` all passed (includes scorer page tests); `npm run test:integration` all passed on the
+  throwaway test DB. NOT tested: on a real phone / in a browser (look and long names in the list).
+- **Undo:** `git revert` this commit (no database change).
+
+---
+
 ## 2026-12-06 - DEPLOYED: visitor counting (admin "Watching now" + Cloudflare Web Analytics), up to af5337e
 
 - **What:** done by hand on the server (DEPLOY.md section B without migrate: no new migration): backup, `git pull`
