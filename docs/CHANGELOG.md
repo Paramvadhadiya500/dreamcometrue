@@ -9,6 +9,21 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-06 - Scorer page: phone + laptop layout, "last entry" line, Log out in a menu
+
+- **What:** `public/scorer.html` only (no server or database change).
+  Top bar that stays on screen: connection, the last entry ("✓ Counted: +3 for CSE", "⏳ Sending", "⏳ Saved on
+  phone, will send", "✗ NOT counted"), and on a phone a small score once the big score has scrolled away.
+  Log out and "Logged in as" moved behind a ☰ menu button next to the match list (bigger list, 18 px).
+  One centred column up to 560 px; from 900 px (laptop) score/status on the left (stays in view), buttons on the right.
+  Every button at least 48 px tall. New tests: `test-scorer-page.js` 4b, `e2e/scorer-layout.spec.js` (360 px + 1366 px).
+- **Why:** user: make the scorer page easier, for phones and laptops (some scorers use a laptop).
+- **Checked:** `node test.js` all passed; full Playwright suite 120 passed (incl. every sport's scorer test at 360 px);
+  screenshots at 360 px and 1366 px looked right. NOT tested: a real phone (iPhone Safari / Android Chrome), tablets.
+- **Undo:** `git revert` this commit.
+
+---
+
 ## 2026-12-06 - Scorer page: shows which game the match is (sport, category, doubles, round)
 
 - **What:** `server.js` `listMatchesFor` (login + `/api/my-matches`) now also sends `label`, e.g.

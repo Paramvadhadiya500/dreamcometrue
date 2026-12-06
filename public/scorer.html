@@ -134,6 +134,34 @@
   #twPull { font-size: 20px; }
   /* START MATCH (optional): before the first entry, every sport except cricket (toss) and football (KICK-OFF) */
   #startBtn { width: 92%; background: #cfc; font-weight: bold; }
+
+  /* ---- layout for phone AND laptop (2026-12-06) ---- */
+  /* every button easy to hit with a finger (48 px is the usual minimum) */
+  button { min-height: 48px; }
+  /* the match list: big enough to read and tap, 18 px so a phone does not zoom in */
+  #topRow { display: flex; gap: 8px; align-items: center; }
+  #topRow #match { flex: 1; min-width: 0; font-size: 18px; min-height: 48px; padding: 6px; }
+  #topRow #menuBtn { width: auto; margin: 0; font-size: 18px; padding: 8px 14px; }
+  #menuBox { margin: 8px 0; padding: 8px 10px; background: #eee; border-radius: 6px; overflow-wrap: anywhere; }
+  #menuBox button { width: auto; font-size: 16px; padding: 10px 16px; margin: 6px 0 0; background: #fdd; }
+  /* the bar at the top stays on screen while scrolling: connection, last entry, and (phone) the score */
+  #topBar { position: sticky; top: 0; z-index: 10; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,0.15); }
+  #lastEntry { padding: 6px 10px; font-size: 16px; font-weight: bold; overflow-wrap: anywhere; }
+  #lastEntry:empty { display: none; }
+  #lastEntry.sent { background: #dcfce7; color: #14532d; }
+  #lastEntry.waiting { background: #fef3c7; color: #713f12; }
+  #lastEntry.rejected { background: #c33; color: #fff; }
+  #mini { display: none; padding: 6px 10px; font-size: 18px; font-weight: bold; background: #f3f4f6; overflow-wrap: anywhere; }
+  #mini.show { display: block; }
+  /* one column, never wider than 560 px (tablet, laptop window) */
+  #cols { max-width: 560px; margin: 0 auto; }
+  /* laptop: score and status on the left (stays in view), buttons on the right; no small score bar needed */
+  @media (min-width: 900px) {
+    #cols { max-width: 1100px; display: flex; gap: 24px; align-items: flex-start; }
+    #cols > .box { flex: 0 0 380px; position: sticky; top: 84px; max-height: calc(100vh - 90px); overflow-y: auto; box-sizing: border-box; }
+    #controlsCol { flex: 1; min-width: 0; max-width: 640px; }
+    #mini.show { display: none; }
+  }
   #fbFixList button { font-size: 16px; padding: 10px; margin: 4px 0; width: 100%; background: #fdd; text-align: left; overflow-wrap: anywhere; }
 </style>
 
@@ -146,11 +174,21 @@
 </div>
 
 <div id="app" style="display:none">
-  <div id="conn" class="bad">Connecting...</div>
+  <div id="topBar">
+    <div id="conn" class="bad">Connecting...</div>
+    <div id="mini"></div>
+    <div id="lastEntry"></div>
+  </div>
+  <div id="cols">
   <div class="box">
-    <small id="who"></small>
-    <button onclick="logoutClicked()" style="width:auto; font-size:14px; padding:4px 10px">Log out</button><br>
-    <select id="match"></select>
+    <div id="topRow">
+      <select id="match" aria-label="Match"></select>
+      <button id="menuBtn" onclick="toggleMenu()" aria-label="Menu">&#9776;</button>
+    </div>
+    <div id="menuBox" style="display:none">
+      Logged in as <span id="who"></span><br>
+      <button onclick="logoutClicked()">Log out</button>
+    </div>
 
     <div id="game"></div>
     <h2 id="name"></h2>
@@ -227,6 +265,7 @@
       <div id="crOver" class="over"></div>
     </div>
 
+    <div id="scoreEnd"></div>
     <p id="status"></p>
     <p id="pending"></p>
     <div id="storageWarn" class="alarm" style="display:none">This phone cannot save entries (private mode or storage blocked). Do NOT reload or close this page until all entries are sent.</div>
@@ -246,6 +285,7 @@
     <p id="err" class="err"></p>
   </div>
 
+  <div id="controlsCol">
   <div id="plBox" style="display:none">
     <button id="plToggle" class="small" onclick="plToggle()">Team players</button>
     <div id="plForm" style="display:none">
@@ -532,6 +572,8 @@
   <div id="undoRow" style="display:none">
     <button id="undo" onclick="act('undo')">UNDO last action</button>
   </div>
+  </div><!-- controlsCol -->
+  </div><!-- cols -->
 </div>
 
 <script src="/socket.io/socket.io.js"></script>
@@ -636,9 +678,15 @@
   // ---------- queue (logic in public/queue.js) ----------
   function newId() { return Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10); }
 
+  // the last entry this phone made, shown in the top bar: waiting -> sent (counted) or rejected (NOT counted).
+  // In memory only: after a reload the "waiting" line below still says what is not sent yet.
+  let lastEntry = null;      // { id, matchId, text, state: "waiting" | "sent" | "rejected" }
+
   function act(type, team, value, data) {
     if (!sel.value || !session) return;
-    const r = q.add({ id: newId(), matchId: sel.value, type, team, value, data }, session.username);
+    const id = newId();
+    const r = q.add({ id, matchId: sel.value, type, team, value, data }, session.username);
+    if (r.ok) lastEntry = { id, matchId: sel.value, text: lastEntryText({ matchId: sel.value, type, team, value, data }), state: "waiting" };
     $("err").textContent = r.ok ? "" : "Not sent: 500 entries are already waiting. Wait for the network.";
     render();
     if (r.ok) flush();
@@ -1775,6 +1823,7 @@
     socket.timeout(5000).emit("score:action", q.payload(item), (err, res) => {
       sending = false;
       const r = q.result(item, err ? null : res);      // same entry, same id, until the server clearly answers
+      if (lastEntry && lastEntry.id === item.id && (r.action === "sent" || r.action === "rejected")) lastEntry.state = r.action;
       if (r.action === "retry") {
         nextTryAt = Date.now() + r.delay;
         retryTimer = setTimeout(() => { retryTimer = null; flush(true); }, r.delay);
@@ -1787,7 +1836,7 @@
   }
 
   // ---------- the boxes: rejected, stuck, other scorer's entries ----------
-  function entryText(x) {
+  function entryText(x, noMatchName) {
     const m = ((session && session.matches) || []).find((mm) => mm.id === x.matchId);
     let t;
     try {
@@ -1831,8 +1880,55 @@
       else if (x.type === "toss" && x.data) t = "Toss: team " + x.data.winner + " won, chose to " + x.data.choice;
       else t = String(x.type);
     } catch (e) { t = String(x.type); }
-    return (m ? m.name + ": " : "") + t;
+    return (m && !noMatchName ? m.name + ": " : "") + t;
   }
+
+  // the entry in the top bar: no match name (the match is on screen), real team names instead of "team A"
+  function lastEntryText(x) {
+    let t = entryText(x, true);
+    const s = lastState && lastState.matchId === x.matchId ? lastState : null;
+    if (s) t = t.replace(/\b[Tt]eam ([AB])\b/g, (_, k) => teamName(s, k));
+    return t;
+  }
+
+  function showLastEntry() {
+    const le = $("lastEntry");
+    if (!lastEntry || lastEntry.matchId !== sel.value) { le.textContent = ""; le.className = ""; return; }
+    const online = socket && socket.connected;
+    if (lastEntry.state === "sent") le.textContent = "\u2713 Counted: " + lastEntry.text;
+    else if (lastEntry.state === "rejected") le.textContent = "\u2717 NOT counted: " + lastEntry.text + " (see the red box)";
+    else le.textContent = (online ? "\u23F3 Sending: " : "\u23F3 Saved on phone, will send: ") + lastEntry.text;
+    le.className = lastEntry.state;
+  }
+
+  // the small score in the top bar: phone only, when the big score has scrolled away
+  const MINI_IDS = { basketball: "bb", kabaddi: "kb", football: "fb", handball: "hb", frisbee: "fr", tug_of_war: "tw" };
+  function updateMini(s) {
+    const a = shortName(teamName(s, "A")), b = shortName(teamName(s, "B"));
+    let t = "";
+    if (s.stream === true) t = "";
+    else if (s.sport === "cricket") t = $("crBig").textContent;
+    else if (["table_tennis", "volleyball", "badminton"].includes(s.sport)) {
+      t = a + " " + $("gA").textContent + " : " + $("gB").textContent + " " + b + " (" + $("ttUnit").textContent + ") \u00b7 points " +
+        $("pA").textContent + "-" + $("pB").textContent;
+    } else {
+      const k = MINI_IDS[s.sport] || "s";
+      t = a + " " + $(k + "A").textContent + " : " + $(k + "B").textContent + " " + b;
+    }
+    $("mini").textContent = t;
+  }
+  let scoreOffScreen = false;
+  function showMini() { $("mini").className = scoreOffScreen && $("mini").textContent ? "show" : ""; }
+  // watches a mark just under the big score; old browsers without it simply never show the small score
+  if (typeof IntersectionObserver === "function") {
+    new IntersectionObserver((list) => {
+      for (const e of list) scoreOffScreen = !e.isIntersecting && e.boundingClientRect.top < 0;
+      showMini();
+    }, { rootMargin: "-90px 0px 0px 0px" }).observe($("scoreEnd"));
+  }
+
+  // the menu button: who is logged in + Log out (kept away from the match list so it is not tapped by mistake)
+  function toggleMenu() { $("menuBox").style.display = $("menuBox").style.display === "none" ? "block" : "none"; }
 
   function ackRejected() { q.ackRejected(); render(); }
 
@@ -1841,6 +1937,7 @@
     if (!h) return;
     if (!confirm("Skip this entry: " + entryText(h) + "?\nIt will NOT be counted. It stays in the 'not counted' list so you can enter it again.")) return;
     q.skipHead(session.username);
+    if (lastEntry && lastEntry.id === h.id) lastEntry.state = "rejected";
     render();
     flush(true);
   }
@@ -2088,6 +2185,7 @@
     const s = q.status(session.username);
     $("conn").className = online ? "ok" : "bad";
     $("conn").textContent = online ? "Connected" : "OFFLINE - entries are saved on this phone";
+    showLastEntry();
 
     // how many entries wait, and for how long
     const p = $("pending");
@@ -2387,6 +2485,8 @@
     $("status").textContent = isStream ? "LIVE STREAM ONLY: no scoring" : statusText(s);
     updateStartUI();
     plUpdateUI();                                              // team names on the labels; folds once the match has started
+    updateMini(s);                                             // the small score in the top bar (phone, scrolled down)
+    showMini();
   }
 
   // ---------- team players (names only; the server checks the list again in players.js) ----------
@@ -2615,6 +2715,9 @@
     $("crLast").textContent = "";
     $("name").textContent = "Loading...";
     showGame();
+    $("mini").textContent = "";                // the small score of the old match must not stay
+    showMini();
+    showLastEntry();
     join();
   };
 

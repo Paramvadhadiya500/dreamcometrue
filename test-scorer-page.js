@@ -153,6 +153,42 @@ module.exports = async function runScorerPageTests() {
   ok("offline: entries wait; 30 s and 2 min texts; reconnect sends all");
 }
 
+// ---- 4b. top bar: the last entry (sending -> counted / NOT counted), team names, small score, menu ----
+{
+  const basketball = require("./engines/basketball");
+  const { effectivePoints } = require("./engine");
+  const st = (events) => ({ matchId: "m1", name: "Match 1", sport: "basketball", teamA: "CSE", teamB: "ECE",
+    ...basketball.compute(effectivePoints(events), { config: { quarterMinutes: 7, overtimeMinutes: 5 } }), version: 1 });
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  assert.strictEqual(w.el("lastEntry").textContent, "", "nothing entered yet: no line");
+  w.ctx.showState(st([]));
+  w.ctx.act("point", "A", 3);
+  assert.strictEqual(w.el("lastEntry").textContent, "⏳ Sending: +3 for CSE", "real team name, no match name");
+  assert.strictEqual(w.el("lastEntry").className, "waiting");
+  w.ack({ ok: true });
+  assert.strictEqual(w.el("lastEntry").textContent, "✓ Counted: +3 for CSE");
+  assert.strictEqual(w.el("lastEntry").className, "sent");
+  w.ctx.act("point", "B", 2);
+  w.ack({ ok: false, error: "match already finished" });
+  assert.strictEqual(w.el("lastEntry").textContent, "✗ NOT counted: +2 for ECE (see the red box)");
+  assert.strictEqual(w.el("lastEntry").className, "rejected");
+  w.disconnect();
+  w.ctx.act("undo");
+  assert.strictEqual(w.el("lastEntry").textContent, "⏳ Saved on phone, will send: UNDO", "offline wording");
+  // the small score is filled in (shown only when the big score has scrolled away; no IntersectionObserver here)
+  w.ctx.showState(st([{ type: "point", team: "A", value: 3 }]));
+  assert.strictEqual(w.el("mini").textContent, "CSE 3 : 0 ECE");
+  assert.strictEqual(w.el("mini").className, "", "not shown while the big score is on screen");
+  // the menu: Log out is behind the menu button
+  w.el("menuBox").style.display = "none";            // as in the page: closed at the start
+  w.ctx.toggleMenu();
+  assert.strictEqual(w.el("menuBox").style.display, "block");
+  w.ctx.toggleMenu();
+  assert.strictEqual(w.el("menuBox").style.display, "none");
+  ok("top bar: last entry sending / counted / NOT counted / offline, team names, small score, menu");
+}
+
 // ---- 5. reload: a new page on the same storage keeps waiting and rejected entries ----
 {
   const w = makeWorld({ preset: { "scorer-session": session } });
