@@ -21,7 +21,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Checked:** `node test.js` all passed. NOT checked: Playwright E2E (`e2e/smoke.spec.js` looks for a
   "Sports Live" heading, which the home page no longer has since the redesign; this change did not touch
   headings), a real phone, Google results (takes days, needs a deploy).
-- **Undo:** `git revert` of this commit.
+- **Undo:** `git revert 2701c57`.
 
 ---
 
