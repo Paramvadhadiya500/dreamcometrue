@@ -9,6 +9,22 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-07 - Home page <-> match page: smooth fade instead of a blink (option A)
+
+- **What:** `public/css/base.css`: `@view-transition { navigation: auto; }` inside
+  `@media (prefers-reduced-motion: no-preference)`. Both student pages load base.css, so opening a match from the
+  home page (and Back) cross-fades instead of a white blink. Chrome / Android and Safari 18.2+; other browsers
+  ignore the rule (same as before). Phones set to "reduce motion": no fade. Sport pages unchanged (no page change).
+  Option B (match page draws the home card's score at once) NOT done: user decides after trying A on a phone.
+- **Why:** user 2026-12-07: home -> sport page is instant, but home -> match page "looks like a refresh, strange".
+  Cause: match.html is a separate page (new page load + new live connection + "Loading..." until the first score).
+- **Checked:** `node test.js` all passed. Chromium (Playwright) reads the rule (`CSSViewTransitionRule` supported,
+  rule found in base.css). Braces of base.css balanced. NOT checked: the fade itself on a real phone, Safari / iPhone,
+  Playwright E2E suite.
+- **Undo:** delete that `@media` block from base.css (not committed yet).
+
+---
+
 ## 2026-12-07 - Sport page: "Tap for live score" link on match cards, simpler LIVE, badge CSS fix
 
 - **What:** `public/js/home.js` (card()) + `public/css/home.css` (.go): a LIVE match card now ends with blue text on

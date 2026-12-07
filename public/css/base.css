@@ -154,6 +154,15 @@ body { font-family: var(--font); margin: 0; }
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
+/* Smooth change between the home page and a match page (user 2026-12-07: the match page "blinked" when it opened).
+   A real page change (index.html <-> match.html, also Back) fades from the old page to the new one instead of a
+   white blink. Both pages must have this rule: both load this file. Chrome / Android and Safari 18.2+ do it;
+   older browsers ignore it and change page as before. Not for "reduce motion" phones (they change at once).
+   The sport pages need nothing: they are inside index.html (no page change). */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+}
+
 /* The phone is set to "reduce motion": animations and transitions end at once.
    0.01ms instead of none, so code that waits for "animation ended" still gets that event.
    (No animation exists yet; the score flash in a later phase will follow this rule.) */
