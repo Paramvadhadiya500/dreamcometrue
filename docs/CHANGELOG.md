@@ -9,6 +9,32 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-07 - Sport page: "Tap for live score" link on match cards, simpler LIVE, badge CSS fix
+
+- **What:** `public/js/home.js` (card()) + `public/css/home.css` (.go): a LIVE match card now ends with blue text on
+  the right "Tap for live score ›" (Valorant / BGMI: "Tap to watch live ›"); a FINISHED card: "See full score card ›".
+  Text only, no background (user tried a full-width strip, then a pill: both "looked strange"). Coming matches keep
+  the small grey arrow. The link is inside the card's link, so the whole card still opens the match page.
+  On a match card LIVE is now red text with a red dot, no red box (the small LIVE on a sport card keeps its box).
+  On a match card ONLY LIVE is red: the live detail line ("2nd half", "Need 9 from 68 balls", every sport) is now
+  navy (`--brand-text`: navy in light mode, light blue in dark mode), it was red.
+  No ground name (pin + "Main ground") on match cards any more (user: everyone knows it); the match page still shows
+  it. Removed from card(), CARD_FIELDS (home-logic.js), the unused "pin" icon and the .venue CSS; test.js checks
+  that a ground change does not redraw a card.
+  Scores stay on the cards; refresh stays every 15 s; no "updated ... ago".
+  Bug fix: an extra `}` in home.css (since d3ca76b, 2026-12-02, so also on the live site) made browsers skip the
+  `.badge` rule: LIVE / STARTING SOON / FINISHED badges had no round shape, no padding and no dot. Removed.
+  `e2e/home-states.spec.js`: new test for the three kinds of card.
+- **Why:** user 2026-12-07: most students never knew a card opens the match page, where the score is instant (the
+  sport page can be up to ~20 s behind: 15 s refresh +-20 % plus the server's 3 s cache). User wants a simple card.
+- **Checked:** `node test.js` all passed. Playwright, 15 home/match/theme spec files: 74 passed (the new test fails
+  on the old code: no link). Braces of all 4 CSS files counted (balanced). Screenshots (360 px) light + dark: live,
+  starting soon, finished cards and the home sport cards look right.
+  NOT checked: the full E2E suite (scorer specs not run), a real phone, Firefox / Safari.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-07 - Scorer page: buttons wait for the server after an END that may finish the match (CI e2e fix)
 
 - **What:** `public/scorer.html`:

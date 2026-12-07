@@ -27,7 +27,7 @@
   // test.js checks that card() reads no other field: a field missing here would mean a card that
   // never updates when that field changes.
   var CARD_FIELDS = ["status", "competition", "formatLabel", "stage", "stageLabel", "startTime", "hasTeams", "teamA", "teamB",
-                     "name", "venue", "headline", "scoreA", "scoreB", "detail", "winner", "resultText"];
+                     "name", "headline", "scoreA", "scoreB", "detail", "winner", "resultText"];
 
   // One string for "what this card shows". Same string as last time = the card on screen is still right:
   // the page keeps the same element (keyboard focus and screen-reader position stay). Different = rebuild.

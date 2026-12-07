@@ -128,7 +128,6 @@ a.sport.haslive { border-color: var(--live-soft); }          /* a faint red line
   .sbox { width: 68px; height: 68px; border-radius: 19px; }
   .sicon { width: 44px; height: 44px; }
 }
-}
 
 /* ---------- badges ---------- */
 .badge { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700;
@@ -137,6 +136,10 @@ a.sport.haslive { border-color: var(--live-soft); }          /* a faint red line
 .badge.live::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: #fff; }
 .badge.soon { background: var(--note-bg); color: var(--note); }
 .badge.done { background: var(--done-grey-bg); color: var(--text-muted); }
+/* on a match card LIVE is only red text with a red dot, no red box (user 2026-12-07: simpler card);
+   the small LIVE on a sport card (home page) keeps its red box */
+a.card .badge.live { background: none; color: var(--live); padding-right: 0; }
+a.card .badge.live::before { width: 7px; height: 7px; background: var(--live); }
 
 /* ---------- sport view: section headings ---------- */
 h2.day { font-size: 17px; font-weight: 600; margin: 20px 4px 0; color: var(--heading-muted); }
@@ -160,17 +163,24 @@ a.card { display: block; background: var(--surface); border-radius: 16px; paddin
 /* a coming match: "CSE vs IT" on one line */
 .teams { font-weight: 700; font-size: 19px; overflow-wrap: anywhere; margin-top: 2px; }
 .teams .vs { font-weight: 500; font-size: 14px; color: var(--text-muted); }
-/* the moment: red while live ("Need 9 from 68 balls · 0.4 ov"), grey when finished ("1.0 ov") */
+/* the moment: navy while live ("2nd half", "Need 9 from 68 balls"), grey when finished. On a match card only LIVE
+   is red (user 2026-12-07); --brand-text is navy in light mode and a light blue in dark mode */
 .detail { margin-top: 6px; font-size: 15px; color: var(--text-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-a.card.live .detail { color: var(--live); }
+a.card.live .detail { color: var(--brand-text); }
 .result { margin-top: 4px; font-weight: 600; font-size: 15px; color: var(--result); }
-.venue { display: flex; align-items: center; gap: 5px; margin-top: 8px; font-size: 14px; color: var(--text-muted); }
-.venue .ico { width: 16px; height: 16px; }
 /* time box of a coming match: "Today / 7:57 PM" */
 .when { flex: none; display: flex; flex-direction: column; align-items: center; padding: 8px 14px; border-radius: 12px;
         background: var(--upcoming-bg); color: var(--accent); font-size: 14px; font-weight: 600; line-height: 1.35; }
 .when .clock { font-size: 16px; font-weight: 700; }
 .chev { width: 18px; height: 18px; color: var(--text-faded); }
+/* "Tap for live score ›" at the foot of a live card (user 2026-12-07: students did not know a card opens the
+   match page). Only blue TEXT on the right, no background (user: a filled strip / pill looked strange in the card);
+   a finished card says "See full score card ›" the same way. */
+.go { display: flex; align-items: center; justify-content: flex-end; gap: 3px; margin-top: 8px;
+      font-size: 14px; font-weight: 700; color: var(--brand-text); }
+.go .goarrow { width: 16px; height: 16px; stroke-width: 2.4; transition: transform 0.15s; }
+a.card:hover .go .goarrow { transform: translateX(3px); }
+a.card:active .go { opacity: 0.7; }
 
 /* ---------- points table ---------- */
 table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); }

@@ -1590,7 +1590,8 @@ const { createQueue } = require("./public/queue");
     assert.notStrictEqual(cardSignature(changed), cardSignature(m), "a change of " + f + " must change the signature");
   }
   assert.strictEqual(cardSignature({ ...m, sport: "kabaddi" }), cardSignature(m), "a field the card does not show does not matter");
-  assert.strictEqual(cardSignature({ ...m, venue: undefined }), cardSignature({ ...m, venue: null }), "missing and null are the same");
+  assert.strictEqual(cardSignature({ ...m, venue: "Ground 2" }), cardSignature(m), "the ground is not on the card (user 2026-12-07)");
+  assert.strictEqual(cardSignature({ ...m, detail: undefined }), cardSignature({ ...m, detail: null }), "missing and null are the same");
   // no mix-up between fields: ["a b", ""] must differ from ["a", "b"] (JSON keeps them apart; a plain join would not)
   assert.notStrictEqual(cardSignature({ ...m, teamA: "A B", teamB: "" }), cardSignature({ ...m, teamA: "A", teamB: "B" }));
 

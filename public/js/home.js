@@ -19,7 +19,6 @@ function el(tag, text, cls) {
 // ---------- icons (inline SVG: nothing to download; drawn with lines in the text color) ----------
 const ICONS = {
   other: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3M16 6h3v1a3 3 0 0 1-3 3M12 13v4M8.5 20.5h7M10 17h4v3.5h-4z"/>',
-  pin: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10" r="2.3"/>',
   chevron: '<path d="M9 5l7 7-7 7"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
 };
@@ -148,11 +147,7 @@ function card(m) {
   const detail = m.detail || (playing && !m.scoreA && !m.scoreB ? m.headline : "");
   if (playing && detail) main.appendChild(el("div", detail, "detail"));
   if (m.status === "finished" && m.resultText) main.appendChild(el("div", m.resultText, "result"));
-  if (m.venue) {
-    const v = el("div", undefined, "venue");
-    v.append(icon("pin"), el("span", m.venue));
-    main.appendChild(v);
-  }
+  // no ground name on the card (user 2026-12-07: everyone knows where the games are; the match page still shows it)
   body.appendChild(main);
 
   if (m.status === "upcoming" || m.status === "soon") {
@@ -162,6 +157,18 @@ function card(m) {
       when.title = fmtTime(m.startTime);
     } else when.append(el("span", "Time"), el("span", "TBA", "clock"));
     body.appendChild(when);
+  }
+  // User 2026-12-07: many students never knew a card opens the match page (the score there is instant; here it can
+  // be ~20 s old). A live card ends with a clear blue strip, a finished one with a quieter link; a coming match
+  // keeps its small arrow. Valorant / BGMI (no score, only a YouTube link) say "watch" instead.
+  const cta = m.status === "live" ? (!m.scoreA && !m.scoreB && m.headline ? "Tap to watch live" : "Tap for live score")
+            : m.status === "finished" ? "See full score card" : "";
+  if (cta) {
+    a.appendChild(body);
+    const go = el("div", undefined, "go " + m.status);
+    go.append(el("span", cta), icon("chevron", "goarrow"));
+    a.appendChild(go);
+    return a;
   }
   body.appendChild(icon("chevron", "chev"));
   a.appendChild(body);
