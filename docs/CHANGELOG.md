@@ -20,7 +20,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   home-tabs, home-updates, home-polling, theme, match-board: 39 passed, 1 failed once (home-tabs.spec.js:15, the
   Back test) and then passed 5 + 20 times in a row: a timing flake, not this change. NOT checked: a real phone,
   Safari / iPhone, the full E2E suite.
-- **Undo:** remove the two lines (not committed yet).
+- **Undo:** `git revert 916f5d5`.
 
 ---
 
