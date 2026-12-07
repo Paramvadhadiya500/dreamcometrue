@@ -9,6 +9,27 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-07 - Scorer page: buttons wait for the server after an END that may finish the match (CI e2e fix)
+
+- **What:** `public/scorer.html`:
+  basketball after END QUARTER 4 / END OVERTIME and kabaddi after END HALF 2 (or Finish) still waiting on the phone:
+  the scoring buttons are replaced by "Waiting for the server: does the match end?" until the answer comes (UNDO
+  stays). Football: UNDO of a PENALTY closes its form; its Cancel only cancels a penalty that is really waiting.
+  Kabaddi "Players on court" +1 / -1 grey at 7 / 1. Cricket "End innings" grey before the first ball of the innings.
+  `e2e/scorer-all-buttons.spec.js`: really different taps each run (the old seed lost precision: every run had the
+  same taps), always fills text boxes, new option SLOW_NET=400 (every network answer 400 ms late).
+  `test-scorer-page.js`: tests 4d / 4e and checks for the court and End innings buttons.
+- **Why:** GitHub CI e2e failed on b77c891: "all buttons: basketball on a laptop" tapped +2 right after END QUARTER 4,
+  before the server's "match finished" arrived (slower machine) -> "match already finished", NOT counted. A scorer on
+  weak mobile internet could hit the same. The slow-network runs then found the football, court and cricket cases.
+- **Checked:** `node test.js` all passed (the basketball test fails if the fix is switched off); full Playwright
+  suite 148 passed; `SLOW_NET=400` tap test 28 passed. NOT tested: a real phone; GitHub CI runs after the push.
+  Known limit: with taps every 0.12 s on a slow network right after an UNDO, the server can still refuse an entry
+  (the score stays right; the scorer sees the red box). A person does not tap that fast.
+- **Undo:** `git revert` this commit (page and tests only, no server or database change).
+
+---
+
 ## 2026-12-07 - Scorer page: buttons that the server would refuse are grey; test that taps every button
 
 - **What:** new `e2e/scorer-all-buttons.spec.js`: for all 14 sport kinds (table tennis, badminton singles + doubles,

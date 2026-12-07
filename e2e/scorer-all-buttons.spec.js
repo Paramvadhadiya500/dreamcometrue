@@ -38,11 +38,20 @@ for (const [key, config] of SPORTS) for (const [size, width, height] of SIZES) {
   test("all buttons: " + key + " on a " + size, async ({ page }) => {
     test.setTimeout(120000);
     await page.setViewportSize({ width, height });
+    // SLOW_NET=400: every network answer comes 400 ms late (weak mobile signal, or a slow GitHub machine), so taps
+    // happen while entries still wait on the phone. Laptop (PowerShell): $env:SLOW_NET=400; npx playwright test e2e/scorer-all-buttons.spec.js
+    if (process.env.SLOW_NET) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send("Network.enable");
+      await cdp.send("Network.emulateNetworkConditions",
+        { offline: false, latency: Number(process.env.SLOW_NET), downloadThroughput: -1, uploadThroughput: -1 });
+    }
     const sport = key.replace(/_(doubles|knockout)$/, "");
     const pool = openDb();
     const id = ("e2e-all-" + key.replace(/_/g, "") + "-" + size + "-" + RUN).slice(0, 40);   // ids: a-z 0-9 - only
     const problems = [];
-    const rand = rng([...id].reduce((a, c) => a * 31 + c.charCodeAt(0), 7));
+    // a 32-bit hash of the id (a plain "a * 31 + c" lost its precision on long ids: every run got the same taps)
+    const rand = rng([...id].reduce((a, c) => (Math.imul(a, 31) + c.charCodeAt(0)) | 0, 7));
     page.on("pageerror", (e) => problems.push("JS error: " + e.message));
     page.on("console", (m) => { if (m.type() === "error") problems.push("console error: " + m.text()); });
     page.on("dialog", (d) => (rand() < 0.2 ? d.dismiss() : d.accept()));
@@ -74,7 +83,7 @@ for (const [key, config] of SPORTS) for (const [size, width, height] of SIZES) {
         const b = buttons[Math.floor(rand() * buttons.length)];
         // some forms need text first (football / handball shirt number, kabaddi "Other break")
         for (const input of await page.locator("#app input:visible").all()) {
-          if ((await input.inputValue()) === "" && rand() < 0.7) {
+          if ((await input.inputValue()) === "") {          // (empty text is refused by the page itself, on purpose)
             const ph = (await input.getAttribute("placeholder")) || "";
             await input.fill(/shirt|number|no\./i.test(ph) || (await input.getAttribute("inputmode")) === "numeric" ? String(1 + Math.floor(rand() * 20)) : "Water break");
           }

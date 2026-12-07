@@ -200,6 +200,10 @@ module.exports = async function runScorerPageTests() {
   // after the toss the big line shows only the batting team ("ECE 0/0"): the match name heading shows again
   w.ctx.showState(cr([{ type: "toss", data: { winner: "B", choice: "bat" } }], true, 4));
   assert.strictEqual(w.el("name").style.display, "");
+  // "End innings" is grey before the first ball (the server refuses it then), usable after one
+  assert.strictEqual(w.el("crEndInn").disabled, true);
+  w.ctx.showState(cr([{ type: "toss", data: { winner: "B", choice: "bat" } }, { type: "ball", data: { runs: 1, extra: null, wicket: null } }], true, 5));
+  assert.strictEqual(w.el("crEndInn").disabled, false);
   // the menu: Log out is behind the menu button
   w.el("menuBox").style.display = "none";            // as in the page: closed at the start
   w.ctx.toggleMenu();
@@ -247,6 +251,79 @@ module.exports = async function runScorerPageTests() {
   w.ctx.showState(old);
   assert.strictEqual(w.el("undo").disabled, false);
   ok("UNDO grey with nothing to undo (waiting entries counted); corrections not bigger than the score");
+}
+
+// ---- 4d. END that may finish the match is waiting: the buttons wait for the server (found by scorer-all-buttons on CI:
+//      +2 tapped right after END QUARTER 4, before the server's "finished" arrived -> "match already finished") ----
+{
+  const basketball = require("./engines/basketball");
+  const kabaddi = require("./engines/kabaddi");
+  const { effectivePoints } = require("./engine");
+  let version = 0;
+  const bb = (events) => ({ matchId: "m1", name: "Match 1", sport: "basketball", teamA: "CSE", teamB: "ECE",
+    ...basketball.compute(effectivePoints(events), { config: { quarterMinutes: 7, overtimeMinutes: 5 } }), started: true, version: ++version });
+  const P = (t, v) => ({ type: "point", team: t, value: v });
+  const END = (n) => ({ type: "end_period", data: { period: n } });
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(bb([P("A", 2), END(1), END(2)]));
+  w.ctx.endPeriod();                                            // END QUARTER 3: the match goes on, no waiting
+  assert.deepStrictEqual([w.el("bbPlay").style.display, w.el("bbWait").style.display], ["block", "none"], "quarter 3: buttons stay");
+  w.ack({ ok: true });
+  w.ctx.showState(bb([P("A", 2), END(1), END(2), END(3)]));
+  w.ctx.endPeriod();                                            // END QUARTER 4 with A ahead: only the server says "finished"
+  assert.deepStrictEqual([w.el("bbPlay").style.display, w.el("bbWait").style.display], ["none", "block"], "quarter 4 waiting: buttons wait");
+  assert.ok(w.el("bbWait").textContent.startsWith("Waiting for the server"));
+  w.ack({ ok: true });
+  w.ctx.showState({ ...bb([P("A", 2), END(1), END(2), END(3), END(4)]), status: "finished" });
+  assert.strictEqual(w.el("bbWait").style.display, "none");
+  w.ctx.showState(bb([P("A", 2), END(1), END(2), END(3)]));     // UNDO: back in quarter 4, buttons back
+  assert.deepStrictEqual([w.el("bbPlay").style.display, w.el("bbWait").style.display], ["block", "none"]);
+
+  // kabaddi: END HALF 2 waiting -> the raid form waits (tie-break or the end?)
+  const kb = (events) => ({ matchId: "m1", name: "Match 1", sport: "kabaddi", teamA: "CSE", teamB: "ECE",
+    ...kabaddi.compute(effectivePoints(events), { config: { halfMinutes: 15, knockout: true } }), started: true, version: ++version });
+  w.ctx.showState(kb([END(1)]));
+  assert.deepStrictEqual([w.el("kbPlay").style.display, w.el("kbWait").style.display], ["block", "none"]);
+  w.ctx.endHalf();
+  assert.deepStrictEqual([w.el("kbPlay").style.display, w.el("kbTie").style.display, w.el("kbWait").style.display], ["none", "none", "block"]);
+  w.ack({ ok: true });
+  w.ctx.showState(kb([END(1), END(2)]));                        // level knockout: the tie-break box comes
+  assert.deepStrictEqual([w.el("kbPlay").style.display, w.el("kbTie").style.display, w.el("kbWait").style.display], ["none", "block", "none"]);
+  ok("END that may finish the match: buttons wait for the server (basketball quarter 4, kabaddi half 2)");
+}
+
+// ---- 4e. football: PENALTY then UNDO -> the penalty form closes; its Cancel never sends a cancel for no penalty
+//      (found with a slow network: "Penalty cancelled (no penalty is waiting)") ----
+{
+  const football = require("./engines/football");
+  const { effectivePoints } = require("./engine");
+  let version = 0;
+  const fb = (events) => ({ matchId: "m1", name: "Match 1", sport: "football", teamA: "CSE", teamB: "ECE",
+    ...football.compute(effectivePoints(events), { config: { halfMinutes: 15, players: 6, knockout: false } }), started: true, version: ++version });
+  const KO = { type: "period_start", data: { period: 1 } };
+  const PEN = { type: "penalty_start", data: { team: "B" } };
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(fb([KO]));
+  w.ctx.fbOpen("penalty", "B");
+  assert.strictEqual(w.sent.at(-1).payload.type, "penalty_start");
+  w.ack({ ok: true });
+  w.ctx.showState(fb([KO, PEN]));
+  assert.strictEqual(w.el("fbFormCancel").textContent, "Cancel penalty (no kick)", "the penalty form is open");
+  w.ctx.act("undo");
+  w.ack({ ok: true });
+  w.ctx.showState(fb([KO, PEN, { type: "undo" }]));             // the server took the penalty back
+  w.ctx.fbCancel();                                             // a tap on the (old) Cancel: nothing to cancel
+  assert.strictEqual(w.sent.length, 0, "no 'Penalty cancelled' for a penalty that is gone");
+  // a real penalty: Cancel still sends the cancel
+  w.ctx.fbOpen("penalty", "A");
+  w.ack({ ok: true });
+  w.ctx.showState(fb([KO, PEN, { type: "undo" }, { type: "penalty_start", data: { team: "A" } }]));
+  w.ctx.fbCancel();
+  assert.strictEqual(JSON.stringify(w.sent.at(-1).payload.data), JSON.stringify({ cancel: true }));
+  w.ack({ ok: true });
+  ok("football: UNDO of a penalty closes its form; Cancel only cancels a real penalty");
 }
 
 // ---- 5. reload: a new page on the same storage keeps waiting and rejected entries ----
@@ -806,6 +883,8 @@ const blockedTest = (async () => {
     assert.deepStrictEqual([w2.el("kbMinusA").disabled, w2.el("kbMinusB").disabled], [true, true]);
     w2.ctx.showState(kbState([{ type: "point", team: "B", value: 1 }]));
     assert.deepStrictEqual([w2.el("kbMinusA").disabled, w2.el("kbMinusB").disabled], [true, false]);
+    // players on court: +1 grey at 7 (the start), -1 grey at 1
+    assert.deepStrictEqual([w2.el("kbCourtUpA").disabled, w2.el("kbCourtDownA").disabled], [true, false]);
   }
   // a raid started on another phone (or before a reload): the form picks the team up, nothing is sent
   w.ctx.showState(kbState([{ type: "raid_start", data: { team: "B" } }]));

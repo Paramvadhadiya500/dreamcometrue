@@ -10,7 +10,7 @@
   .grid button { width: 28%; font-size: 24px; padding: 18px 4px; margin: 4px 1%; }
   #undo { width: 92%; background: #fdd; }
   /* a button that cannot be used now (nothing to undo, not enough points to take away): clearly grey */
-  #undo:disabled, .bbRow.fix button:disabled, #kbMinusA:disabled, #kbMinusB:disabled { opacity: 0.4; }
+  #undo:disabled, #crEndInn:disabled, .bbRow.fix button:disabled, #kbFix button:disabled { opacity: 0.4; }
   #bbEnd { width: 92%; background: #fe9; }
   #bbControls .small { width: 45%; font-size: 15px; padding: 10px; }
   #bbFixBtn { width: 92%; }
@@ -100,6 +100,7 @@
   #fbControls #fbColor_yellow.on, #fbControls #fbColor_red.on { border: 4px solid #000; }
   #fbForm { border: 2px solid #888; border-radius: 6px; margin: 6px 2%; padding-bottom: 8px; }
   #fbSummary { font-size: 19px; font-weight: bold; min-height: 26px; padding: 8px 12px 0; }
+  #bbWait, #kbWait { background: #fd8; padding: 10px; font-weight: bold; text-align: center; margin: 6px 2%; }
   #fbBreakNow, #fbWait, #fbPenNow { background: #fd8; padding: 6px 10px; font-weight: bold; text-align: center; margin: 4px 0; }
   #fbNext { font-size: 22px; }
   #fbFix { border: 2px solid #c33; border-radius: 6px; margin: 6px 2%; padding: 6px; }
@@ -350,6 +351,8 @@
 
   <!-- basketball: the team name once above its row, the buttons show only the number (never cut off on a phone) -->
   <div id="bbControls" style="display:none">
+    <div id="bbWait" style="display:none"></div>
+    <div id="bbPlay">
     <div class="bbTeam teamA" id="bbNameA">Team A</div>
     <div class="bbRow teamA">
       <button id="bbA1" onclick="act('point','A',1)">+1</button><button id="bbA2" onclick="act('point','A',2)">+2</button><button id="bbA3" onclick="act('point','A',3)">+3</button>
@@ -378,10 +381,12 @@
       <button class="small names" id="bbFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button>
       <button class="small names" id="bbFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button>
     </div>
+    </div><!-- bbPlay -->
   </div>
 
   <!-- kabaddi: one raid = who raided, the raider safe or OUT, defenders out, bonus; then SAVE RAID -->
   <div id="kbControls" style="display:none">
+    <div id="kbWait" style="display:none"></div>
     <div id="kbTie" style="display:none">
       <div class="kbQ">Level after 2 halves. Who won the tie-break (5 raids each, then the golden raid)?</div>
       <div class="kbTwo"><button class="teamA" id="kbTieA" onclick="tieBreakWinner('A')">Team A</button><button class="teamB" id="kbTieB" onclick="tieBreakWinner('B')">Team B</button></div>
@@ -582,7 +587,7 @@
     <div id="runoutPick" class="picks" style="display:none"></div>
     <div id="crLast" class="hint"></div>
     <div>
-      <button class="small" onclick="endInnings()">End innings</button>
+      <button class="small" id="crEndInn" onclick="endInnings()">End innings</button>
       <button class="small" onclick="abandonMatch()">Abandon match</button>
     </div>
   </div>
@@ -738,7 +743,18 @@
     }
     return left > 0 || stack.some((t) => t !== "raid_start");
   }
-  function updateUndoUI() { $("undo").disabled = !undoAvailable(sel.value); }
+  function updateUndoUI() { $("undo").disabled = !undoAvailable(sel.value); updateCrEndUI(); }
+
+  // cricket "End innings": grey before the first ball of the innings (the server refuses it then), also counting
+  // balls still waiting on this phone
+  function updateCrEndUI() {
+    const s = lastState;
+    if (!s || s.sport !== "cricket" || !Array.isArray(s.innings) || s.matchId !== sel.value) return;
+    const so = s.superOver;
+    const ci = so && Array.isArray(so.innings) ? so.innings[so.inning - 1] : s.innings[s.inning - 1];
+    const ballWaiting = waitingItems(s.matchId).some((x) => x.type === "ball");
+    $("crEndInn").disabled = !!ci && ci.legalBalls === 0 && ci.runs === 0 && !ballWaiting;
+  }
 
   // ---------- START MATCH (optional; cricket has the toss, football KICK-OFF, handball THROW-OFF) ----------
   // Shown before anything counts (state.started false) and while nothing of this match waits on the phone,
@@ -830,9 +846,30 @@
   // the quarter this phone is in: the server's quarter + END QUARTER presses not sent yet
   function phonePeriod(s) { return s.period + waitingEnds(s.matchId); }
 
+  // an entry is waiting on this phone that may END THE MATCH: END QUARTER 4 / END OVERTIME (overtime or the end?),
+  // END HALF 2 in kabaddi (tie-break or the end?), or Finish. Only the server knows the answer, so the scoring
+  // buttons wait for it (else a fast tap after the final buzzer is refused: "match already finished").
+  // lastPeriod = the last quarter / half before an END can finish the match. UNDO stays usable.
+  function mayHaveEnded(s, current, lastPeriod) {
+    let p = current;
+    for (const x of waitingItems(s.matchId)) {
+      if (x.type === "finish") return true;
+      if (x.type === "end_period") { if (p >= lastPeriod) return true; p += 1; }
+    }
+    return false;
+  }
+  const WAIT_TEXT = "Waiting for the server: does the match end? The buttons come back in a moment (press UNDO if END was a mistake).";
+  function showWait(prefix, wait) {
+    $(prefix + "Wait").style.display = wait ? "block" : "none";
+    $(prefix + "Wait").textContent = wait ? WAIT_TEXT : "";
+  }
+
   function updateBasketballUI() {
     const s = lastState;
     if (!s || s.sport !== "basketball") return;
+    const bbWaiting = s.status !== "finished" && mayHaveEnded(s, s.period, 4);
+    $("bbPlay").style.display = bbWaiting ? "none" : "block";
+    showWait("bb", bbWaiting);
     const p = phonePeriod(s);
     const minutes = p > 4 ? s.overtimeMinutes : s.quarterMinutes;
     $("bbPeriod").textContent = s.status === "finished" ? "" : periodNameOf(p) + " (" + minutes + " min)";
@@ -1033,6 +1070,16 @@
     // take 1 point away: not below 0 (only known when nothing waits on the phone)
     $("kbMinusA").disabled = exact && s.scoreA < 1;
     $("kbMinusB").disabled = exact && s.scoreB < 1;
+    // players on court: 1 to 7 (the same limits as the server)
+    for (const t of ["A", "B"]) {
+      $("kbCourtUp" + t).disabled = exact && onCourt(s, t) >= 7;
+      $("kbCourtDown" + t).disabled = exact && onCourt(s, t) <= 1;
+    }
+    // END HALF 2 (or Finish) waiting: tie-break or the end? The raid form and the tie-break box wait for the server
+    const kbWaitNow = s.status !== "finished" && mayHaveEnded(s, s.half, 2);
+    $("kbPlay").style.display = kbWaitNow || s.needsTiebreak ? "none" : "block";
+    $("kbTie").style.display = !kbWaitNow && s.needsTiebreak ? "block" : "none";
+    showWait("kb", kbWaitNow);
   }
 
   // is a raid going on now? The server's raid, then the entries still waiting on this phone (a raid start begins one;
@@ -1147,6 +1194,7 @@
   let fbForm = null;                      // the open form: { what: goal|penalty|card, team, kind, outcome, color }
   let fbShootPick = { kicks: null, first: null };
   let fbKickBusyUntil = 0;
+  let fbPenStartAt = -1;                  // state version when this phone sent PENALTY (until a newer score, it is waiting)
   let fbPenaltyDoneAt = -1;               // state version when this phone saved / cancelled a penalty (no re-open from that old state)
 
   // "#9 Rahul", "#9", "" (no player)
@@ -1259,7 +1307,7 @@
     $("fbPlayerName").value = "";
     $("fbSent").textContent = "";
     // a penalty is shown to the students at once ("PENALTY TO CSE!"), before it is taken
-    if (what === "penalty") act("penalty_start", undefined, undefined, { team });
+    if (what === "penalty") { fbPenStartAt = s.version; act("penalty_start", undefined, undefined, { team }); }
     else updateFootballUI();
   }
 
@@ -1274,7 +1322,12 @@
     const wasPenalty = fbForm.what === "penalty";
     if (wasPenalty && lastState) fbPenaltyDoneAt = lastState.version;
     fbForm = null;
-    if (wasPenalty) act("penalty_start", undefined, undefined, { cancel: true });   // the banner goes away
+    // the banner goes away. Only if a penalty is waiting (the server's, or one still on this phone): after an UNDO
+    // there is none, and the server would refuse the cancel ("no penalty is waiting")
+    // (sent from this phone and no newer score yet: it is waiting too)
+    if (wasPenalty && lastState && (fbPhase(lastState).penalty || lastState.version <= fbPenStartAt)) {
+      act("penalty_start", undefined, undefined, { cancel: true });
+    }
     else updateFootballUI();
   }
 
@@ -1380,6 +1433,8 @@
 
     // a penalty started on another phone (or before a reload): open its form, send nothing
     if (!fbForm && ph.penalty && ph.playing && !ph.waiting && s.version > fbPenaltyDoneAt) fbForm = { what: "penalty", team: ph.penalty, kind: "normal", outcome: null, color: null };
+    // the other way: the penalty is gone on the server (UNDO, another phone) and nothing waits here: close its form
+    if (fbForm && fbForm.what === "penalty" && !ph.penalty && !ph.waiting && s.version > fbPenStartAt) fbForm = null;
     // the half ended (another phone, UNDO): goals and penalties are no longer possible
     if (fbForm && fbForm.what !== "card" && !ph.playing) fbForm = null;
 
@@ -2812,6 +2867,7 @@
     $("kbFix").style.display = "none";
     fbForm = null;
     fbPenaltyDoneAt = -1;
+    fbPenStartAt = -1;
     fbShootPick = { kicks: null, first: null };
     $("fbSent").textContent = "";
     $("fbKickSent").textContent = "";
