@@ -31,7 +31,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   on the old code: no link). Braces of all 4 CSS files counted (balanced). Screenshots (360 px) light + dark: live,
   starting soon, finished cards and the home sport cards look right.
   NOT checked: the full E2E suite (scorer specs not run), a real phone, Firefox / Safari.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ---
 
@@ -471,7 +471,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Checked:** `node test.js` -> All tests passed. `npx playwright test` -> 98 passed + 1 failed (my new check
   forgot the half-time yellow card); test fixed, the 2 football files rerun -> 7 passed. Not checked on a real
   phone; not deployed.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ---
 
@@ -484,7 +484,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Why:** the user wants the two teams side by side on every device; on a phone dd1 was under dd.
 - **Checked:** `npx playwright test` -> 99 passed. CSS only, so `node test.js` not needed. Not checked on a real
   phone; not deployed.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ---
 
@@ -497,7 +497,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Checked:** `public/js/home.js` is the same as at `8fc19c2`. `node test.js` -> All tests passed.
   `npx playwright test` -> 99 passed. The new test FAILED on the `aac6db4` home.js. Not checked on a real phone;
   not deployed.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ---
 
@@ -509,7 +509,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Why:** user decision: show the newest date first, then the older ones (same direction as the Results tab).
 - **Checked:** `node test.js` -> All tests passed. `npx playwright test` -> 99 passed. The new test FAILED on the
   old `home.js` (git stash). Not checked on a real phone; not deployed.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ---
 
@@ -523,7 +523,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   matches down. Now each match is in one place and both lists stay short.
 - **Checked:** `node test.js` -> All tests passed. `npx playwright test` -> 98 passed. The new test FAILED on the
   old `home.js` (proved with git stash). Not checked on a real phone; not deployed.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ---
 
@@ -549,7 +549,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   they type it stays open).
 - **Checked:** Linux image, fresh test database: `npx playwright test` -> 97 passed (was 1 failed). Windows:
   97 passed; `node test.js` -> All tests passed.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ## 2026-12-03 - SERVER: deployed the UI redesign (c1988da) and the sport card fix (2160eb5)
 - **What (done by hand on the server, DEPLOY.md section B):** first `c1988da` (redesign: sport cards, per-team
@@ -571,7 +571,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Checked:** `node test.js` -> All tests passed; `npx playwright test` -> 97 passed; the new e2e check FAILS with
   the old CSS ("Badminton" at 320 px), so it really tests it. Measured with Arial Bold (about as wide as Android's
   Roboto, not installed here): at least 13 px spare after the longest name on every width. NOT checked: a real phone.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ## 2026-12-03 - UI redesign from the user's 5 photos: sport cards, per-team scores, bottom tabs, new match page
 - **What:** home page: 2 sport cards per row (icon box, "1 live", "4 today", red LIVE corner badge) instead of the
@@ -608,7 +608,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   and the two new columns in section 7.
 - **Why:** last part of the team players plan (user, 2026-12-03): volunteers need the steps, and the mock event must try it.
 - **Checked:** docs only; `node test.js` -> All tests passed (nothing else changed).
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ## 2026-12-03 - Team players, part 3 of 4: "Teams" section on the match page (students)
 - **What:**
@@ -629,7 +629,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   text and does not run, fits 360 px with a 40-letter name, side by side at 640 px, new list after a reconnect,
   hides when emptied, none for badminton). Screenshots at 360 px and 700 px looked right (Hindi name too).
   NOT tested: a real phone, the real server.
-- **Undo:** `git revert <this commit>`. No database change.
+- **Undo:** `git revert 919a1fb`. No database change.
 
 ## 2026-12-03 - Team players, part 2 of 4: the box on the scorer page
 - **What:**
@@ -650,7 +650,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   (new: type, bad line refused with text kept, saved + cleaned list in the database, folded after start and still
   saves, second phone refused and loads the new list, no box for badminton, page fits 360 px).
   NOT tested: a real phone (iPhone / Android keyboard), the real server. Students do not see the names yet (part 3).
-- **Undo:** `git revert <this commit>`. No database change.
+- **Undo:** `git revert 919a1fb`. No database change.
 
 ## 2026-12-03 - Team players, part 1 of 4: database + server (no page shows them yet)
 - **What:**
@@ -677,7 +677,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Deploy note:** needs migration 014 on the server: build, then `docker compose run --rm app node migrate.js`
   (must print "applied 014_players.sql"), then `up -d` (DEPLOY.md order). New code on the old database would fail
   every `/api/match/:id` (the `players` column would be missing).
-- **Undo:** `git revert <this commit>`. The two columns stay in the database (harmless, nothing reads them);
+- **Undo:** `git revert 919a1fb`. The two columns stay in the database (harmless, nothing reads them);
   never edit 014: to remove them, add a new migration.
 
 ## 2026-12-03 - Home page: Athletics, Throwball, Table Football circles removed (frontend only)
@@ -687,7 +687,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Why:** user: these games are not played at this event, so they should not show on the home page.
 - **Checked:** `node test.js` -> All tests passed; `node --check` on both files. NOT tested: the page in a browser, e2e tests.
 - **Notes:** a match made as "Other sport" named e.g. "Athletics ..." is not lost: it shows in the "Other" circle.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ## 2026-12-03 - Volleyball: college rule from the stage (3rd set to 25, or 15 in semi final / final), best of 5 removed
 - **What:**
@@ -707,7 +707,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Notes:** volleyball matches ALREADY in the database keep their saved settings (3rd set to 15, maybe best of 5).
   A match that has not started gets the new rule when it is opened and saved in admin. The engine still reads old
   best-of-5 settings, so an old match's score does not change.
-- **Undo:** `git revert <this commit>`. No database change.
+- **Undo:** `git revert 919a1fb`. No database change.
 
 ## 2026-12-02 - Student pages: "Royal Bright" colors, light mode only, more space between sport circles (frontend only)
 - **What:**
@@ -838,7 +838,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   `finish {winner, reason}`. Group matches: the old "no result" question. Tests: `test-scorer-page.js` section 9b.
 - **Why:** part 2 of the Super Over plan (user's decisions 2026-12-02).
 - **Checked:** `node test.js`: All tests passed. NOT checked on a real phone or in a browser yet (part 3 adds the e2e test).
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ## 2026-12-02 - Cricket Super Over, part 1 of 3: engine + server + migration 013 (commit 5774b04)
 - **What:** `engines/cricket.js`: a KNOCKOUT match (stage quarter final, semi final, final, old "knockout") that ends level goes
@@ -856,7 +856,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   an abandoned knockout match gets a winner picked by the scorer (toss / college decision).
 - **Checked:** `node test.js`: All tests passed. NOT run: integration tests and e2e (need Docker); migration 013 not run on any database yet.
   Note: an old TEST cricket match in a knockout stage that is already tied will reopen as "Super Over" after migration 013.
-- **Undo:** `git revert <this commit>`. Migration 013 only adds a key to `matches.config`; the old code ignores it, so no database undo is needed.
+- **Undo:** `git revert 919a1fb`. Migration 013 only adds a key to `matches.config`; the old code ignores it, so no database undo is needed.
 
 ## 2026-12-02 - Frisbee: point cap 11 (college rule decided) (commit 0ee47dc)
 - **What:** the default Frisbee point cap is now 11 (was 9): `engines/frisbee.js` (`DEFAULT_CONFIG`, comments),
@@ -868,7 +868,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Why:** the user decided the cap is 11. The college example "10-7 at time up -> game ends at 11" now fits the rule.
 - **Checked:** `node test.js`: All tests passed. NOT run: integration tests and the e2e browser tests (need Docker).
   Matches already saved keep their stored cap (for example 9); the admin can edit it only before scoring starts.
-- **Undo:** `git revert <this commit>`. No migration to undo.
+- **Undo:** `git revert 919a1fb`. No migration to undo.
 
 ## 2026-12-01 - Deployed efa0888 on the server (by hand): Ultimate Frisbee
 - **What:** on the server: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose run --rm app node migrate.js`
@@ -907,7 +907,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Why:** part 2 of the Frisbee plan (user's choices of 2026-12-01: buttons only, GOAL +1 only, timeouts with a countdown).
 - **Checked:** `node test.js` -> All tests passed (incl. the new scorer-page section). `npx playwright test e2e/admin.spec.js`
   -> 13 passed. NOT checked: the student match page (part 3), real phones, the server (not deployed).
-- **Undo:** `git revert <this commit>`. No migration; no server change.
+- **Undo:** `git revert 919a1fb`. No migration; no server change.
 
 ## 2026-12-01 - New sport: Ultimate Frisbee, part 1 of 3 (engine + server)
 - **What:** new `engines/frisbee.js` (Boys, Girls, Mix): START 1ST / 2ND HALF, GOAL +1, HALF TIME, TIME UP (target becomes
@@ -920,7 +920,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   goes to 11): user said "remind me later", so the cap is editable for now.
 - **Checked:** `node test.js` -> All tests passed. `node test-integration.js` (throwaway test DB) -> All integration tests passed.
   NOT checked: admin form / scorer page / match page (parts 2 and 3), real phones, the server (not deployed).
-- **Undo:** `git revert <this commit>`. No migration; no server change.
+- **Undo:** `git revert 919a1fb`. No migration; no server change.
 
 ## 2026-12-01 - Deployed 56715e6 on the server (by hand): Handball
 - **What:** on the server: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose run --rm app node migrate.js`
@@ -962,7 +962,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Why:** part 2 of the Handball plan (user's rules of 2026-12-01).
 - **Checked:** `node test.js` -> All tests passed (new scorer page section 13: forms, warning limit, countdown, half time stop,
   server clock, END HALF texts, tie winner, remove, reset on match change). NOT checked yet: a real browser / phone (e2e comes in part 3).
-- **Undo:** `git revert <this commit>`. Nothing on the server or in the database.
+- **Undo:** `git revert 919a1fb`. Nothing on the server or in the database.
 
 ## 2026-12-01 - New sport: Handball, part 1 of 3 (engine + server; no pages yet)
 - **What:** new `engines/handball.js` (IHF + college rules 1-9): THROW-OFF / END HALF (2 x 15 min, shown only), +1 goals, cards
@@ -977,7 +977,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   automatically, countdown on the pages; tie rule "remind me later".
 - **Checked:** `node test.js` -> All tests passed (new test-handball.js + admin + history cases). `node test-integration.js`
   (throwaway test DB) -> All integration tests passed, new case 9h. NOT checked: admin form, scorer page, match page (parts 2 and 3).
-- **Undo:** `git revert <this commit>`. No migration to undo. No handball match can exist yet (the admin form has no option).
+- **Undo:** `git revert 919a1fb`. No migration to undo. No handball match can exist yet (the admin form has no option).
 
 ## 2026-12-01 - Deployed e9c4bba on the server (by hand): Badminton
 - **What:** deploy of `e9c4bba` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` (nothing new), `docker compose up -d`). No Redis flush.
@@ -1125,7 +1125,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **What:** `PROJECT_CONTEXT.md` only: "Last updated" line, status (football live on the server since 2026-11-28, migration 010), to-do (one practice football match with a real scorer phone instead of "deploy football"), football points line (user chose to keep win 2 / draw 1 / loss 0; 3/1/0 skipped for now).
 - **Why:** football was deployed and the user decided about the points.
 - **Checked:** read the changed lines; no code changed.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ## 2026-11-28 - Deployed football on the server (by hand): migration 010
 - **What:** deploy of `199876c` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` for 010_football.sql, `docker compose up -d`).
@@ -1160,7 +1160,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Why:** the user wants football that feels live (scorer, penalties, cards, shootout). Rules checked in the IFAB Laws (Law 3, 7, 10); the user's answers replace them where they differ. KICK-OFF was added during the build (not in the plan): without it the HALF TIME banner would stay up for a goalless 2nd half.
 - **Checked:** laptop. `node test.js`: All tests passed (new `test-football.js`: every action and error, double END HALF, draw vs decision, extra time, shootout early end with 3 and 5 kicks, sudden death, wrong kicker, remove rules, UNDO of each kind, broken rows, points table, 400 random matches checking score == goals listed and halves add up; admin parse rules; history words with seq as text like Postgres). Throwaway test DB: `npm run test:integration` all passed (new 9e: every new type accepted after migration 010, cleaned data stored, remove with the real seq, knockout -> extra time -> shootout -> winner).
 - **NOT checked:** the scorer page and the match page (parts 2 and 3, not built yet); the laptop's own database (010 not applied there); the server.
-- **Undo:** `git revert <this commit>`. Migration 010 can stay (it only allows more event types).
+- **Undo:** `git revert 919a1fb`. Migration 010 can stay (it only allows more event types).
 
 ## 2026-11-28 - Deployed do-or-die + RAID STARTED on the server (by hand): migration 009
 - **What:** deploy of `3cbc6bf` by the user on the server (backup, `git pull`, `docker compose build`, `migrate.js` for 009_raid_start.sql, `docker compose up -d`).
@@ -1209,7 +1209,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Checked:** laptop. `node test.js`: All tests passed (raid form, limits, summaries, double tap, END HALF texts, offline END HALF counting + UNDO, tie-break, breaks, fixes, entry texts). `npx playwright test` (with commit 3/3): 72 passed.
 - **Found and fixed while testing:** the 0.6 s double-tap timer copied from cricket silently dropped a fast second raid (removed); "Timeout Compute..." / "Finish: Computer ..." cut long names (now full names, wrapping).
 - **NOT checked:** a real phone; the server.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ## 2026-11-28 - Kabaddi 1/3: engine, migration 008, admin API rules, history words
 - **What:** new `engines/kabaddi.js` (+1 line in `engines/index.js`). AKFI rules (checked on kabaddi.info "Rules of Matches") + the user's choices: 7 on court, 2 halves. Actions: `raid{data:{team, out 0-7, bonus, caught}}` (raider safe: +out (+1 bonus), one player back per defender out, not for the bonus; raider caught: defenders +1, or +2 SUPER TACKLE with 3 or fewer defenders, one defender back, touched players not out, a bonus the referee gave still counts); bonus only with 6+ defenders; ALL OUT (0 left) = +2 and the whole team back to 7 (max 10 points in one raid, so the user's 0-9 idea was too small); `point` +1 technical (nobody comes back) / -1 correction; `court{team, change +1|-1}` fixes players on court (1-7, no points); `break{kind: timeout + team | other + text (max 40, letters/numbers/. , ' ! ? : ( ) / -) | over}` shown only, timeouts counted per half, half time shown by itself; `end_period{period 1|2}` (a double press cannot skip a half); after half 2: higher score wins, level group match = draw (1 point each, standings.js already does this), level knockout = the scorer enters the tie-break winner (`finish`). Moments (newest 10, each with its points): super raid (3+ points, shown only), super tackle, all out, technical point. `pointsBy` per team: raid, tackle, all out, technical, corrections (adds up to the score). New `migrations/008_kabaddi.sql` allows event types raid, court, break. `admin.js`: kabaddi only Boys/Girls; config set by the server from category + stage: half minutes Boys 15 / Girls 10, final Boys 20 / Girls 15 (display only), `knockout` = stage is not group; after scoring starts, group <-> knockout cannot change (409). `audit.js`: history words ("Raid by CSE: 2 out + bonus", "End Half 1", ...). `standings.js`: label "Kabaddi". `add-match.js`: accepts kabaddi. No change to `server.js` (team for raid/court/break lives inside the cleaned data).
@@ -1263,7 +1263,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Checked:** laptop. `node test.js`: All tests passed. Throwaway test Postgres + Redis (`docker-compose.test.yml`): `node test-integration.js` all passed, including 9b (migration 007 applied, `end_period` stored, 4-point basket refused, Q4 not level ends the match).
 - **NOT checked:** the laptop's own database (migration not run there: DATABASE_URL was not set in my shell), the server, Node 22.23, Playwright e2e. No admin form / scorer page / match page for basketball yet (part 2), so it can only be created through the API or `add-match.js`.
 - **Deploy (later, with part 2):** migration needed: `./scripts/backup.sh`, `git pull`, `docker compose build`, `docker compose run --rm app node migrate.js` (must print "applied 007_basketball.sql"), `docker compose up -d`.
-- **Undo:** `git revert <this commit>`. If 007 was already applied, leave it (it only allows one more event type; harmless), or add a new migration that removes `end_period` once no basketball events exist.
+- **Undo:** `git revert 919a1fb`. If 007 was already applied, leave it (it only allows one more event type; harmless), or add a new migration that removes `end_period` once no basketball events exist.
 
 ## 2026-11-27 - Delete-a-scorer (47fe968) and two changelog commits pushed; all 4 CI jobs green
 - **What:** `git push` of `b24851f`, `07ffa2d`, `47fe968` (`eff3859..47fe968`). NOT deployed yet (the server runs `eff3859`). The user tested delete on the laptop dev server after restarting it (a dev server started before the change answers "not found": restart it after changing server code).
@@ -1658,7 +1658,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **What:** `docs/ROADMAP.md`: new "Done" table (HTTPS, no demo passwords, trusted hourly backups, S3 copy + heartbeat, uptime alerts, CI, scorer queue). "Now" is down to: real domain name (the IP address only gets a 6-day certificate), mock event, 2,000-student load test. The rehearsal list now points to `git show 84620c3^:LESSON_12.md` (that file was deleted). Volleyball is listed as an engine. The staging row no longer says tests are run by hand.
 - **Why:** it still listed finished work as open (HTTP passwords, off-server backups, monitoring, CI) and pointed to a deleted file.
 - **Checked:** every claim against the repo and this changelog (`engines/volleyball.js` exists; `security-check.sh` runs `check-passwords.js`; `git show 84620c3^:LESSON_12.md` has section 10 "Mock event"). `node test.js`: All tests passed.
-- **Undo:** `git revert <this commit>`.
+- **Undo:** `git revert 919a1fb`.
 
 ## 2026-11-11 - CI runs the integration test (step 3a, part B)
 - **What:** `.github/workflows/test.yml` has a second job `integration`: GitHub starts its own Postgres 16 and Redis 7 for the run, then `npm ci` and `node test-integration.js` on Node 22.23. The `unit` job is unchanged. Test password only; no secrets in the workflow.
