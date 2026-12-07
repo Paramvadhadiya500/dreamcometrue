@@ -9,6 +9,21 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-07 - Match cards: small "pressed" feel on a tap
+
+- **What:** `public/css/home.css`: `a.card` gets `transition: transform 0.12s` and `a.card:active { transform: scale(0.98); }`,
+  like the sport cards (`a.sport:active`, 0.97). The old fade of "Tap for live score" on a tap stays. "Reduce motion"
+  phones: base.css makes the shrink instant. Scorer page unchanged (user: nothing for the scorer).
+- **Why:** user 2026-12-07 (UX ideas list, #2): the card should show at once that the tap counted, before the
+  match page fades in.
+- **Checked:** `node test.js` all passed. Braces of home.css balanced. Playwright (test DB): home-redesign, home-states,
+  home-tabs, home-updates, home-polling, theme, match-board: 39 passed, 1 failed once (home-tabs.spec.js:15, the
+  Back test) and then passed 5 + 20 times in a row: a timing flake, not this change. NOT checked: a real phone,
+  Safari / iPhone, the full E2E suite.
+- **Undo:** remove the two lines (not committed yet).
+
+---
+
 ## 2026-12-07 - Home page <-> match page: smooth fade instead of a blink (option A)
 
 - **What:** `public/css/base.css`: `@view-transition { navigation: auto; }` inside
@@ -21,7 +36,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Checked:** `node test.js` all passed. Chromium (Playwright) reads the rule (`CSSViewTransitionRule` supported,
   rule found in base.css). Braces of base.css balanced. NOT checked: the fade itself on a real phone, Safari / iPhone,
   Playwright E2E suite.
-- **Undo:** delete that `@media` block from base.css (not committed yet).
+- **Undo:** `git revert 6de905e`.
 
 ---
 

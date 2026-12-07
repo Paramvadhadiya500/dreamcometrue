@@ -150,7 +150,10 @@ h2.comp { font-size: 19px; font-weight: 800; margin: 20px 4px 8px; }
 
 /* ---------- match cards: white, rounded, no colored edge (the badge says the status) ---------- */
 a.card { display: block; background: var(--surface); border-radius: 16px; padding: 14px 14px 14px 18px; margin: 12px 0;
-         text-decoration: none; color: inherit; box-shadow: var(--shadow); }
+         text-decoration: none; color: inherit; box-shadow: var(--shadow); transition: transform 0.12s; }
+/* a small "pressed" feel on a tap, like the sport cards (user 2026-12-07). 0.98, not 0.97: a match card is wide,
+   so a smaller shrink already shows */
+a.card:active { transform: scale(0.98); }
 .ctop { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .meta { min-width: 0; overflow-wrap: anywhere; }
 .cbody { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
