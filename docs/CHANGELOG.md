@@ -9,6 +9,22 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-07 - Site name "Spoural" in the titles + short description for Google
+
+- **What:** `public/index.html`: `<title>` "Sports Live" -> "Spoural", and a new
+  `<meta name="description">` (live scores of college sports). `public/js/home.js`: the titles it sets
+  ("Spoural", "Cricket – Spoural" etc.). `public-errors/down.html`: title and header "Spoural".
+  No other code changed.
+- **Why:** user 2026-12-07: searching "spoural" on Google / Safari does not show the site. The page title is
+  one of the main things Google matches; the description is the text shown under the link. The user is also
+  adding the site to Google Search Console + Bing Webmaster Tools (by hand, DNS TXT record, not in this repo).
+- **Checked:** `node test.js` all passed. NOT checked: Playwright E2E (`e2e/smoke.spec.js` looks for a
+  "Sports Live" heading, which the home page no longer has since the redesign; this change did not touch
+  headings), a real phone, Google results (takes days, needs a deploy).
+- **Undo:** `git revert` of this commit.
+
+---
+
 ## 2026-12-07 - Match cards: small "pressed" feel on a tap
 
 - **What:** `public/css/home.css`: `a.card` gets `transition: transform 0.12s` and `a.card:active { transform: scale(0.98); }`,

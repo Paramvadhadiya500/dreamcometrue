@@ -288,10 +288,10 @@ function renderHeader() {
   $("sportHead").hidden = !sport;
   $("tabs").hidden = !sport;
   if (!sport) {
-    document.title = "Sports Live";
+    document.title = "Spoural";
     return;
   }
-  document.title = sport.name + " – Sports Live";
+  document.title = sport.name + " – Spoural";
   if ($("sportName").textContent !== sport.name) {
     $("sportName").textContent = sport.name;
     $("sportHead").dataset.sport = sport.slug;     // the sport's color (home.css)
