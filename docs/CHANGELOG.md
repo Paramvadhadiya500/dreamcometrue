@@ -9,6 +9,21 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-07 - DEPLOYED: scorer page redesign, sport/match cards, fade, "Spoural" title, up to 2f92b69
+
+- **What:** done by hand on the server by the user (DEPLOY.md section B): backup, `git pull` to 2f92b69,
+  `docker compose build`, `migrate.js` (no new migration), `docker compose up -d`. Brings 68b96a6, 115a5ea,
+  938e3d5, b77c891, 8de1344 (scorer page), 919a1fb (sport page cards), 6de905e (fade), 916f5d5 (card press),
+  2701c57 (title "Spoural" + meta description), plus changelog commits. No Redis flush (new `undoable` field
+  in the state; cached states expire after 60 s).
+- **Why:** user wants the redesign live and the new title for Google search.
+- **Checked:** the user says it works fine. NOT seen by me: the server output (`/ready`, `docker compose ps`),
+  Google results (takes days).
+- **Undo:** on the server `git checkout af5337e && docker compose build && docker compose up -d`
+  (no database change to undo).
+
+---
+
 ## 2026-12-07 - Site name "Spoural" in the titles + short description for Google
 
 - **What:** `public/index.html`: `<title>` "Sports Live" -> "Spoural", and a new
