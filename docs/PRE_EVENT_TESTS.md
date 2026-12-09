@@ -1,6 +1,6 @@
 # Pre-event tests: what is proven, what is left, what to re-run
 
-Last updated: 2026-11-29. Keep the "Status" column current and add a CHANGELOG entry after each test.
+Last updated: 2026-12-09 (test 5 step by step; load test URL is now https://spoural.in). Keep the "Status" column current and add a CHANGELOG entry after each test.
 Every test runs against the REAL server: do it at a quiet time (no real matches) and take a backup first.
 Where each command runs is written in brackets: [server] = Ubuntu bash on the server in `~/dreamcometrue`,
 [load] = Ubuntu bash on a load machine in `~/lt`, [laptop] = PowerShell in the project folder.
@@ -62,7 +62,7 @@ One load machine is enough.
 1. [server] terminal 1: `./scripts/watch-load.sh 5`; terminal 2: the CPU log above.
 2. [load]:
    ```bash
-   node loadtest-real-fixed.js --url https://52.66.126.144 --users 2000 --ramp 120 --hold 3600 --scorers 6 --procs 3
+   node loadtest-real-fixed.js --url https://spoural.in --users 2000 --ramp 120 --hold 3600 --scorers 6 --procs 3
    ```
 3. Ask 1-2 friends to watch a test match on their phones and one friend to score on the real scorer page
    (create the match in the admin panel first; delete it after).
@@ -80,31 +80,76 @@ Pass:
 ### 4. Spike
 Same as the 10,000 test (two load machines, see the 2026-11-29 CHANGELOG entry), with `--spike` added on both:
 ```bash
-node loadtest-real-fixed.js --url https://52.66.126.144 --users 5000 --ramp 240 --hold 300 --scorers 5 --procs 4 --spike
+node loadtest-real-fixed.js --url https://spoural.in --users 5000 --ramp 240 --hold 300 --scorers 5 --procs 4 --spike
 ```
 Stop at once (Ctrl+C on both load machines) on `!! LOW MEMORY` or growing swap.
 Pass: no `!!` lines, server checks pass (errors under 1%, score p95 under 2 s). Note the highest CPU and lowest
 available memory during the spike.
 
-### 5. Mock event with real phones
-People: 3-5 friends as scorers (their own phones), 2-3 as students, you as admin.
-1. Admin panel: one test match per sport you will use (cricket, football, kabaddi, basketball, volleyball,
-   table tennis, ...), each with one friend as scorer. Use clear test names; delete them after.
-2. Start a 2,000-student load test from one load machine (test 3, with `--hold 1800`).
-3. Scorers log in: half on college Wi-Fi, half on mobile data (checks the login limit per address).
-4. Each scorer plays a short match and tries:
-   fast taps (several per second), Wi-Fi off for 30 s while scoring and then on again, reloading the page,
-   UNDO / "Fix a mistake", ending a period/half/innings.
-5. Admin renames a team while students watch.
-6. Students check: the score changes within a few seconds, the popups and history are right, no duplicates.
-7. Team players (added 2026-12-03): in 2 matches, the scorer types both teams before START (one with shirt numbers,
-   one without), saves, then changes one name DURING the match. Also: type, turn Wi-Fi off, tap SAVE PLAYERS (must say
-   "NOT saved: no network", text kept), Wi-Fi on, save again. Two scorers on the same match: the second save must be
-   refused with "Load the saved list". Students' match pages: the "Teams" card appears and changes without a reload.
+### 5. Mock event with real phones (step by step, rewritten 2026-12-09)
+Goal: real volunteers on real phones score every sport, no tap lost or doubled, while 2,000 fake students load the server.
+Time: about 1.5 h with setup. Run by the owner (decided 2026-12-09). Date: not decided yet; do it BEFORE the UI freeze
+(about 21 Dec) so there is time to fix what we find. Quiet time, no real matches.
+
+**A. One day before**
+1. People: 3-5 friends as scorers (own phones), 2-3 as "students", 1 admin. Half of the scorers on college Wi-Fi,
+   half on mobile data (checks that the login limit does not block people on the same Wi-Fi).
+2. Pick the sports: one test match each (e.g. cricket, football, kabaddi, basketball, volleyball, badminton, table tennis).
+3. Give the scorers the short note at the end of this section ("What to tell scorers").
+
+**B. On the day, before people arrive (about 20 min)**
+
+4. AWS console: start the EC2 server if it is stopped.
+5. [server] check and back up:
+   ```bash
+   docker compose ps
+   curl -s https://spoural.in/ready
+   ./scripts/backup.sh
+   ./scripts/security-check.sh
+   ```
+   `/ready` must answer OK; security check: 0 failed.
+6. Admin panel `https://spoural.in/admin.html`, Scorers tab: one scorer per friend, clear test names (`test-rahul`),
+   password 10+ characters. Send each password in private.
+7. Admin panel, matches: one match per sport, "TEST" in the competition name, one scorer assigned to each.
+   Match id: only small letters, numbers and `-` (no `_`, or the scorer page silently cannot join).
+8. Load machine (EC2 in Mumbai, `m7i-flex.large` or `c7i-flex.large`; start it, or launch a new one if it is gone;
+   it needs Node and `loadtest-real-fixed.js` in `~/lt`). [load] dry run first:
+   ```bash
+   export LT_ADMIN_USER='<admin name>'
+   read -s -p "Admin password: " LT_ADMIN_PASS; export LT_ADMIN_PASS; echo
+   node loadtest-real-fixed.js --url https://spoural.in --users 2000 --ramp 120 --hold 1800 --scorers 6 --procs 3 --dry-run
+   ```
+   (`read -s` keeps the password out of the shell history.)
+
+**C. The test (about 1 h)**
+
+9. [server] terminal 1: `./scripts/watch-load.sh 5`; terminal 2: the CPU log above.
+10. [load] the same command as step 8 WITHOUT `--dry-run`. Wait about 2 minutes for the fake students to arrive.
+11. Scorers log in at `https://spoural.in/scorer.html`. Nobody may see "too many attempts" (HTTP 429).
+12. Each scorer plays a short match and tries: fast taps (several per second), Wi-Fi off for 30 s while scoring and
+    then on again, reloading the page, UNDO / "Fix a mistake", ending a half / quarter / innings, finishing the match.
+13. Team players, in 2 matches: type both teams before START (one with shirt numbers, one without), save, change one
+    name DURING the match. Type, turn Wi-Fi off, tap SAVE PLAYERS (must say "NOT saved: no network", text kept),
+    Wi-Fi on, save again. Two scorers on the same match: the second save must be refused with "Load the saved list".
+14. Admin renames a team while the students watch.
+15. Students check: the score changes within a few seconds, popups and history are right, no doubled points,
+    the rename and the "Teams" card appear without a reload.
+16. Write down everything that confused a volunteer (as important as bugs).
+
+**D. After**
+
+17. [load] let it finish; copy the final summary (it deletes its own LOADTEST matches). TERMINATE the load machine in AWS (it costs money).
+18. [server] Ctrl+C on both terminals; highest `app` CPU: `grep app ~/cpu-log.txt | sort -k3 -n -r | head -5`, then `rm ~/cpu-log.txt`.
+19. Admin panel: open each TEST match's history (every tap exactly once, in order), then DELETE the TEST matches and
+    DISABLE the test scorers.
+20. Update the Status row above and add a `docs/CHANGELOG.md` entry (results + problems found).
+
+If something goes badly wrong: stop the load test (Ctrl+C), write down the time, phone, sport and the exact message.
+Do not try to fix the server during the test.
 
 Pass: every tap appears exactly once and in order; offline taps arrive after Wi-Fi is back; no login blocked (HTTP 429);
 the rename shows on the students' phones; the players show on the students' phones and typing them never slowed
-or blocked a score tap. Write down anything confusing for a volunteer.
+or blocked a score tap.
 
 What to tell scorers about team players (short):
 - Before the match: open your match, type each team in its box, one player per line. A shirt number first is
@@ -125,7 +170,7 @@ The load test scores only cricket. That is fine for capacity: every sport uses t
 3. One short match of the new sport on a real phone with the real scorer page (test 5, steps 4 and 6, for that sport).
 4. A quick 2,000-student load test (15 min) to be sure nothing got slower:
    ```bash
-   node loadtest-real-fixed.js --url https://52.66.126.144 --users 2000 --ramp 120 --hold 180 --scorers 6 --procs 3
+   node loadtest-real-fixed.js --url https://spoural.in --users 2000 --ramp 120 --hold 180 --scorers 6 --procs 3
    ```
 5. CHANGELOG entry.
 

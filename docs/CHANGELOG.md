@@ -9,6 +9,20 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-09 - Mock event (pre-event test 5) written step by step
+
+- **What:** `docs/PRE_EVENT_TESTS.md` test 5 rewritten as a 20-step guide (A day before, B setup on the day,
+  C the test, D after: terminate the load machine, delete TEST matches, disable test scorers). All load test
+  commands now use `https://spoural.in` instead of the old bare IP address. `docs/TEAM_NOTES.md`: who runs it.
+  No code changed.
+- **Why:** the owner will run the mock event (date not decided, before the ~21 Dec freeze) and wanted exact steps;
+  the site moved to the domain on 2026-12-05, so the old IP commands were out of date.
+- **Checked:** read through; no secrets (admin password is read with `read -s`, never typed in the command).
+  The guide itself is not run yet.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-09 - docs/TEAM_NOTES.md for a second team member
 
 - **What:** new `docs/TEAM_NOTES.md` (dates, team rules, server/AWS lessons, test tips, known gap,

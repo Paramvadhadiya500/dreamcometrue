@@ -85,6 +85,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 
 - **Test 5 in `docs/PRE_EVENT_TESTS.md`: mock event with real phones** (3-5 friends as scorers, different
   sports, fast taps, Wi-Fi on/off, college Wi-Fi + mobile data, an admin change, a 2,000-student load test
-  at the same time). This is the biggest risk left.
+  at the same time). This is the biggest risk left. Step-by-step guide is in that file; the OWNER runs it
+  (date not decided, before ~21 Dec).
 - Test 3: long run + restart in the middle.
 - Repeat the restore drill (test 2) just before the event.
