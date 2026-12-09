@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-09 - docs/TEAM_NOTES.md for a second team member
+
+- **What:** new `docs/TEAM_NOTES.md` (dates, team rules, server/AWS lessons, test tips, known gap,
+  open decisions, things already decided, pre-event tests left). `CLAUDE.md`: one line telling the AI
+  assistant to read it. No code changed.
+- **Why:** a team member now works on the code and the server (same `main` branch) while the owner is away
+  for 3-4 days. Their AI assistant cannot see the owner's private Claude memory, so the important parts
+  are now in the repo. No secrets in it (public repo).
+- **Checked:** read through for secrets (none: no IPs, keys, bucket names, URLs with tokens). No tests needed (docs only).
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-07 - DEPLOYED: scorer page redesign, sport/match cards, fade, "Spoural" title, up to 2f92b69
 
 - **What:** done by hand on the server by the user (DEPLOY.md section B): backup, `git pull` to 2f92b69,

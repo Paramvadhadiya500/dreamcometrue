@@ -1,5 +1,6 @@
 # College Live Score
 Read PROJECT_CONTEXT.md before big tasks (not for small ones).
+Read docs/TEAM_NOTES.md at the start of every chat (open decisions, hard-won lessons).
 Plain HTML + Node/Express + Socket.IO + Postgres + Redis, Docker Compose.
 
 Rules
