@@ -9,6 +9,22 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-21 - Google search: CHARUSAT in title/banner, robots.txt, sitemap.xml
+
+- **What:** `public/index.html`: tab title `Spoural – CHARUSAT Sports Live Scores`, "CHARUSAT" in the meta
+  description, blue banner text "College Sports Month" -> "CHARUSAT Spoural". `public/js/home.js`: the home view
+  sets the same title (it used to reset it to "Spoural"). New `public/robots.txt` (scorer/admin pages kept out of
+  search, points to the sitemap) and `public/sitemap.xml` (home page only). The "Sports Live" logo stays (owner's choice).
+- **Why:** `site:spoural.in` was still empty after 2 weeks; the word CHARUSAT was nowhere on the site, so
+  "charusat sports" could not match. Search Console asks for a sitemap. CHARUSAT is the official organiser (owner).
+- **Checked:** `node test.js` = All tests passed. Test copy on port 3100: `/robots.txt` 200 text/plain,
+  `/sitemap.xml` 200 application/xml, home page shows the new title, description and banner.
+  NOT checked: e2e/CSP tests (no inline code added), the banner on a real phone, Google's reaction (takes days).
+- **After deploy (owner):** Search Console -> Sitemaps -> add `sitemap.xml`.
+- **Undo:** `git revert <this commit>`, then deploy.
+
+---
+
 ## 2026-12-21 - Safe copies of the server key and server settings (done by hand)
 
 - **What:** by hand, by the owner: the server SSH key, the server `.env` and `~/.livescore-backup` copied

@@ -288,7 +288,7 @@ function renderHeader() {
   $("sportHead").hidden = !sport;
   $("tabs").hidden = !sport;
   if (!sport) {
-    document.title = "Spoural";
+    document.title = "Spoural – CHARUSAT Sports Live Scores";   // same as <title> in index.html (Google reads it)
     return;
   }
   document.title = sport.name + " – Spoural";

@@ -1,0 +1,6 @@
+# Search engines may read the student pages. The scorer and admin pages are not for search results.
+User-agent: *
+Disallow: /scorer.html
+Disallow: /admin.html
+
+Sitemap: https://spoural.in/sitemap.xml
