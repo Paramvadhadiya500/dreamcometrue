@@ -9,6 +9,15 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-21 - Keep private showcase diagrams out of Git
+
+- **What:** `.gitignore` now also ignores the `showcase/` folder (owner's architecture diagrams for a college project showcase).
+- **Why:** private preparation material; the repo is public.
+- **Checked:** `git check-ignore showcase/diagrams.html` prints it; `git status` is clean apart from this commit. No app code changed, so no tests run.
+- **Undo:** remove the `showcase/` line from `.gitignore`.
+
+---
+
 ## 2026-12-21 - Keep private showcase notes out of Git
 
 - **What:** `.gitignore` now ignores `win.md` (owner's private notes for a college project showcase).
