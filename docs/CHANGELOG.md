@@ -9,6 +9,16 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-21 - Banner dates: 29 Dec - 11 Jan
+
+- **What:** `public/index.html` banner date "4 Jan – 20 Jan 2027" -> "29 Dec – 11 Jan" (short form the owner asked for).
+  `docs/TEAM_NOTES.md`: event dates updated.
+- **Why:** the event dates changed: 29 December 2026 to 11 January 2027 (owner).
+- **Checked:** `node test.js` = All tests passed; the page shows the new dates. Not checked on a real phone.
+- **Undo:** `git revert <this commit>`, then deploy.
+
+---
+
 ## 2026-12-21 - Google search: CHARUSAT in title/banner, robots.txt, sitemap.xml
 
 - **What:** `public/index.html`: tab title `Spoural – CHARUSAT Sports Live Scores`, "CHARUSAT" in the meta

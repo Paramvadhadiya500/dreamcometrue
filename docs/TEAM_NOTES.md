@@ -8,7 +8,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 
 ## 1. Dates
 
-- **Event: 4 January 2027** (sports month, about 10,000 students, 10+ matches live at once).
+- **Event: 29 December 2026 to 11 January 2027** (changed 2026-12-21; was 4-20 Jan) (sports month, about 10,000 students, 10+ matches live at once).
 - **UI freeze: about 21 December 2026.** After that only bug fixes, no new looks or features.
 - Site: https://spoural.in (also www.spoural.in, which redirects). Certificate valid to 2027-03-06.
 
