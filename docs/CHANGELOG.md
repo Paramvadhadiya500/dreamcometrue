@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-21 - Deployed up to 2ec0c38 + sitemap submitted (done by hand)
+
+- **What:** by hand, by the owner: deploy of `a4a9fc8`, `2fe30bf`, `2ec0c38` (DEPLOY.md section B; no new migration).
+  Google Search Console: sitemap `https://spoural.in/sitemap.xml` submitted (a Domain property needs the full
+  address; only `sitemap.xml` gave "Invalid sitemap address").
+- **Why:** CHARUSAT title/description/banner, robots.txt, sitemap and new event dates live before the event.
+- **Checked:** from outside: `/sitemap.xml` 200 application/xml, `/robots.txt` 200 text/plain, banner shows the new
+  text. Search Console says "Success". `ee63719` (banner "Charusat Spoural") is NOT deployed yet.
+- **Undo:** `git revert` the commits, push, deploy again. Search Console: Sitemaps -> remove the sitemap.
+
+---
+
 ## 2026-12-21 - Banner text: "Charusat Spoural"
 
 - **What:** `public/index.html` banner "CHARUSAT Spoural" -> "Charusat Spoural" (owner's choice). The tab title and
