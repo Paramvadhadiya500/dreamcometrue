@@ -37,6 +37,8 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
   Settings live on the server in a private file, not in Git. Details: `docs/BACKUPS.md`.
 - Before/after server changes run `./scripts/security-check.sh` (last result: 29 passed, 0 failed).
 - Use your OWN SSH key / AWS user if possible, not a copy of the owner's key (easy to remove later).
+- The owner has safe copies (3 places) of the server key, the server `.env` and the backup settings file
+  (since 2026-12-21, see `DEPLOY.md`). If the server is lost, ask the owner for them.
 
 ## 4. Testing on a Windows laptop
 

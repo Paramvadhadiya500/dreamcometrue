@@ -14,6 +14,13 @@ All four run with `docker compose` on one EC2 server.
 - The server's `.env` (DB_PASSWORD, JWT_SECRET). Do NOT change DB_PASSWORD on a running database.
 - Admin and scorer passwords.
 
+**Status (2026-12-21): done.** The owner keeps the server SSH key, a copy of the server `.env` and a copy of
+`~/.livescore-backup` in 3 private places (laptop, a private cloud folder, an offline USB drive). All checked:
+the key logs in to the server. Where exactly: ask the owner (not written here, the repo is public).
+Copy the two server files again after changing either of them:
+`scp -i <key.pem> ubuntu@spoural.in:<project-folder>/.env <safe place>` and
+`scp -i <key.pem> ubuntu@spoural.in:.livescore-backup <safe place>` (PowerShell on the laptop; read-only on the server).
+
 ## A. Rebuild on a new server (about 30 minutes)
 1. Launch EC2 as above, attach the Elastic IP (or a new IP).
 2. `sudo apt update && sudo apt install -y docker.io docker-compose-v2 git && sudo usermod -aG docker ubuntu`, then log in again.

@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-21 - Safe copies of the server key and server settings (done by hand)
+
+- **What:** by hand, by the owner: the server SSH key, the server `.env` and `~/.livescore-backup` copied
+  (with `scp`, read-only on the server) to 3 private places: laptop, a private cloud folder, an offline USB drive.
+  Docs: `DEPLOY.md` (status under "Values to keep in a PRIVATE note"), `docs/TEAM_NOTES.md` section 3. No code changed.
+- **Why:** the key was only in one laptop folder (Downloads); AWS gives a key only once, so losing it means
+  losing SSH access. The two server files are not in Git (they hold passwords) and are needed to rebuild fast.
+- **Checked:** the owner logged in to the server with the new key copy; the owner says all copies work.
+  No secrets, file contents or exact locations are written in the repo.
+- **Undo:** nothing to undo on the server (nothing changed there). Docs: `git revert <this commit>`.
+
+---
+
 ## 2026-12-09 - Mock event (pre-event test 5) written step by step
 
 - **What:** `docs/PRE_EVENT_TESTS.md` test 5 rewritten as a 20-step guide (A day before, B setup on the day,
