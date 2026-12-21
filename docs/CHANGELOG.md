@@ -9,6 +9,16 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-21 - Banner text: "Charusat Spoural"
+
+- **What:** `public/index.html` banner "CHARUSAT Spoural" -> "Charusat Spoural" (owner's choice). The tab title and
+  meta description keep "CHARUSAT" (Google search does not care about upper/lower case).
+- **Why:** owner prefers this spelling on the banner.
+- **Checked:** `node test.js` = All tests passed. Not checked on a real phone.
+- **Undo:** `git revert <this commit>`, then deploy.
+
+---
+
 ## 2026-12-21 - Banner dates: 29 Dec - 11 Jan
 
 - **What:** `public/index.html` banner date "4 Jan – 20 Jan 2027" -> "29 Dec – 11 Jan" (short form the owner asked for).
