@@ -9,6 +9,15 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-21 - Keep private showcase notes out of Git
+
+- **What:** `.gitignore` now ignores `win.md` (owner's private notes for a college project showcase).
+- **Why:** the repo is public; these notes are personal preparation and should stay on the laptop only.
+- **Checked:** `git status` no longer lists `win.md`; `git check-ignore win.md` prints it. No app code changed, so no tests run.
+- **Undo:** remove the `win.md` line from `.gitignore`.
+
+---
+
 ## 2026-12-21 - Deployed up to 2ec0c38 + sitemap submitted (done by hand)
 
 - **What:** by hand, by the owner: deploy of `a4a9fc8`, `2fe30bf`, `2ec0c38` (DEPLOY.md section B; no new migration).

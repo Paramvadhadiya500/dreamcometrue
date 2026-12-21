@@ -6,3 +6,4 @@ backups/
 *.sql.gz
 test-results/
 playwright-report/
+win.md
