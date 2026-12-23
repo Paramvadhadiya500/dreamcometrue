@@ -9,6 +9,20 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-23 - Guide: hand a match to another scorer
+
+- **What:** new `docs/SCORER_HANDOVER.md` (admin steps when a scorer cannot go on: Edit -> untick old scorer,
+  tick new one, Disable a lost phone, traps: two scorers ticked = double count, old phone's offline taps).
+  `docs/TEAM_NOTES.md` section 8 points to it. Docs only, no app code changed.
+- **Why:** the owner asked what happens when a scorer cannot update a match; the app already supports it,
+  but the steps and traps were not written down for event day.
+- **Checked:** owner ran the steps on a laptop test copy (port 3100, own Docker project, removed afterwards,
+  volume deleted). Texts in the guide checked against `public/admin.html` and `public/scorer.html`.
+  Not tried with real phones yet (Test 5). No tests run (no code changed).
+- **Undo:** delete `docs/SCORER_HANDOVER.md` and the line in `docs/TEAM_NOTES.md` section 8.
+
+---
+
 ## 2026-12-21 - Keep private showcase diagrams out of Git
 
 - **What:** `.gitignore` now also ignores the `showcase/` folder (owner's architecture diagrams for a college project showcase).
