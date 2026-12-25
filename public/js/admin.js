@@ -255,12 +255,17 @@ function sportChanged() {
   // badminton and table tennis: Singles or Doubles (same scoring)
   const canDouble = s === "badminton" || s === "table_tennis";
   $("dbGroup").style.display = canDouble ? "block" : "none";
-  // pickleball and badminton SINGLES is one player against one player: "Name (Institute)" in the two boxes; doubles: team names
-  const bd = s === "pickleball" || (s === "badminton" && $("fDoubles").value !== "true");
+  // badminton SINGLES is one player against one player: "Name (Institute)" in the two boxes; doubles: team names
+  const bd = s === "badminton" && $("fDoubles").value !== "true";
   $("lblTeamA").textContent = bd ? "Player A (name + institute)" : "Team A";
   $("lblTeamB").textContent = bd ? "Player B (name + institute)" : "Team B";
   $("fTeamA").placeholder = bd ? "e.g. Rahul (CSPIT-CE)" : "e.g. CSE";
   $("fTeamB").placeholder = bd ? "e.g. Amit (DEPSTAR-IT)" : "e.g. ECE";
+  if (s === "pickleball") {                              // a team name (the scorer types the player) or the player's own name
+    for (const t of ["A", "B"]) $("lblTeam" + t).textContent = "Team " + t + " (team or player name)";
+    $("fTeamA").placeholder = "e.g. CSE or Rahul (CSE)";
+    $("fTeamB").placeholder = "e.g. ECE or Amit (ECE)";
+  }
   $("streamGroup").style.display = isStream(s) ? "block" : "none";
   $("scorerGroup").style.display = isStream(s) ? "none" : "block";
   showStreamHint();

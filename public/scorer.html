@@ -134,6 +134,17 @@
   #frTarget { font-size: 18px; font-weight: bold; color: #036; }
   #frFix { border: 2px solid #c33; border-radius: 6px; margin: 6px 2%; padding: 6px; }
   #frFixList button { font-size: 16px; padding: 10px; margin: 4px 0; width: 100%; background: #fdd; text-align: left; overflow-wrap: anywhere; }
+  /* pickleball: SERVING NOW (in the colour of that player), green = point, yellow = serve changes */
+  #pkControls .pkBig { width: 96%; margin: 6px 2%; padding: 14px 8px; font-size: 20px; font-weight: bold; min-height: 84px; overflow-wrap: anywhere; }
+  #pkControls .pkBig b { display: block; font-size: 28px; }
+  #pkControls .pkBig span { display: block; font-size: 16px; font-weight: normal; }
+  #pkPoint { background: #86efac; }
+  #pkChange { background: #fde68a; }
+  #pkControls .pkBig:disabled { opacity: 0.45; }
+  #pkNow { margin: 6px 2%; padding: 10px; border: 3px solid #333; border-radius: 8px; text-align: center; overflow-wrap: anywhere; }
+  #pkNow .pkLabel { font-size: 14px; font-weight: bold; letter-spacing: 1px; }
+  #pkNowName { font-size: 24px; font-weight: bold; }
+  #pkNowSide { font-size: 18px; font-weight: bold; }
   /* tug of war: one big button per team ("who won this pull?"), full team names */
   #twControls #twWinA, #twControls #twWinB { width: 92%; font-size: 26px; font-weight: bold; padding: 22px 8px; margin: 6px 2%; overflow-wrap: anywhere; }
   #twControls #twWinA:disabled, #twControls #twWinB:disabled { opacity: 0.45; }
@@ -341,7 +352,6 @@
       <div class="hint">Pick after the toss. Wrong pick? Press UNDO before the first point.</div>
     </div>
     <div id="bdServing" class="hint" style="display:none"></div>
-    <div id="pkHint" class="hint" style="display:none">Tap the player who WON THE RALLY. The app gives the point only if that player was serving; if not, only the serve changes.</div>
     <button class="big names" id="ttA" onclick="act('point','A',1)">+1 Team A</button>
     <button class="big names" id="ttB" onclick="act('point','B',1)">+1 Team B</button>
     <div id="vbFinish" style="display:none">
@@ -539,6 +549,24 @@
     </div>
     <div class="kbQ">End the match early (walkover)</div>
     <div class="kbTwo"><button id="frFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button><button id="frFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button></div>
+  </div>
+
+  <!-- pickleball: who serves first; then SERVING NOW + two buttons that always mean the same: point / serve changes -->
+  <div id="pkControls" style="display:none">
+    <div id="pkAsk">
+      <div class="kbQ">Who serves first?</div>
+      <button class="teamA pkBig" id="pkFirstA" onclick="pickServer('A')">Player A</button>
+      <button class="teamB pkBig" id="pkFirstB" onclick="pickServer('B')">Player B</button>
+      <div class="hint">Pick after the toss. Wrong pick? Press UNDO.</div>
+    </div>
+    <div id="pkPlay" style="display:none">
+      <div id="pkNow" class="teamA"><div class="pkLabel">SERVING NOW</div><div id="pkNowName"></div><div id="pkNowSide"></div></div>
+      <div class="kbQ">What happened in this rally?</div>
+      <button class="pkBig" id="pkPoint" onclick="pkRally(true)"><b>POINT +1</b><span id="pkPointWho"></span></button>
+      <button class="pkBig" id="pkChange" onclick="pkRally(false)"><b>SERVE CHANGES</b><span id="pkChangeWho"></span></button>
+    </div>
+    <div class="kbQ">Walkover or injury (match stops now)</div>
+    <div class="kbTwo"><button id="pkFinA" onclick="finishWithWinner('A')">Finish: Player A wins</button><button id="pkFinB" onclick="finishWithWinner('B')">Finish: Player B wins</button></div>
   </div>
 
   <div id="twControls" style="display:none">
@@ -806,36 +834,61 @@
     $("ttB").className = "big names" + (srv === "B" ? " serving" : "");
   }
 
-  // ---------- pickleball: who serves and from which side (rules in engines/pickleball.js; the server checks again) ----------
-  // The server's answer + the rallies still waiting on this phone. null = not known: an UNDO waits here that takes back
-  // a rally the server already has (the phone does not know who served before it), so show nothing rather than a wrong name.
-  function pkPhoneServe(s) {
-    const items = waitingItems(s.matchId);
-    const all = q.pending(session.username).filter((x) => x.matchId === s.matchId);
-    const undos = all.filter((x) => x.type === "undo").length;
-    if (undos > all.length - undos - items.length) return null;
-    let server = s.server;
-    const score = { A: s.scoreA, B: s.scoreB };
-    for (const x of items) {
-      if (x.type === "toss" && x.data) server = x.data.server;
-      else if (x.type === "point" && x.team === server) score[server]++;
-      else if (x.type === "point") server = x.team;
+  // ---------- pickleball: two buttons that always mean the same (rules in engines/pickleball.js; the server checks again) ----------
+  //   green POINT +1       = the player who serves won the rally
+  //   yellow SERVE CHANGES = the other player won it: no point, they serve next
+  // Both send "point" with the rally winner. What this phone knows = the server's rallies + the entries still waiting here,
+  // so the names stay right without internet too, also after an UNDO.
+  function pkPhone(s) {
+    const list = [];
+    if (s.firstServer) list.push({ type: "toss", data: { server: s.firstServer } });
+    for (const t of s.rallyLog || "") list.push({ type: "point", team: t });
+    if (s.status === "finished" && s.ended !== "normal") list.push({ type: "finish" });
+    for (const x of q.pending(session.username)) {
+      if (x.matchId !== s.matchId) continue;
+      if (x.type === "undo") list.pop(); else list.push(x);
     }
-    return server ? { server, side: score[server] % 2 === 0 ? "RIGHT" : "LEFT" } : null;
+    const p = { server: null, score: { A: 0, B: 0 }, over: false };
+    for (const x of list) {
+      if (p.over) break;
+      if (x.type === "toss") p.server = x.data.server;
+      else if (x.type === "finish") p.over = true;
+      else if (x.type === "point" && x.team !== p.server) p.server = x.team;
+      else if (x.type === "point") {
+        p.score[x.team]++;
+        p.over = p.score[x.team] >= s.gamePoints && Math.abs(p.score.A - p.score.B) >= s.winBy;
+      }
+    }
+    p.side = p.server ? (p.score[p.server] % 2 === 0 ? "RIGHT" : "LEFT") : "";
+    return p;
+  }
+
+  let pkLockUntil = 0;      // a double tap must not record the next rally too
+  function pkRally(won) {   // won = true: the server won the rally (POINT +1); false: SERVE CHANGES
+    const s = lastState;
+    if (!s || s.sport !== "pickleball" || s.status === "finished" || Date.now() < pkLockUntil) return;
+    const p = pkPhone(s);
+    if (p.over || !p.server) return;
+    pkLockUntil = Date.now() + 700;
+    act("point", won ? p.server : otherTeam(p.server), 1, { point: won });   // data: only for the text on this phone, not saved
+    setTimeout(updatePickleballUI, 750);                       // unlock the buttons again
   }
 
   function updatePickleballUI() {
     const s = lastState;
     if (!s || s.sport !== "pickleball" || !session) return;
+    const p = pkPhone(s);
     const live = s.status !== "finished";
-    const ask = live && !!s.needsServer && !bdServeWaiting(s.matchId);
-    $("bdServe").style.display = ask ? "block" : "none";
-    for (const id of ["ttA", "ttB"]) $(id).style.display = live && !ask ? "" : "none";
-    $("pkHint").style.display = live && !ask ? "block" : "none";
-    const srv = live && !ask ? pkPhoneServe(s) : null;
-    $("bdServing").style.display = live && !ask ? "block" : "none";
-    $("bdServing").textContent = srv ? "Serving: " + teamName(s, srv.server) + ", from the " + srv.side : "Serving: shown when the UNDO is sent";
-    for (const t of ["A", "B"]) $("tt" + t).className = "big names" + (srv && srv.server === t ? " serving" : "");
+    $("pkAsk").style.display = live && !p.server && !p.over ? "block" : "none";
+    $("pkPlay").style.display = live && p.server ? "block" : "none";
+    if (!p.server) return;
+    const other = otherTeam(p.server);
+    $("pkNow").className = p.server === "A" ? "teamA" : "teamB";
+    $("pkNowName").textContent = teamName(s, p.server);
+    $("pkNowSide").textContent = p.over ? "Match over: waiting to send" : "Serves from the " + p.side + " side";
+    $("pkPointWho").textContent = teamName(s, p.server) + " won the rally";
+    $("pkChangeWho").textContent = teamName(s, other) + " won the rally and serves next. No point.";
+    $("pkPoint").disabled = $("pkChange").disabled = p.over || Date.now() < pkLockUntil;
   }
 
   function pickServer(t) {
@@ -2024,7 +2077,7 @@
       else if (x.type === "remove") t = "Remove a wrong entry";
       else if (x.type === "ball" && x.data) t = describe(x.data);
       else if (x.type === "point" && sportOf[x.matchId] === "tug_of_war") t = "Pull " + (d.pull || "?") + " won by team " + x.team;
-      else if (x.type === "point" && sportOf[x.matchId] === "pickleball") t = "Rally won by team " + x.team;
+      else if (x.type === "point" && sportOf[x.matchId] === "pickleball") t = (d.point ? "POINT +1 for team " : "Serve changes to team ") + x.team;
       else if (x.type === "point" && x.value < 0) t = x.value + " for team " + x.team + " (correction)";
       else if (x.type === "point") t = "+" + (x.value || 1) + " for team " + x.team;
       else if (x.type === "end_period" && x.data && x.data.period >= 1) t = "End " + (sportOf[x.matchId] === "kabaddi" ? "Half " + x.data.period : periodNameOf(x.data.period));
@@ -2098,6 +2151,9 @@
       subB = unit + $("gB").textContent;
     } else if (s.sport === "tug_of_war") {
       subA = subB = "pulls";
+    } else if (s.sport === "pickleball" && s.status !== "finished") {
+      const p = pkPhone(s);                                       // the server is marked under the score too
+      if (p.server && !p.over) { if (p.server === "A") subA = "\u25CF SERVING"; else subB = "\u25CF SERVING"; }
     }
     $("scA").textContent = $(k + "A").textContent;
     $("scB").textContent = $(k + "B").textContent;
@@ -2432,7 +2488,7 @@
     updateFrisbeeUI();                                         // START / HALF TIME / TIME UP while entries wait, and the timeout countdown
     updateTugOfWarUI();                                        // the pull number while pull results wait on the phone
     updateBadmintonUI();                                       // who serves, counting the points still waiting on the phone
-    updatePickleballUI();                                      // the same, and the side (right / left)
+    updatePickleballUI();                                      // who serves, from which side, and the two rally buttons
     updateStartUI();                                           // START MATCH hides while it (or any entry) waits on the phone
     updateCard();                                              // the score card follows what the lines above show
     updateUndoUI();                                            // grey when there is nothing to undo
@@ -2460,7 +2516,7 @@
     const isFB = s.sport === "football";
     const isTW = s.sport === "tug_of_war";
     const isBD = s.sport === "badminton";
-    const isPK = s.sport === "pickleball";                      // the simple score + the badminton serve box and buttons
+    const isPK = s.sport === "pickleball";                      // the simple score view + its own buttons
     const isHB = s.sport === "handball";
     const isFR = s.sport === "frisbee";
     const isStream = s.stream === true;                         // Valorant / BGMI: nothing to score
@@ -2472,8 +2528,7 @@
     $("crView").style.display = isCR ? "block" : "none";
     $("bbView").style.display = isBB ? "block" : "none";
     $("kbView").style.display = isKB ? "block" : "none";
-    $("pkHint").style.display = "none";                         // updatePickleballUI shows it
-    $("ttControls").style.display = isTT || isVB || isBD || isPK ? "block" : "none";
+    $("ttControls").style.display = isTT || isVB || isBD ? "block" : "none";
     $("simpleControls").style.display = isSimple ? "block" : "none";
     $("bbControls").style.display = isBB && s.status !== "finished" ? "block" : "none";
     $("kbControls").style.display = isKB && s.status !== "finished" ? "block" : "none";
@@ -2483,6 +2538,7 @@
     $("hbControls").style.display = isHB && s.status !== "finished" ? "block" : "none";
     $("frView").style.display = isFR ? "block" : "none";
     $("frControls").style.display = isFR && s.status !== "finished" ? "block" : "none";
+    $("pkControls").style.display = isPK && s.status !== "finished" ? "block" : "none";
     $("twView").style.display = isTW ? "block" : "none";
     $("twControls").style.display = isTW && s.status !== "finished" ? "block" : "none";
     const needToss = isCR && s.status !== "finished" && !!s.needsToss && !tossWaiting(s.matchId);
@@ -2531,13 +2587,10 @@
     } else if (isPK) {
       $("sA").textContent = s.scoreA;
       $("sB").textContent = s.scoreB;
-      $("ttControls").className = "bdMode";                    // full names that wrap
       for (const [t, name] of [["A", nameA], ["B", nameB]]) {
-        $("tt" + t).textContent = name + " won the rally";
-        $("bdServe" + t).textContent = name;
-        $("vbFin" + t).textContent = "Finish: " + name + " wins";
+        $("pkFirst" + t).textContent = name;                   // full names: two similar names must stay different
+        $("pkFin" + t).textContent = "Finish: " + name + " wins";
       }
-      $("vbFinish").style.display = s.status !== "finished" ? "block" : "none";
       updatePickleballUI();
     } else if (isBB) {
       $("bbNames").textContent = nameA + " vs " + nameB;

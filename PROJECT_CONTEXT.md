@@ -43,7 +43,7 @@ engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kab
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
 migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage), 014_players.sql (matches.players + players_version)
-players.js           team players of a match (names only, shirt optional): reads the scorer's typed text, max 30 per team; none for badminton/pickleball/valorant/bgmi.
+players.js           team players of a match (names only, shirt optional): reads the scorer's typed text, max 30 per team; none for badminton/valorant/bgmi.
                      Routes in server.js: GET/PUT /api/match/:id/players (assigned scorer or admin, version check), names in /api/match/:id, socket "players:update"
 categories.js        names of the 5 categories (boys, girls, male_faculty, female_faculty, mix) and stages
 seed.js              creates demo users and 2 table tennis matches (DEMO passwords: do not use on the real server)
@@ -210,8 +210,10 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Stage: admin refuses "group"; the form shows "Knockout round" (stage `knockout`, before the quarter final) for this sport only. Bye = no match.
   actions `toss{data:{server A|B}}` (required before the first rally), `point{team}` = that player WON THE RALLY (+1 only if they were serving,
   else only the serve changes), `finish{data:{winner}}` (walkover before a rally, "retired" after), `undo` (one rally, also a serve change).
-  State: scoreA/B, server, serveSide (right = even score, left = odd), needsServer, firstServer, rallies, winner, ended, resultText.
-  Scorer page: simple score view + the badminton serve box / buttons (updatePickleballUI; counts rallies waiting on the phone).
+  State: scoreA/B, server, serveSide (right = even score, left = odd), needsServer, firstServer, rallyLog ("AAB" = rally winners), winner, ended, resultText.
+  Scorer page: simple score view + #pkControls: SERVING NOW banner (name, side), green POINT +1 (always the server), yellow SERVE CHANGES
+  (always no point); 0.7 s double-tap lock; pkPhone() replays rallyLog + the entries waiting on the phone, so it is right offline too.
+  Team A / B = a team or a player name; the player names go in the Team players box (user 2026-12-25), shown under "Teams".
   Match page: "Serving: X" (MatchLogic.serveLine). NOT supported: doubles, faults (the referee decides them).
 - handball (college rules 1-9 of 2026-12-01 + IHF; Boys and Girls only; no migration: uses period_start, goal, card, end_period, remove, finish;
   settings in matches.config: halfMinutes 15, players 7, knockout, always set by admin.js (2 x 15 every stage, display only; knockout = stage is not group;
@@ -263,7 +265,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   stored on the match (matches.players, players_version). Scorer page box (typed, one per line, shirt optional, max 30
   per team, no lock), saved with PUT /api/match/:id/players (version check -> 409). Students get the list with
   /api/match/:id (+ playersVersion), then live with socket "players:update" { matchId, players, version }; match page
-  "Teams" card (MatchLogic.teamsLines), re-asked after a reconnect. None for badminton / pickleball / valorant / bgmi.
+  "Teams" card (MatchLogic.teamsLines), re-asked after a reconnect. None for badminton / valorant / bgmi.
   Not supported: player stats (batting, bowling, raids, scorers by name), a player database across matches.
 
 ## 7. Database (PostgreSQL, database `livescore`, user `livescore`)

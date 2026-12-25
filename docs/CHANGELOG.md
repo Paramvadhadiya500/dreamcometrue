@@ -9,6 +9,20 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-25 - Pickleball scorer page: separate buttons for point and serve change + player names box
+
+- **What:** a "SERVING NOW" banner (player, right / left side, in the player's colour), a green POINT +1 button (always the server's point) and
+  a yellow SERVE CHANGES button (always no point, the other player serves next). "SERVING" is also under the score. A double tap counts once.
+  Pickleball also has the "Team players" box now, like cricket: the scorer types the names, students see them under "Teams".
+  Admin: Team A / Team B can be a team (CSE) or a player name.
+  The names stay right without internet, also after UNDO. The saved entries and the rules are the same as before.
+- **Why:** the owner tried it: one button per player meant a point one time and a serve change the next, so the scorer could not see what happens;
+  and viewers must see who is playing.
+- **Checked:** `node test.js`, `node test-integration.js`, all browser tests (152 passed) on the laptop. NOT checked: a real phone, the server.
+- **Undo:** `git revert <this commit>` (the old one-button-per-player page comes back; saved matches stay right).
+
+---
+
 ## 2026-12-25 - New sport: Pickleball (singles, Boys / Girls, knockout)
 
 - **What:** new `engines/pickleball.js`: one game to 11, win by 2, no maximum, only the server scores. The scorer picks who serves

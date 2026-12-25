@@ -93,7 +93,7 @@ module.exports = function testPickleball() {
   assert.throws(() => parseMatch(form({ stage: undefined })), /knockout only/);
   assert.throws(() => parseMatch(form({ category: "mix" })), /only for Boys and Girls/);
   assert.throws(() => parseMatch(form({ doubles: true })), /doubles/);
-  assert.strictEqual(hasPlayers("pickleball", {}), false);
+  assert.strictEqual(hasPlayers("pickleball", {}), true, "the Team players box, like cricket");
 
   // lists, history, student page
   const won = [SERVE("A"), ...seq("A".repeat(11))], names = { A: "Rahul", B: "Amit" };

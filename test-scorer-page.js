@@ -1380,7 +1380,7 @@ const blockedTest = (async () => {
   ok("badminton: who serves first, +1 buttons, serving (also offline), game info, walkover, back to table tennis");
 }
 
-// ---- pickleball: who serves first, "won the rally" buttons, server + side (also offline), walkover ----
+// ---- pickleball: who serves first, POINT +1 / SERVE CHANGES, server + side (also offline), double tap, walkover ----
 {
   const pickleball = require("./engines/pickleball");
   const { scoringEvents } = require("./engine");
@@ -1390,63 +1390,85 @@ const blockedTest = (async () => {
   const R = (text) => [...text].map((team) => ({ type: "point", team }));
   const SERVE = (server) => ({ type: "toss", data: { server } });
   const shown = (w, id) => w.el(id).style.display === "block";
-  const hidden = (w, id) => w.el(id).style.display === "none";
   const text = (w, id) => w.el(id).textContent;
+  const now = (w) => text(w, "pkNowName") + " " + text(w, "pkNowSide");
 
   const w = makeWorld({ preset: { "scorer-session": session } });
+  const tap = (won) => { w.ctx.pkRally(won); w.advance(800); };
   w.connect();
   w.ctx.showState(st([]));
-  assert.ok(shown(w, "simpleView") && shown(w, "ttControls") && !shown(w, "simpleControls") && !shown(w, "ttView"));
-  assert.ok(shown(w, "bdServe") && hidden(w, "ttA") && hidden(w, "ttB") && !shown(w, "pkHint") && !shown(w, "bdServing"), "first: who serves?");
-  assert.ok(shown(w, "vbFinish"), "walkover from the start");
+  assert.ok(shown(w, "simpleView") && shown(w, "pkControls") && !shown(w, "ttControls") && !shown(w, "simpleControls"));
+  assert.ok(shown(w, "pkAsk") && !shown(w, "pkPlay"), "first: who serves?");
   w.ctx.pickServer("B");
   assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ server: "B" }));
-  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the RIGHT", "at once, before the server answers");
+  assert.ok(!shown(w, "pkAsk") && shown(w, "pkPlay"), "at once, before the server answers");
+  assert.strictEqual(now(w), "Amit (IT) Serves from the RIGHT side");
   w.ack({ ok: true });
 
   w.ctx.showState(st([SERVE("B"), ...R("B")]));
-  assert.ok(!hidden(w, "ttA") && shown(w, "pkHint"));
-  assert.strictEqual(text(w, "ttA"), "Rahul (CE) won the rally");
-  assert.deepStrictEqual([text(w, "sA"), text(w, "sB")], ["0", "1"]);
-  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the LEFT");
-  assert.ok(w.el("ttB").className.includes("serving") && !w.el("ttA").className.includes("serving"));
+  assert.strictEqual(now(w), "Amit (IT) Serves from the LEFT side");
+  assert.strictEqual(w.el("pkNow").className, "teamB", "the colour of the player who serves");
+  assert.strictEqual(text(w, "pkPointWho"), "Amit (IT) won the rally");
+  assert.strictEqual(text(w, "pkChangeWho"), "Rahul (CE) won the rally and serves next. No point.");
+  assert.deepStrictEqual([text(w, "scA"), text(w, "scB"), text(w, "scSubA"), text(w, "scSubB")], ["0", "1", "", "\u25CF SERVING"]);
 
-  // offline: the side follows the rallies waiting on the phone
+  // the two buttons send who won the rally; a double tap sends one
+  w.ctx.pkRally(true); w.ctx.pkRally(true); w.ctx.pkRally(false);
+  assert.ok(w.el("pkPoint").disabled && w.el("pkChange").disabled, "locked for a moment");
+  assert.strictEqual(w.sent.length, 1, "double tap: one entry");
+  assert.strictEqual(w.sent[0].payload.team, "B", "POINT = the server");
+  assert.strictEqual(text(w, "lastEntry").includes("POINT +1 for Amit (IT)"), true, text(w, "lastEntry"));
+  w.ack({ ok: true });
+  w.ctx.showState(st([SERVE("B"), ...R("BB")]));
+  w.advance(800); w.ctx.updatePickleballUI();                  // (the fake clock does not run the timer)
+  assert.ok(!w.el("pkPoint").disabled && !w.el("pkChange").disabled, "open again");
+
+  // offline: names and side stay right, also an UNDO of rallies the server already has
   w.disconnect();
-  w.ctx.act("point", "B", 1);
-  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the RIGHT", "2 points: right");
-  w.ctx.act("point", "A", 1);
-  assert.strictEqual(text(w, "bdServing"), "Serving: Rahul (CE), from the RIGHT", "side out, 0 points");
-  w.ctx.act("point", "A", 1);
-  assert.strictEqual(text(w, "bdServing"), "Serving: Rahul (CE), from the LEFT", "1 point: left");
+  tap(false);
+  assert.strictEqual(now(w), "Rahul (CE) Serves from the RIGHT side", "serve changed, 0 points");
+  tap(true);
+  assert.strictEqual(now(w), "Rahul (CE) Serves from the LEFT side", "1 point");
   w.ctx.act("undo"); w.ctx.act("undo");
-  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the RIGHT", "both waiting rallies taken back");
+  assert.strictEqual(now(w), "Amit (IT) Serves from the RIGHT side", "both taken back: 2 points");
+  w.ctx.act("undo");
+  assert.strictEqual(now(w), "Amit (IT) Serves from the LEFT side", "takes back a rally the server has");
   w.ctx.act("undo"); w.ctx.act("undo");
-  assert.strictEqual(text(w, "bdServing"), "Serving: shown when the UNDO is sent", "takes back a rally the server has: never a wrong name");
+  assert.ok(shown(w, "pkAsk") && !shown(w, "pkPlay"), "the first-server pick taken back too: ask again");
   w.connect();
-  while (w.sent.length) w.ack({ ok: true });
+  const types = [];
+  while (w.sent.length) { const p = w.ack({ ok: true }); types.push(p.type + (p.team || "")); }
+  assert.deepStrictEqual(types, ["pointA", "pointA", "undo", "undo", "undo", "undo", "undo"]);
 
-  w.ctx.showState(st([SERVE("A"), ...R("AB")]));
-  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the RIGHT");
-  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "point", team: "A", value: 1 }), "Match 1: Rally won by team A");
+  // the last point waits offline: no more rallies, so nothing the server would refuse
+  w.ctx.showState(st([SERVE("A"), ...R("A".repeat(10))]));
+  w.disconnect();
+  tap(true);
+  assert.strictEqual(text(w, "pkNowSide"), "Match over: waiting to send");
+  assert.ok(w.el("pkPoint").disabled && w.el("pkChange").disabled);
+  tap(true);
+  w.connect();
+  assert.strictEqual(w.sent.length, 1, "only the winning point");
+  w.ack({ ok: true });
+
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "point", team: "A", value: 1, data: { point: false } }), "Match 1: Serve changes to team A");
   assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "toss", data: { server: "B" } }), "Match 1: First serve: player B");
 
-  // finished: no buttons that the server would refuse
   w.ctx.showState({ ...st([SERVE("A"), ...R("A".repeat(11))]), resultText: "Rahul (CE) won 11-0" });
-  assert.ok(hidden(w, "ttA") && hidden(w, "ttB") && !shown(w, "vbFinish") && !shown(w, "bdServing") && !shown(w, "pkHint"));
+  assert.ok(!shown(w, "pkControls"), "finished: no buttons that the server would refuse");
+  assert.deepStrictEqual([text(w, "scSubA"), text(w, "scSubB")], ["", ""]);
   assert.strictEqual(text(w, "status"), "FINISHED. Rahul (CE) won 11-0");
 
   w.ctx.showState(st([]));
+  assert.strictEqual(text(w, "pkFinA"), "Finish: Rahul (CE) wins");
   w.ctx.finishWithWinner("A");
   assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ winner: "A" }));
   w.ack({ ok: true });
 
-  // a table tennis match next: its normal buttons, nothing of pickleball left
   w.ctx.showState({ matchId: "m1", name: "Match 1", sport: "table_tennis", teamA: "CSE", teamB: "ECE", pointsA: 0, pointsB: 0,
     gamesA: 0, gamesB: 0, finishedGames: [], winner: null, status: "live", version: ++version, started: true });
-  assert.ok(!shown(w, "bdServe") && !shown(w, "bdServing") && !shown(w, "pkHint") && !shown(w, "simpleView") && !hidden(w, "ttA"));
-  assert.strictEqual(text(w, "ttA"), "+1 CSE");
-  ok("pickleball: who serves first, rally buttons, server and side (also offline), walkover, back to table tennis");
+  assert.ok(!shown(w, "pkControls") && !shown(w, "simpleView") && shown(w, "ttControls"));
+  ok("pickleball: who serves first, POINT +1 / SERVE CHANGES, server and side (also offline), double tap, walkover");
 }
 
 // ---- START MATCH: optional button before the first entry (not cricket, not football) ----

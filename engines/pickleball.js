@@ -40,7 +40,7 @@ function compute(events, match) {
   let scoreA = 0, scoreB = 0;
   let firstServer = null;          // picked by the scorer (the toss)
   let server = null;               // who serves the next rally
-  let rallies = 0;                 // rallies played (a toss is only allowed before the first)
+  let rallyLog = "";               // who won each rally, "AAB": the scorer's phone replays it (UNDO without internet)
   let winner = null;
   let ended = null;
 
@@ -51,7 +51,7 @@ function compute(events, match) {
       if (isTeam(s) && !firstServer) { firstServer = s; server = s; }   // the server never stores a bad one
     } else if (e.type === "point") {
       if (!isTeam(e.team) || !server) continue;               // without a first server nobody can score (never stored)
-      rallies++;
+      rallyLog += e.team;
       if (e.team !== server) { server = e.team; continue; }   // side out: only the serve changes
       if (e.team === "A") scoreA++; else scoreB++;
       if (Math.max(scoreA, scoreB) >= cfg.gamePoints && Math.abs(scoreA - scoreB) >= cfg.winBy) {
@@ -60,7 +60,7 @@ function compute(events, match) {
       }
     } else if (e.type === "finish") {
       const w = isObject(e.data) ? e.data.winner : null;
-      if (isTeam(w)) { winner = w; ended = rallies === 0 ? "walkover" : "retired"; }   // the server never stores a bad winner
+      if (isTeam(w)) { winner = w; ended = rallyLog === "" ? "walkover" : "retired"; }   // the server never stores a bad winner
     }
   }
 
@@ -77,7 +77,7 @@ function compute(events, match) {
     gamePoints: cfg.gamePoints,
     winBy: cfg.winBy,
     scoreA, scoreB,
-    rallies,
+    rallyLog,
     firstServer,
     server: serving,
     serveSide: serving ? ((serving === "A" ? scoreA : scoreB) % 2 === 0 ? "right" : "left") : null,

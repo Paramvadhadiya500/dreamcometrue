@@ -1,7 +1,8 @@
 // Pickleball (singles, one game to 11, win by 2, only the server scores) through the REAL server, database and pages:
-//  - the ADMIN creates a Girls match: Player labels, "Knockout round" instead of Group, Mix refused;
-//  - the SCORER on a 360 px phone: picks who serves, taps who won each rally, UNDO, 11-1 ends the match;
-//  - a STUDENT sees the score, "Serving: ..." also when only the serve changes, the result, and the home card.
+//  - the ADMIN creates a Girls match: Team labels, "Knockout round" instead of Group, Mix refused;
+//  - the SCORER on a 360 px phone: picks who serves, then POINT +1 or SERVE CHANGES after each rally, UNDO, 11-1 ends the match;
+//    before the match the scorer types the player names (Team players box, like cricket);
+//  - a STUDENT sees the names, the score, "Serving: ..." also when only the serve changes, the result, and the home card.
 const { test, expect } = require("@playwright/test");
 const { BASE_URL, RUN, SCORER, PASSWORD, ADMIN, openDb, scorerSocket } = require("./helpers");
 
@@ -10,7 +11,7 @@ test.use({ viewport: { width: 360, height: 740 } });
 const A = "Priya Shah (CSPIT-CE)";
 const B = "Neha Patel (DEPSTAR-IT)";
 
-test("pickleball: admin creates it, scorer taps who won the rally, student sees score and serve live", async ({ page, browser }) => {
+test("pickleball: admin creates it, scorer taps point or serve changes, student sees score and serve live", async ({ page, browser }) => {
   test.setTimeout(60000);
   const pool = openDb();
   let id = null;
@@ -30,7 +31,7 @@ test("pickleball: admin creates it, scorer taps who won the rally, student sees 
     expect(await stages()).toEqual(["group", "quarter_final", "semi_final", "final"]);
     await expect(admin.locator("#fStage")).toHaveValue("group");
     await admin.locator("#fSport").selectOption("pickleball");
-    await expect(admin.locator("#lblTeamA")).toHaveText("Player A (name + institute)");
+    await expect(admin.locator("#lblTeamA")).toHaveText("Team A (team or player name)");
     await admin.locator("#fComp").fill("E2E Pickleball " + RUN);
     await admin.locator("#fTeamA").fill(A);
     await admin.locator("#fTeamB").fill(B);
@@ -66,17 +67,26 @@ test("pickleball: admin creates it, scorer taps who won the rally, student sees 
     await page.locator("#p").fill(PASSWORD);
     await page.getByRole("button", { name: "Log in" }).click();
     await page.locator("#match").selectOption(id);
-    await expect(page.locator("#bdServe")).toBeVisible();
-    await expect(page.locator("#ttA")).toBeHidden();
+    await expect(page.locator("#pkAsk")).toBeVisible();
+    await expect(page.locator("#pkPlay")).toBeHidden();
 
     const student = await browser.newPage({ viewport: { width: 360, height: 740 } });
     await student.goto("/match.html?id=" + id);
     await expect(student.locator("#pkServe")).toHaveText("Waiting for the first serve");
 
-    await page.locator("#bdServeB").click();
-    await expect(page.locator("#bdServing")).toHaveText("Serving: " + B + ", from the RIGHT");
+    // the player names: scorer types them, the student sees them at once
+    await page.locator("#plToggle").click();
+    await page.locator("#plA").fill("Priya Shah");
+    await page.locator("#plB").fill("Neha Patel");
+    await page.getByRole("button", { name: "SAVE PLAYERS" }).click();
+    await expect(page.locator("#plMsg")).toHaveText(/^Saved ✓/);
+    await expect(student.locator("#teamsA li")).toHaveText(["Priya Shah"]);
+    await expect(student.locator("#teamsB li")).toHaveText(["Neha Patel"]);
+
+    await page.locator("#pkFirstB").click();
+    await expect(page.locator("#pkNow")).toHaveText("SERVING NOW" + B + "Serves from the RIGHT side");
     await expect(student.locator("#pkServe")).toHaveText("Serving: " + B);
-    for (const b of ["ttA", "ttB", "vbFinA", "vbFinB", "undo"]) {
+    for (const b of ["pkPoint", "pkChange", "pkFinA", "pkFinB", "undo"]) {
       const el = page.locator("#" + b);
       await expect(el, b).toBeVisible();
       expect(await el.evaluate((e) => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight), b + " text is not cut off").toBe(true);
@@ -87,27 +97,27 @@ test("pickleball: admin creates it, scorer taps who won the rally, student sees 
     expect(await page.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
 
     // B scores; A wins a rally: no point, only the serve changes; UNDO gives the serve back
-    await page.locator("#ttB").click();
+    await page.locator("#pkPoint").click();
     await expect(page.locator("#scB")).toHaveText("1");
-    await expect(page.locator("#bdServing")).toHaveText("Serving: " + B + ", from the LEFT");
-    await page.locator("#ttA").click();
+    await expect(page.locator("#pkNow")).toHaveText("SERVING NOW" + B + "Serves from the LEFT side");
+    await page.locator("#pkChange").click();
     await expect(student.locator("#pkServe")).toHaveText("Serving: " + A);
     await expect(student.locator("#sA")).toHaveText("0");
     await expect(student.locator("#sB")).toHaveText("1");
     await page.locator("#undo").click();
     await expect(student.locator("#pkServe")).toHaveText("Serving: " + B);
-    await page.locator("#ttA").click();
-    await expect(page.locator("#bdServing")).toHaveText("Serving: " + A + ", from the RIGHT");
+    await page.locator("#pkChange").click();
+    await expect(page.locator("#pkNow")).toHaveText("SERVING NOW" + A + "Serves from the RIGHT side");
     if (process.env.SHOTS) {
       await page.screenshot({ path: process.env.SHOTS + "/pk-scorer.png", fullPage: true });
       await student.screenshot({ path: process.env.SHOTS + "/pk-student.png", fullPage: true });
     }
 
-    for (let i = 0; i < 10; i++) await page.locator("#ttA").click();
+    for (let i = 0; i < 10; i++) await page.locator("#pkPoint").click();
     await expect(page.locator("#scA")).toHaveText("10");
-    await page.locator("#ttA").click();
+    await page.locator("#pkPoint").click();
     await expect(page.locator("#status")).toHaveText("FINISHED. " + A + " won 11-1");
-    await expect(page.locator("#ttA")).toBeHidden();
+    await expect(page.locator("#pkControls")).toBeHidden();
     await expect(student.locator("#result")).toHaveText(A + " won 11-1");
     await expect(student.locator("#pkServe")).toBeHidden();
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "match page: no sideways scrolling").toBeLessThanOrEqual(360);
