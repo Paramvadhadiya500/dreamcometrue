@@ -60,6 +60,8 @@ const SPORT_ICONS = {
     '<circle cx="7" cy="17" r="4.4"/>',
   "table-tennis": '<circle cx="9.6" cy="9.6" r="7.2"/><path class="t w36" d="M14.8 14.8l5.4 5.4"/>' +
     '<circle cx="19.6" cy="4.6" r="2.4"/>',
+  pickleball: '<g transform="rotate(-35 9.5 11)"><rect x="4" y="1.6" width="11" height="13.4" rx="4"/><path class="t w36" d="M9.5 15v6"/></g>' +
+    '<circle cx="18.8" cy="6.4" r="4"/><circle class="kf" cx="17.5" cy="5.4" r=".8"/><circle class="kf" cx="20.1" cy="5.4" r=".8"/><circle class="kf" cx="18.8" cy="7.9" r=".8"/>',
   chess: '<circle cx="12" cy="5.6" r="3.2"/><path d="M8.8 10h6.4l-.9 1.8c1.3 2.2 2 4.4 2 6.6H7.7c0-2.2.7-4.4 2-6.6z"/>' +
     '<rect x="5.5" y="19" width="13" height="3" rx="1.2"/>',
   handball: '<circle cx="14.6" cy="9.6" r="7"/><path class="k" d="M8 8.3c3.2 1.3 8.4 1.3 13 0M9.2 14c2.7-1.8 8.1-1.8 10.8 0"/>' +

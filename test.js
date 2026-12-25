@@ -1204,6 +1204,7 @@ require("./test-tug-of-war")();
 
 // ======================= Badminton (college rule: best of 3 games to 15, win by 2, cap 21; who serves) =======================
 require("./test-badminton")();
+require("./test-pickleball")();
 
 // ======================= Handball (IHF + college: goals, warnings, 2-minute suspensions, red cards) =======================
 require("./test-handball")();
@@ -2009,13 +2010,13 @@ const { createQueue } = require("./public/queue");
   // the fixed list: the 14 sports of the design + Frisbee, Valorant, BGMI (user decision 2026-12-02),
   // minus Athletics, Throwball, Table Football (removed 2026-12-03: not played at this event)
   assert.deepStrictEqual(H.SPORTS.map((s) => s.name), ["Cricket", "Football", "Kabaddi", "Volleyball", "Basketball",
-    "Badminton", "Table Tennis", "Chess", "Handball", "Kho-Kho", "Tug of War",
+    "Badminton", "Table Tennis", "Pickleball", "Chess", "Handball", "Kho-Kho", "Tug of War",
     "Frisbee", "Valorant", "BGMI"]);
   assert.strictEqual(new Set(H.SPORTS.map((s) => s.slug)).size, H.SPORTS.length, "no slug twice");
 
   // every sport the admin can choose has a circle (a new engine without a circle would land in "Other")
   for (const key of ["cricket", "table_tennis", "volleyball", "basketball", "kabaddi", "football", "handball", "frisbee",
-    "tug_of_war", "badminton", "valorant", "bgmi"]) {
+    "tug_of_war", "badminton", "pickleball", "valorant", "bgmi"]) {
     assert.notStrictEqual(H.sportOf({ sport: key, competition: "Whatever" }), "other", key + " has its own circle");
   }
   const so = (sport, competition) => H.sportOf({ sport, competition });

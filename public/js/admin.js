@@ -6,7 +6,7 @@ let session = JSON.parse(localStorage.getItem(SKEY) || "null");
 let overview = { matches: [], users: [], teams: [], competitions: [] };
 let editingId = null;
 
-const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", handball: "Handball", frisbee: "Frisbee", tug_of_war: "Tug of War", badminton: "Badminton", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
+const SPORT_NAMES = { cricket: "Cricket", table_tennis: "Table Tennis", volleyball: "Volleyball", basketball: "Basketball", kabaddi: "Kabaddi", football: "Football", handball: "Handball", frisbee: "Frisbee", tug_of_war: "Tug of War", badminton: "Badminton", pickleball: "Pickleball", valorant: "Valorant", bgmi: "BGMI", simple: "Other sport" };
 // live stream only (no scorer, no score): the form asks for a YouTube link instead of scorers
 const STREAM_SPORTS = ["valorant", "bgmi"];
 const isStream = (sport) => STREAM_SPORTS.includes(sport);
@@ -250,11 +250,13 @@ function sportChanged() {
   $("frGroup").style.display = s === "frisbee" ? "block" : "none";
   $("twGroup").style.display = s === "tug_of_war" ? "block" : "none";
   $("bdGroup").style.display = s === "badminton" ? "block" : "none";
+  $("pkGroup").style.display = s === "pickleball" ? "block" : "none";
+  pickleballStages();
   // badminton and table tennis: Singles or Doubles (same scoring)
   const canDouble = s === "badminton" || s === "table_tennis";
   $("dbGroup").style.display = canDouble ? "block" : "none";
-  // badminton SINGLES is one player against one player: "Name (Institute)" in the two boxes; doubles: team names
-  const bd = s === "badminton" && $("fDoubles").value !== "true";
+  // pickleball and badminton SINGLES is one player against one player: "Name (Institute)" in the two boxes; doubles: team names
+  const bd = s === "pickleball" || (s === "badminton" && $("fDoubles").value !== "true");
   $("lblTeamA").textContent = bd ? "Player A (name + institute)" : "Team A";
   $("lblTeamB").textContent = bd ? "Player B (name + institute)" : "Team B";
   $("fTeamA").placeholder = bd ? "e.g. Rahul (CSPIT-CE)" : "e.g. CSE";
@@ -262,6 +264,36 @@ function sportChanged() {
   $("streamGroup").style.display = isStream(s) ? "block" : "none";
   $("scorerGroup").style.display = isStream(s) ? "none" : "block";
   showStreamHint();
+}
+
+// Pickleball is knockout only: "Knockout round" (before the quarter final) instead of "Group". Every other sport: the
+// normal list. An option that an old match of another sport brought in (openForm) has no data-pk and stays.
+function pickleballStages() {
+  const pk = $("fSport").value === "pickleball";
+  const list = $("fStage");
+  const find = (v) => [...list.options].find((o) => o.value === v);
+  let ko = find("knockout");
+  if (pk && !ko) {
+    ko = document.createElement("option");
+    ko.value = "knockout";
+    ko.textContent = "Knockout round (before the Quarter Final)";
+    ko.dataset.pk = "1";
+    list.insertBefore(ko, find("quarter_final"));
+  }
+  if (pk && list.value === "group") list.value = "knockout";
+  if (!pk && ko && ko.dataset.pk) {
+    if (list.value === "knockout") list.value = "group";
+    ko.remove();
+  }
+  find("group").disabled = pk;
+}
+
+// Pickleball: Boys and Girls only (the server refuses the others).
+function showPickleballHint() {
+  const cat = $("fCat").value;
+  const warn = !!cat && cat !== "boys" && cat !== "girls";
+  $("pkHint").textContent = warn ? "Pickleball is only for Student Boys and Student Girls" : "";
+  $("pkHint").className = warn ? "small warn" : "small";
 }
 
 // Valorant / BGMI: only for Student Boys (the server refuses anything else)
@@ -371,6 +403,7 @@ function showOversHint() {
   showHandballHint();
   showFrisbeeHint();
   showBadmintonHint();
+  showPickleballHint();
 }
 
 function fillCollegeOvers() {
@@ -390,6 +423,7 @@ function openForm(m) {
   $("fTime").value = m ? toLocalInput(m.startTime) : "";
   $("fVenue").value = m ? m.venue : "";
   $("fCat").value = m ? m.category || "" : "";
+  pickleballStages();                  // first: a pickleball match needs its "Knockout round" in the list
   // an old match can have stage "knockout", which the list no longer offers: add it so saving keeps it
   const stage = m ? m.stage : "group";
   if (![...$("fStage").options].some((o) => o.value === stage)) {

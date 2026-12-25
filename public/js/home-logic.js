@@ -48,6 +48,7 @@
     { slug: "basketball", name: "Basketball", keys: ["basketball"] },
     { slug: "badminton", name: "Badminton", keys: ["badminton"] },
     { slug: "table-tennis", name: "Table Tennis", keys: ["table_tennis"] },
+    { slug: "pickleball", name: "Pickleball", keys: ["pickleball"] },
     { slug: "chess", name: "Chess", keys: [] },
     { slug: "handball", name: "Handball", keys: ["handball"] },
     { slug: "kho-kho", name: "Kho-Kho", keys: [] },

@@ -11,6 +11,7 @@ const football = require("./engines/football");
 const handball = require("./engines/handball");
 const frisbee = require("./engines/frisbee");
 const badminton = require("./engines/badminton");
+const pickleball = require("./engines/pickleball");
 const stream = require("./engines/stream");
 const { buildHistory } = require("./audit");
 const { CATEGORIES, STAGES, DOUBLES_SPORTS, isDoubles } = require("./categories");
@@ -44,12 +45,13 @@ const KABADDI_MINUTES = Object.fromEntries(KABADDI_CATEGORIES.map((c) =>
 const FOOTBALL_CATEGORIES = ["boys", "girls"];
 const BADMINTON_CATEGORIES = ["boys", "girls", "male_faculty", "female_faculty"];   // singles: no Mix
 const BADMINTON_DOUBLES_CATEGORIES = [...BADMINTON_CATEGORIES, "mix"];               // doubles: Mix too (user 2026-12-05)
+const PICKLEBALL_CATEGORIES = ["boys", "girls"];
 const HANDBALL_CATEGORIES = ["boys", "girls"];
 const FRISBEE_CATEGORIES = ["boys", "girls", "mix"];
 const FOOTBALL_FORMAT = Object.fromEntries(FOOTBALL_CATEGORIES.map((c) =>
   [c, { minutes: football.collegeHalfMinutes(c), players: football.collegePlayers(c) }]));
 
-const SPORT_PREFIX = { cricket: "cr", table_tennis: "tt", volleyball: "vb", basketball: "bb", kabaddi: "kb", football: "fb", tug_of_war: "tw", badminton: "bd", handball: "hb", frisbee: "fr", valorant: "va", bgmi: "bg", simple: "sm" };
+const SPORT_PREFIX = { cricket: "cr", table_tennis: "tt", volleyball: "vb", basketball: "bb", kabaddi: "kb", football: "fb", tug_of_war: "tw", badminton: "bd", pickleball: "pk", handball: "hb", frisbee: "fr", valorant: "va", bgmi: "bg", simple: "sm" };
 
 class Problem extends Error {
   constructor(message, status = 400) {
@@ -104,6 +106,11 @@ function parseMatch(body) {
   if (sport === "frisbee" && category !== "" && !FRISBEE_CATEGORIES.includes(category)) {
     throw new Problem("frisbee is only for Boys, Girls and Mix");
   }
+  // college rule (user 2026-12-25): Boys and Girls, singles, knockout only (so no points table)
+  if (sport === "pickleball" && category !== "" && !PICKLEBALL_CATEGORIES.includes(category)) {
+    throw new Problem("pickleball is only for Boys and Girls");
+  }
+  if (sport === "pickleball" && stage === "group") throw new Problem("pickleball is knockout only: choose the round");
   // Singles / Doubles: only badminton and table tennis (same scoring; see categories.js). Not sent = singles.
   const doubles = body.doubles === undefined || body.doubles === null ? false : body.doubles;
   if (typeof doubles !== "boolean") throw new Problem("doubles must be true or false");
@@ -210,6 +217,9 @@ function parseMatch(body) {
     // Anything else the page sends in config is ignored.
     config = badminton.normalizeConfig({});
     if (doubles) config.doubles = true;            // the engine ignores it: same scoring
+  } else if (sport === "pickleball") {
+    // college rule, not editable: one game to 11, win by 2, no maximum
+    config = pickleball.normalizeConfig({});
   }
 
   let scorers;
@@ -412,6 +422,8 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
             // Singles <-> doubles may change (only a label, same scoring): normalizeConfig drops "doubles".
             (m.sport !== "badminton" ||
               JSON.stringify(badminton.normalizeConfig(old.config)) === JSON.stringify(badminton.normalizeConfig(m.config))) &&
+            // pickleball: the same (11 points, win by 2)
+            (m.sport !== "pickleball" || JSON.stringify(pickleball.normalizeConfig(old.config)) === JSON.stringify(m.config)) &&
             // kabaddi: the minutes may change (shown only), but group <-> knockout may not: it decides draw or tie-break
             (m.sport !== "kabaddi" || kabaddi.normalizeConfig(old.config).knockout === m.config.knockout) &&
             // football: same rule (group = draw allowed, knockout = extra time / penalties)

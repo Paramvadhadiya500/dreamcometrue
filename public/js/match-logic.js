@@ -32,6 +32,12 @@
     return YOUTUBE_HOSTS.indexOf(u.hostname.toLowerCase()) >= 0 ? u.href : "";
   }
 
+  // pickleball: the line under the score, "" when finished
+  function serveLine(s) {
+    if (s.sport !== "pickleball" || s.status === "finished") return "";
+    return s.server ? "Serving: " + teamName(s, s.server) : "Waiting for the first serve";
+  }
+
   function scoreSentence(s) {
     var A = teamName(s, "A"), B = teamName(s, "B");
     var text;
@@ -59,6 +65,9 @@
       var bl = gameLines(s);
       text = "Games: " + A + " " + s.gamesA + ", " + B + " " + s.gamesB + "." +
         (s.status === "finished" ? "" : " " + bl.label + ": " + s.pointsA + " to " + s.pointsB + ".");
+    } else if (s.sport === "pickleball") {
+      var serve = serveLine(s);
+      text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." + (serve ? " " + serve + "." : "");
     } else if (s.sport === "basketball") {
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." + (s.status === "finished" ? "" : " " + s.periodName + ".");
     } else if (s.sport === "kabaddi") {
@@ -583,7 +592,7 @@
     return { show: teams[0].rows.length + teams[1].rows.length > 0, teams: teams };
   }
 
-  var api = { ballKind: ballKind, teamsLines: teamsLines, streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
+  var api = { ballKind: ballKind, teamsLines: teamsLines, streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, serveLine: serveLine, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     cricketLines: cricketLines, basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop,
     gameLines: gameLines, handballLines: handballLines, handballPop: handballPop,

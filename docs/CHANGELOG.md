@@ -9,6 +9,20 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-25 - New sport: Pickleball (singles, Boys / Girls, knockout)
+
+- **What:** new `engines/pickleball.js`: one game to 11, win by 2, no maximum, only the server scores. The scorer picks who serves
+  first, then taps who won each rally; the app gives the point or only changes the serve, and shows who serves and from
+  which side (right = even score, left = odd). Students see the score and "Serving: ...". Own icon and colour on the home page.
+  Admin: knockout only, with a "Knockout round" stage for pickleball (before the Quarter Final). No database migration.
+- **Why:** the college added pickleball; the owner gave the rules and approved the plan. New after the UI freeze (21 Dec), so
+  the scoring code of the other sports was not touched; their pages only got small additions.
+- **Checked:** `node test.js`, `node test-integration.js` and all browser tests (152 passed) on the laptop, with new pickleball tests in each
+  page test. NOT checked: a real phone, and the server (not pushed, not deployed).
+- **Undo:** delete the pickleball matches in admin first (the old code does not know the sport), then `git revert <this commit>`.
+
+---
+
 ## 2026-12-25 - Load test: 7,500 fake students + about 10 real scorers; server is now 8 GiB (by hand)
 
 - **What:** by hand, by the owner: main server changed from `c7i-flex.large` (4 GiB) to `m7i-flex.large` (8 GiB, still

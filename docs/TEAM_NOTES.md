@@ -78,6 +78,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - Viewers need no login.
 - Cricket: a tie goes to a Super Over (repeat until a winner); abandoned knockout = scorer picks winner + reason.
 - Volleyball: best of 3; 3rd set to 25 (group/QF) or 15 (SF/final).
+- Pickleball: singles, Boys/Girls, knockout only, one game to 11, win by 2, no maximum; only the server scores.
 - Badminton: best of 3 to 15, win by 2, cap 21. Frisbee point cap 11. Kabaddi super tackle = 2 points.
 - Team players: names only, no lock, shirt optional; no live player stats before the event.
 - Student match page: no red except the LIVE text and real red cards. Light/dark button, light by default.

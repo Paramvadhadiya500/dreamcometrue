@@ -70,6 +70,7 @@ main { padding: 28px 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: b
 [data-sport="handball"] { --c: #4338ca; }     [data-sport="kho-kho"] { --c: #4d7c0f; }
 [data-sport="tug-of-war"] { --c: #92400e; }   [data-sport="frisbee"] { --c: #0e7490; }
 [data-sport="valorant"] { --c: #a21caf; }     [data-sport="bgmi"] { --c: #a16207; }
+[data-sport="pickleball"] { --c: #1d4ed8; }
 [data-theme="dark"] [data-sport] { --c: #8fb8ef; }
 [data-theme="dark"] [data-sport="cricket"] { --c: #4ade80; }      [data-theme="dark"] [data-sport="football"] { --c: #2dd4bf; }
 [data-theme="dark"] [data-sport="kabaddi"] { --c: #fbbf24; }      [data-theme="dark"] [data-sport="volleyball"] { --c: #38bdf8; }
@@ -78,6 +79,7 @@ main { padding: 28px 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: b
 [data-theme="dark"] [data-sport="handball"] { --c: #818cf8; }     [data-theme="dark"] [data-sport="kho-kho"] { --c: #a3e635; }
 [data-theme="dark"] [data-sport="tug-of-war"] { --c: #e0a96d; }   [data-theme="dark"] [data-sport="frisbee"] { --c: #22d3ee; }
 [data-theme="dark"] [data-sport="valorant"] { --c: #e879f9; }     [data-theme="dark"] [data-sport="bgmi"] { --c: #facc15; }
+[data-theme="dark"] [data-sport="pickleball"] { --c: #60a5fa; }
 
 /* the icon itself (home.js sportIcon): filled shapes in --c; "k"/"kf" parts in --cut (the color behind the icon)
    so seams look cut out of the ball; "t" = thick lines (arms, legs, handle) */

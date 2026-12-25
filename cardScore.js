@@ -49,6 +49,9 @@ const SPORTS = {
   cricket,
   table_tennis: (s) => bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames),
   badminton: (s) => bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames),
+  pickleball: (s) => ({
+    scoreA: String(s.scoreA), scoreB: String(s.scoreB), detail: s.status === "finished" ? "" : "Game to " + s.gamePoints,
+  }),
   volleyball: (s) => bestOf(s, s.setsA, s.setsB, "Set", s.finishedSets),
   tug_of_war: (s) => ({
     scoreA: String(s.pullsA), scoreB: String(s.pullsB),

@@ -1380,6 +1380,75 @@ const blockedTest = (async () => {
   ok("badminton: who serves first, +1 buttons, serving (also offline), game info, walkover, back to table tennis");
 }
 
+// ---- pickleball: who serves first, "won the rally" buttons, server + side (also offline), walkover ----
+{
+  const pickleball = require("./engines/pickleball");
+  const { scoringEvents } = require("./engine");
+  let version = 0;
+  const st = (events) => ({ matchId: "m1", name: "Match 1", sport: "pickleball", teamA: "Rahul (CE)", teamB: "Amit (IT)",
+    ...pickleball.compute(scoringEvents(events), { config: {} }), version: ++version, started: events.length > 0, undoable: events.length });
+  const R = (text) => [...text].map((team) => ({ type: "point", team }));
+  const SERVE = (server) => ({ type: "toss", data: { server } });
+  const shown = (w, id) => w.el(id).style.display === "block";
+  const hidden = (w, id) => w.el(id).style.display === "none";
+  const text = (w, id) => w.el(id).textContent;
+
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(st([]));
+  assert.ok(shown(w, "simpleView") && shown(w, "ttControls") && !shown(w, "simpleControls") && !shown(w, "ttView"));
+  assert.ok(shown(w, "bdServe") && hidden(w, "ttA") && hidden(w, "ttB") && !shown(w, "pkHint") && !shown(w, "bdServing"), "first: who serves?");
+  assert.ok(shown(w, "vbFinish"), "walkover from the start");
+  w.ctx.pickServer("B");
+  assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ server: "B" }));
+  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the RIGHT", "at once, before the server answers");
+  w.ack({ ok: true });
+
+  w.ctx.showState(st([SERVE("B"), ...R("B")]));
+  assert.ok(!hidden(w, "ttA") && shown(w, "pkHint"));
+  assert.strictEqual(text(w, "ttA"), "Rahul (CE) won the rally");
+  assert.deepStrictEqual([text(w, "sA"), text(w, "sB")], ["0", "1"]);
+  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the LEFT");
+  assert.ok(w.el("ttB").className.includes("serving") && !w.el("ttA").className.includes("serving"));
+
+  // offline: the side follows the rallies waiting on the phone
+  w.disconnect();
+  w.ctx.act("point", "B", 1);
+  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the RIGHT", "2 points: right");
+  w.ctx.act("point", "A", 1);
+  assert.strictEqual(text(w, "bdServing"), "Serving: Rahul (CE), from the RIGHT", "side out, 0 points");
+  w.ctx.act("point", "A", 1);
+  assert.strictEqual(text(w, "bdServing"), "Serving: Rahul (CE), from the LEFT", "1 point: left");
+  w.ctx.act("undo"); w.ctx.act("undo");
+  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the RIGHT", "both waiting rallies taken back");
+  w.ctx.act("undo"); w.ctx.act("undo");
+  assert.strictEqual(text(w, "bdServing"), "Serving: shown when the UNDO is sent", "takes back a rally the server has: never a wrong name");
+  w.connect();
+  while (w.sent.length) w.ack({ ok: true });
+
+  w.ctx.showState(st([SERVE("A"), ...R("AB")]));
+  assert.strictEqual(text(w, "bdServing"), "Serving: Amit (IT), from the RIGHT");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "point", team: "A", value: 1 }), "Match 1: Rally won by team A");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "toss", data: { server: "B" } }), "Match 1: First serve: player B");
+
+  // finished: no buttons that the server would refuse
+  w.ctx.showState({ ...st([SERVE("A"), ...R("A".repeat(11))]), resultText: "Rahul (CE) won 11-0" });
+  assert.ok(hidden(w, "ttA") && hidden(w, "ttB") && !shown(w, "vbFinish") && !shown(w, "bdServing") && !shown(w, "pkHint"));
+  assert.strictEqual(text(w, "status"), "FINISHED. Rahul (CE) won 11-0");
+
+  w.ctx.showState(st([]));
+  w.ctx.finishWithWinner("A");
+  assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ winner: "A" }));
+  w.ack({ ok: true });
+
+  // a table tennis match next: its normal buttons, nothing of pickleball left
+  w.ctx.showState({ matchId: "m1", name: "Match 1", sport: "table_tennis", teamA: "CSE", teamB: "ECE", pointsA: 0, pointsB: 0,
+    gamesA: 0, gamesB: 0, finishedGames: [], winner: null, status: "live", version: ++version, started: true });
+  assert.ok(!shown(w, "bdServe") && !shown(w, "bdServing") && !shown(w, "pkHint") && !shown(w, "simpleView") && !hidden(w, "ttA"));
+  assert.strictEqual(text(w, "ttA"), "+1 CSE");
+  ok("pickleball: who serves first, rally buttons, server and side (also offline), walkover, back to table tennis");
+}
+
 // ---- START MATCH: optional button before the first entry (not cricket, not football) ----
 {
   const { getEngine } = require("./engines");

@@ -14,7 +14,7 @@ const STAGES = {
   quarter_final: "Quarter Final",
   semi_final: "Semi Final",
   final: "Final",
-  knockout: "Knockout",          // old matches only; the admin form no longer offers it
+  knockout: "Knockout",          // pickleball: the rounds before the quarter final; other sports: old matches only
 };
 
 const categoryLabel = (c) => (Object.hasOwn(CATEGORIES, c) ? CATEGORIES[c] : "");

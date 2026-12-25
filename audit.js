@@ -115,7 +115,8 @@ function actionText(e, names, sport) {
     const p = e.data && Number.isInteger(e.data.pull) ? "Pull " + e.data.pull : "Pull";
     return p + " won by " + (names[e.team] || e.team);
   }
-  if (sport === "badminton" && e.type === "toss") {
+  if (sport === "pickleball" && e.type === "point") return "Rally won by " + (names[e.team] || e.team);   // a point only if they served
+  if ((sport === "badminton" || sport === "pickleball") && e.type === "toss") {
     const s = e.data ? e.data.server : null;
     return "First serve: " + (names[s] || s || "?");
   }

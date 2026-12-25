@@ -13,6 +13,7 @@ const SPORTS = [
   ["table_tennis", {}],
   ["badminton", {}],
   ["badminton_doubles", { doubles: true }],
+  ["pickleball", {}],
   ["volleyball", {}],
   ["basketball", {}],
   ["kabaddi", {}],

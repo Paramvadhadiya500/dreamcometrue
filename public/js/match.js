@@ -210,6 +210,8 @@ socket.on("score:update", (s) => {
   if (!isKB && !isFB && !isTW && !isHB && !isFR) $("kbPop").hidden = true;  // the pop-up box is shared by kabaddi, football, tug of war, handball, frisbee
   if (!isHB) { lastHandball = null; clearInterval(hbTimer); hbTimer = null; }
   if (!isFR) { lastFrisbee = null; clearInterval(frTimer); frTimer = null; }
+  $("pkServe").textContent = MatchLogic.serveLine(s);     // pickleball only, "" for every other sport
+  $("pkServe").hidden = !$("pkServe").textContent;
   if (!isKB) $("kbRaiding").hidden = true;
   if (!isFB) $("fbPenalty").hidden = true;
 
