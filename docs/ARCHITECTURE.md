@@ -229,9 +229,10 @@ Replace `fixed` with the real idle-server number from `free -m`.
 | 2,000 | 4 GiB (c7i-flex.large) | PASS, all checks (2026-11-28). Score to phones p95 15 ms. |
 | 5,000 | 4 GiB (c7i-flex.large) | Server PASS (2026-11-28): errors 0%, score p95 23 ms. CPU 21–25% of both cores, ~1,705 MB used, ~2,105 MB available. Load machine check failed (test tool, not the server). |
 | 10,000 | 4 GiB (c7i-flex.large) | Server PASS (2026-11-28, two load machines × 5,000, 40% watching live, no spike): errors ≤ 0.03%, score p95 ~50 ms, slowest 145 ms, 0 drops. CPU 40–50% of both cores, ~2,660 MB used, ~1,150 MB available, swap unused. Caddy ~1.8 GiB, Node ~290 MiB. Load machine check failed (test tool). |
+| 7,500 | 8 GiB (m7i-flex.large) | Partly proven (2026-12-25, three load machines × 2,500, ~4,470 live connections, spike of ~1,000, ~10 real scorers): errors 0%, 0 drops in the lines seen, slowest score 237 ms. CPU ~79% for ~20 s at the rush, 30–35% after; ~2.8 GB used. Stopped after ~19 min (SSH lost), no final result. |
 
 Idle server after the tests: ~761 MB used. Caddy gives its memory back by itself after a busy period (1.8 GiB → 127 MiB without a restart).
-Not yet tested: `--spike`, a long run, a restart under load, real phones. See `docs/PRE_EVENT_TESTS.md`.
+Not yet tested: a long run, a restart under load. See `docs/PRE_EVENT_TESTS.md`.
 
 > **Important:** the real bottleneck formula under-estimated Caddy's memory in early tests. The measured number at 5,000 students was about 2× higher than the formula predicted. Always run `./scripts/watch-load.sh` during a test and trust the live numbers over the formula.
 

@@ -9,6 +9,28 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-25 - Load test: 7,500 fake students + about 10 real scorers; server is now 8 GiB (by hand)
+
+- **What:** by hand, by the owner: main server changed from `c7i-flex.large` (4 GiB) to `m7i-flex.large` (8 GiB, still
+  2 vCPU; date of the change not recorded). Load test from three load machines, 2,500 students each, `--ramp 180
+  --hold 1800 --procs 3`: machines 1 and 2 with `--scorers 10` (fake cricket), machine 3 with `--watch-ratio 1 --spike
+  --matches <11 real test matches>`. About 10 people scored on real devices.
+  Docs: this entry, `docs/ARCHITECTURE.md` section 9, `docs/PRE_EVENT_TESTS.md` test 5 status.
+- **Why:** last big check before the event (29 Dec), with more people watching live than in the older tests.
+- **Checked (owner's terminal output, read by Claude):** about 7,450 students and 4,470 live connections, about 16 min at full
+  size. In every line received: web errors 0.0%, drops 0; score to phones usually 7-10 ms, slowest 237 ms. CPU about 79% for
+  about 20 s at the rush, 30-35% after. About 2.8 GB used, 5 GB available, swap 0. App memory still grew about 1.6 MB/min at
+  the end. The owner reports no real phone problems and that the real scores matched.
+  CPU was about 80% again at 16:46-16:47 UTC: Ubuntu's `apt-daily.service` (65 s of CPU), not the site.
+- **NOT checked:** the test stopped after about 19 of 33 min (the owner's internet dropped and closed SSH), so there is no final
+  result from the script and drops during the rush were not seen.
+  No restart under load, no 1-hour run. `watch-load.sh` printed `connections 0` for the whole test (wrong, not fixed).
+- **Cleaned up:** the script died before its own cleanup, so the owner deleted the 20 LOADTEST matches and disabled their 20 `lt...`
+  scorers with a small one-time script on a load machine (its check afterwards: 0 left).
+- **Undo:** server size: stop, change the instance type back, start. Docs: `git revert <this commit>`.
+
+---
+
 ## 2026-12-23 - Guide: hand a match to another scorer
 
 - **What:** new `docs/SCORER_HANDOVER.md` (admin steps when a scorer cannot go on: Edit -> untick old scorer,
