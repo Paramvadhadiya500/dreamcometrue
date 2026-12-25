@@ -15,7 +15,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   and the home banner "Charusat Spoural" (`ee63719`). No new database migration.
 - **Why:** pickleball is needed for the event (29 Dec).
 - **Checked:** all 4 GitHub checks green. On the server: app, caddy, db and redis up, `/ready` = ok. From outside: spoural.in serves the new pages.
-  NOT checked yet: a full pickleball match on a real phone.
+  Later on 2026-12-26 the owner reported that everything works on the live site (Claude did not see the test itself).
 - **Undo:** delete pickleball matches in admin, then on the server `git checkout 2ec0c38`, `docker compose build`, `docker compose up -d`.
 
 ---
