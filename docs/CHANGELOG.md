@@ -9,6 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Deployed up to edbbbc6: Pickleball (done by hand)
+
+- **What:** the owner deployed `edbbbc6` on the server (`DEPLOY.md` section B). New on the live site: Pickleball (`2a84664`, `edbbbc6`)
+  and the home banner "Charusat Spoural" (`ee63719`). No new database migration.
+- **Why:** pickleball is needed for the event (29 Dec).
+- **Checked:** all 4 GitHub checks green. On the server: app, caddy, db and redis up, `/ready` = ok. From outside: spoural.in serves the new pages.
+  NOT checked yet: a full pickleball match on a real phone.
+- **Undo:** delete pickleball matches in admin, then on the server `git checkout 2ec0c38`, `docker compose build`, `docker compose up -d`.
+
+---
+
 ## 2026-12-25 - Pickleball scorer page: separate buttons for point and serve change + player names box
 
 - **What:** a "SERVING NOW" banner (player, right / left side, in the player's colour), a green POINT +1 button (always the server's point) and
