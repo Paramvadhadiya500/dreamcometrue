@@ -207,7 +207,6 @@ function pointsGuide(points) {
     ["L", "Lost" + pts(points.loss)],
     ["D", "Draw" + pts(points.draw)],
     ["Pts", "Total points"],
-    ["Diff", "Own score minus opponents' score"],
   ]) {
     const item = el("div");
     item.append(el("dt", short), el("dd", text));
@@ -221,7 +220,7 @@ function renderTable(c) {
   wrap.appendChild(el("h2", c.name, "comp"));
   const t = el("table");
   const head = el("tr");
-  const cols = ["Team", "P", "W", "L", "D", "Pts", "Diff"];
+  const cols = ["Team", "P", "W", "L", "D", "Pts"];      // score difference: not shown (user 2026-12-26), it still decides the order of equal teams
   cols.forEach((h, i) => head.appendChild(el("th", h, i === 0 ? "team" : "")));
   t.appendChild(head);
   c.rows.forEach((r) => {
@@ -229,7 +228,6 @@ function renderTable(c) {
     tr.appendChild(el("td", r.team, "team"));
     [r.played, r.won, r.lost, r.drawn].forEach((v) => tr.appendChild(el("td", String(v))));
     tr.appendChild(el("td", String(r.points), "pts"));
-    tr.appendChild(el("td", (r.diff > 0 ? "+" : "") + r.diff));
     t.appendChild(tr);
   });
   wrap.appendChild(t);

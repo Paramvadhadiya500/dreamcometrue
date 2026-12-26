@@ -9,6 +9,16 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Points page: no Diff column
+
+- **What:** the Diff column and its explanation are gone from the student points tables. The score difference still decides the order of
+  teams with the same points and wins, and the admin page still shows it.
+- **Why:** the owner found it confusing for students.
+- **Checked:** `node test.js` and the points, CSP, accessibility and tab browser tests on the laptop. NOT checked: a real phone, the server.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-26 - Points page: the guide box is shorter
 
 - **What:** the guide above the points tables is now a few short lines (no title, no last sentence), and says what Diff is:

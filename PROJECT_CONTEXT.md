@@ -93,7 +93,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Each home match also has scoreA / scoreB / detail / winner (cardScore.js, redesign 2026-12-03: one row per team on the card); `headline` is kept for old pages.
 - Points tables (2026-12-26, pointsTables.js + teams.js): one table per sport + category, always the 17 teams of teams.js. EVERY finished match counts
   (all stages, singles + doubles together), except matches.practice = true. No table for cricket, chess, valorant, bgmi (HomeLogic.hasPoints; Points tab hidden).
-  Win 2, draw / no result 1, loss 0. Order: points, wins, score difference, name. The Competition box (pools) does not split a table.
+  Win 2, draw / no result 1, loss 0. Order: points, wins, score difference (students do not see it, admin does), name. The Competition box (pools) does not split a table.
   Team names: teamOf() finds the team in "CE-CSPIT" or "Rahul (CE-CSPIT)"; another name does not count and the admin sees a warning.
   Admin corrections: table points_corrections (015) keeps the DIFFERENCE per team; `GET / PUT /api/admin/points`. Old logic: standings.js buildStandings (not shown).
 

@@ -63,12 +63,12 @@ test("admin: practice box, table, correction; student: 17 teams, no Points tab f
     await student.goto("/#tug-of-war/points");
     await expect(student.getByRole("heading", { name: TABLE })).toBeVisible();
     await expect(student.locator(".guide > div")).toHaveText(["PPlayed", "WWon = 2 points", "LLost = 0 points", "DDraw = 1 point",
-      "PtsTotal points", "DiffOwn score minus opponents' score"]);
+      "PtsTotal points"]);
     const mine = student.locator("#list > div", { has: student.getByRole("heading", { name: TABLE }) });
     await expect(mine.locator("tr")).toHaveCount(18);
-    await expect(mine.locator("th")).toHaveText(["Team", "P", "W", "L", "D", "Pts", "Diff"]);
-    await expect(mine.locator("tr").nth(1).locator("td")).toHaveText(["CIVIL & EE-CSPIT", "1", "1", "0", "0", "2", /./]);
-    await expect(mine.locator("tr").nth(2).locator("td")).toHaveText(["IIIM", "1", "0", "0", "1", "1", "0"]);
+    await expect(mine.locator("th")).toHaveText(["Team", "P", "W", "L", "D", "Pts"]);
+    await expect(mine.locator("tr").nth(1).locator("td")).toHaveText(["CIVIL & EE-CSPIT", "1", "1", "0", "0", "2"]);
+    await expect(mine.locator("tr").nth(2).locator("td")).toHaveText(["IIIM", "1", "0", "0", "1", "1"]);
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
     if (process.env.SHOTS) await student.screenshot({ path: process.env.SHOTS + "/points-student.png" });
     await student.locator("[data-theme-toggle]:visible").click();
