@@ -64,6 +64,10 @@
   // "Kho-Kho (Boys)" -> "khokhoboys": compare names without spaces, dashes and capitals.
   function squash(s) { return String(s === undefined || s === null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, ""); }
 
+  // Shooting Volleyball (faculty) is a volleyball match with this name in the Competition box: it is on the Volleyball
+  // page, but has its own points table.
+  function isShooting(competition) { return squash(competition).indexOf("shootingvolley") === 0; }
+
   // Which circle a match belongs to (its slug).
   //   a sport with its own scoring: by the sport value ("table_tennis" -> "table-tennis")
   //   "Other sport" (simple): by the start of its competition name ("Chess (Mix)" -> "chess");
@@ -74,6 +78,7 @@
     var i;
     for (i = 0; i < SPORTS.length; i++) if (SPORTS[i].keys.indexOf(m.sport) !== -1) return SPORTS[i].slug;
     if (m.sport === "simple") {
+      if (isShooting(m.competition)) return "volleyball";
       var texts = [squash(m.competition), squash(m.name)];
       for (var t = 0; t < texts.length; t++) {
         for (i = 0; i < SPORTS.length; i++) if (texts[t].indexOf(squash(SPORTS[i].name)) === 0) return SPORTS[i].slug;
@@ -165,7 +170,7 @@
 
   var api = { nextDelay: nextDelay, cardSignature: cardSignature, CARD_FIELDS: CARD_FIELDS,
               SPORTS: SPORTS, OTHER: OTHER, sportOf: sportOf, findSport: findSport, sportCounts: sportCounts, liveTotal: liveTotal,
-              CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, hasPoints: hasPoints, parseRoute: parseRoute, routeHash: routeHash };
+              CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, hasPoints: hasPoints, isShooting: isShooting, parseRoute: parseRoute, routeHash: routeHash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HomeLogic = api;
 })(this);

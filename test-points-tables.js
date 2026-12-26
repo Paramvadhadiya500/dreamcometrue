@@ -1,6 +1,6 @@
 // Tests of the points tables (teams.js, pointsTables.js). Run by test.js.
 const assert = require("assert");
-const { TEAMS, teamOf } = require("./teams");
+const { TEAMS, FACULTY_TEAMS, teamOf } = require("./teams");
 const { buildPointsTables, publicTables, tableNameOf } = require("./pointsTables");
 const { formatLabel } = require("./categories");
 const { getEngine } = require("./engines");
@@ -17,6 +17,14 @@ module.exports = function () {
   assert.strictEqual(teamOf("IIIM (Rahul)"), "IIIM");
   assert.strictEqual(teamOf("Civil and EE-CSPIT"), "CIVIL & EE-CSPIT");
   for (const bad of ["CSE", "CSE Dept", "CIVIL-CSPIT", "Rahul", "", null, undefined]) assert.strictEqual(teamOf(bad), null, String(bad));
+
+  // ---- the 16 faculty teams (Male and Female Faculty) ----
+  assert.strictEqual(FACULTY_TEAMS.length, 16);
+  for (const cat of ["male_faculty", "female_faculty"]) for (const t of FACULTY_TEAMS) assert.strictEqual(teamOf(t, cat), t);
+  assert.strictEqual(teamOf("Rahul (cspit ec+ee+emd)", "male_faculty"), "CSPIT EC + E.E. + E.M.D.");
+  assert.strictEqual(teamOf("CE-CSPIT", "male_faculty"), null, "a student team is not a faculty team");
+  assert.strictEqual(teamOf("DEPSTAR", "boys"), null);
+  assert.strictEqual(teamOf("CE-CSPIT", "mix"), "CE-CSPIT", "Mix uses the student teams");
 
   // ---- one match ----
   const won = (w, forA = 2, forB = 1) => ({ finished: true, winner: w, forA, forB });
@@ -47,13 +55,20 @@ module.exports = function () {
   const want = { Football: [B, G], Handball: [B, G], "Kho-Kho": [B, G], "Tug of War": [B, G, MF, FF, "Mix"], Frisbee: ["Mix"], Volleyball: [B, G, MF],
     "Shooting Volleyball": [MF], Basketball: [B, G], Kabaddi: [B, G], Badminton: [B, G, MF, FF], "Table Tennis": [B, G, MF, FF], Pickleball: [B, G, MF, FF] };
   assert.deepStrictEqual(none.tables.map((x) => x.name).sort(), Object.entries(want).flatMap(([s, cs]) => cs.map((c) => s + " (" + c + ")")).sort());
-  assert.ok(none.tables.every((x) => x.rows.length === 17));
+  assert.ok(none.tables.every((x) => x.rows.length === (/Faculty/.test(x.name) ? 16 : 17)));
   // the page finds each table by the sport of its matches and by its category
   for (const x of none.tables) {
     assert.strictEqual(H.sportOf({ sport: "simple", competition: x.name }), x.sport, x.name);
     assert.ok(H.categoryOf(x.name), x.name);
   }
   assert.deepStrictEqual(none.tables.filter((x) => x.sport === "tug-of-war").map((x) => H.categoryOf(x.name)), ["boys", "girls", "male-faculty", "female-faculty", "mix"]);
+  // Shooting Volleyball: on the Volleyball page, with its own table next to the normal one
+  const sh = m({ sport: "volleyball", competition: "Shooting Volleyball", category: "male_faculty", teamA: "CHRF", teamB: "DEPSTAR", result: won("A", 2, 0) });
+  assert.strictEqual(H.sportOf(sh), "volleyball");
+  assert.deepStrictEqual(row(table([sh], "Shooting Volleyball (Male Faculty)"), "CHRF"), [1, 1, 0, 0, 2, 2]);
+  assert.deepStrictEqual(row(table([sh], "Volleyball (Male Faculty)"), "CHRF"), [0, 0, 0, 0, 0, 0]);
+  const facFix = { table: "Shooting Volleyball (Male Faculty)", team: "CHRF", won: 1, lost: 0, drawn: 0, reason: "r", by: "b", at: "x" };
+  assert.deepStrictEqual(row(table([], facFix.table, [facFix]), "CHRF"), [1, 1, 0, 0, 2, 0]);
   // another category still gets its own table; a match without a category is reported
   assert.ok(table([m({ sport: "frisbee" })], "Frisbee (Boys)"));
   const noCat = buildPointsTables([m({ category: "", result: won("A") })]);

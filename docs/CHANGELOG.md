@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Faculty: own 16 teams, volleyball sets to 15, Shooting Volleyball, pickleball
+
+- **What:** (1) Male and Female Faculty tables show the 16 faculty teams; the admin form offers them after choosing the category. Mix keeps
+  the 17 student teams. (2) Faculty volleyball: best of 3, every set to 15, win by 2 (Boys / Girls unchanged). (3) Shooting Volleyball: a
+  choice in the volleyball form (Male Faculty, knockout only), shown on the Volleyball page with its own table. (4) Pickleball allows Male
+  and Female Faculty. Team names up to 60 letters. **Migration 016** gives planned, not started faculty volleyball matches the new sets.
+- **Why:** the owner gave the faculty team list and the Shooting Volleyball rules, and said the 15-point sets are for both faculty games.
+- **Checked:** `node test.js`, `node test-integration.js` and all browser tests on the laptop. NOT checked: a real phone, the server.
+- **Undo:** `git revert <this commit>`. Matches made with sets to 15 keep them.
+
+---
+
 ## 2026-12-26 - Points page: every category has its own table from the start
 
 - **What:** the tables of the owner's list (e.g. Tug of War: Boys, Girls, Male Faculty, Female Faculty, Mix) always show, with 0 before

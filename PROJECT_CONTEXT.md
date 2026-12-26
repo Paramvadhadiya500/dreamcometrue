@@ -35,7 +35,7 @@ check-passwords.js   lists accounts that still use a known or easy password (pri
 home.js              builds /api/home and /api/standings (cached 3 s); the JSON, its gzip copy and an ETag are made once per rebuild and sent as they are
 cardScore.js         one score per team for a home card (scoreA, scoreB, detail) from any engine state; pure, tested in test-card-score.js
 admin.js             admin API router (/api/admin/*): matches, scorers
-pointsTables.js      the points tables students see (pure logic); teams.js = the 17 teams
+pointsTables.js      the points tables students see (pure logic); teams.js = the 17 student and 16 faculty teams
 standings.js         OLD points-table logic (not shown since 2026-12-26; NRR for cricket) + competitionOf and POINTS (win 2, draw 1, loss 0)
 db.js                Postgres pool (needs DATABASE_URL)
 engine.js            table tennis rules + effectivePoints() (undo handling)
@@ -91,7 +91,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
 - Team names: matches.team_a / team_b; the state has teamA / teamB ("Team A"/"Team B" when empty). Cricket result text has the real names.
 - Home page data: status is upcoming (no events), live, or finished (from the state). Home pages poll every 15 s while a match is live (60 s when nothing is live; 10 s before 2026-11-30); the match page is live through sockets.
   Each home match also has scoreA / scoreB / detail / winner (cardScore.js, redesign 2026-12-03: one row per team on the card); `headline` is kept for old pages.
-- Points tables (2026-12-26, pointsTables.js + teams.js): one table per sport + category (FIXED list, always shown; category buttons on the page), always the 17 teams of teams.js. EVERY finished match counts
+- Points tables (2026-12-26, pointsTables.js + teams.js): one table per sport + category (FIXED list, always shown; category buttons on the page), always the teams of teams.js (17 student teams for Boys / Girls / Mix, 16 faculty teams for Male / Female Faculty). EVERY finished match counts
   (all stages, singles + doubles together), except matches.practice = true. No table for cricket, chess, valorant, bgmi (HomeLogic.hasPoints; Points tab hidden).
   Win 2, draw / no result 1, loss 0. Order: points, wins, score difference (students do not see it, admin does), name. The Competition box (pools) does not split a table.
   Team names: teamOf() finds the team in "CE-CSPIT" or "Rahul (CE-CSPIT)"; another name does not count and the admin sees a warning.
@@ -122,6 +122,8 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
 - volleyball (settings in matches.config: bestOf 3|5, setPoints 25, decidingPoints, winBy 2; the best_of column is NOT used).
   College rule (2026-12-03), set by the server from the stage, not editable: volleyball.collegeConfig(stage) = best of 3, sets to 25,
   win by 2 (no cap); 3rd set to 15 in semi_final/final, to 25 in every other stage. A started match keeps its saved config.
+  Faculty (2026-12-26): every set to 15 in every stage, win by 2. Shooting Volleyball = sport volleyball with Competition "Shooting Volleyball"
+  (Male Faculty, knockout only; on the Volleyball page, own points table; HomeLogic.isShooting).
   The engine still reads old bestOf 5 / decidingPoints 15 configs; admin and add-match.js only make best of 3:
   actions `point{team A|B}` (value missing or 1), `finish{data:{winner A|B}}` (scorer ends the match early and must pick the winner), `undo`.
   State: setsA/B, pointsA/B, currentSet, isDeciding, target, winBy, bestOf, setsToWin, finishedSets, winner, ended ("normal"|"walkover"), resultText, status.
@@ -209,7 +211,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Scorer page: reuses the table tennis view + volleyball finish buttons; "Who serves first?" box hides +1 until picked; ttControls.bdMode = full
   names that wrap; "Serving: X" + orange border, counting points still waiting on the phone. Match page: MatchLogic.badmintonLines.
   NOT supported: doubles, service court (left/right), change of ends at 8, intervals at 8/11, faults / cards.
-- pickleball (singles; college rule 2026-12-25 for Boys and Girls; KNOCKOUT ONLY; has a points table since 2026-12-26; no migration: uses toss + point + finish):
+- pickleball (singles; college rule 2026-12-25 for Boys and Girls, Faculty since 2026-12-26; KNOCKOUT ONLY; has a points table since 2026-12-26; no migration: uses toss + point + finish):
   config fixed = pickleball.normalizeConfig({}) = {gamePoints 11, winBy 2} (one game in every round, no maximum; locked once scoring started).
   Stage: admin refuses "group"; the form shows "Knockout round" (stage `knockout`, before the quarter final) for this sport only. Bye = no match.
   actions `toss{data:{server A|B}}` (required before the first rally), `point{team}` = that player WON THE RALLY (+1 only if they were serving,

@@ -37,9 +37,9 @@ test("pickleball: admin creates it, scorer taps point or serve changes, student 
     await admin.locator("#fTeamB").fill(B);
     await admin.locator('#fScorers input[value="' + SCORER + '"]').check();
     await admin.locator("#fCat").selectOption("mix");
-    await expect(admin.locator("#pkHint")).toHaveText("Pickleball is only for Student Boys and Student Girls");
+    await expect(admin.locator("#pkHint")).toHaveText("Pickleball is not for Mix");
     await admin.getByRole("button", { name: "Save" }).click();
-    await expect(admin.locator("#fErr")).toContainText("pickleball is only for Boys and Girls");
+    await expect(admin.locator("#fErr")).toContainText("pickleball is only for Boys, Girls, Male Faculty and Female Faculty");
     await admin.locator("#fCat").selectOption("girls");
     const saved = admin.waitForResponse((r) => r.url().endsWith("/api/admin/matches") && r.request().method() === "POST");
     await admin.getByRole("button", { name: "Save" }).click();

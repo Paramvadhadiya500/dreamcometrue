@@ -1,4 +1,4 @@
-// The points tables students see: one per sport and category, always with all 17 teams (user 2026-12-26).
+// The points tables students see: one per sport and category, always with all teams of that category: teams.js (user 2026-12-26).
 // Pure functions (no database), so they are easy to test.
 //   Every finished match counts: group, knockout, quarter final, semi final and final; singles and doubles together.
 //   A PRACTICE match never counts. No table for cricket, chess, Valorant and BGMI.
@@ -6,7 +6,7 @@
 //   The admin's corrections (points_corrections) are added on top.
 // Worked out again from the matches every time: UNDO, a deleted match or a fixed team name repairs the table by itself.
 const { CATEGORIES } = require("./categories");
-const { TEAMS, teamOf } = require("./teams");
+const { teamsFor, teamOf } = require("./teams");
 const { POINTS, competitionOf } = require("./standings");
 const H = require("./public/js/home-logic");       // the same "which sport is this match" rule as the student page
 
@@ -21,7 +21,7 @@ const FIXED = [
   ["tug-of-war", "Tug of War", [...BGF, "mix"]],
   ["frisbee", "Frisbee", ["mix"]],
   ["volleyball", "Volleyball", ["boys", "girls", "male_faculty"]],
-  ["other", "Shooting Volleyball", ["male_faculty"]],
+  ["volleyball", "Shooting Volleyball", ["male_faculty"]],
   ["basketball", "Basketball", ["boys", "girls"]],
   ["kabaddi", "Kabaddi", ["boys", "girls"]],
   ["badminton", "Badminton", BGF],
@@ -36,10 +36,10 @@ const num = (x) => (Number.isFinite(x) ? x : 0);
 function tableNameOf(m) {
   const slug = H.sportOf(m);
   if (!H.hasPoints(slug)) return "";
+  if (H.isShooting(m.competition)) return competitionOf({ competition: "Shooting Volleyball", category: m.category });
   if (slug === H.OTHER.slug) {                                // made as "Other sport": its name is in the Competition box
     const typed = (m.competition || "").trim() || m.name || "";
     if (/^\s*box[\s-]*cricket/i.test(typed)) return "";       // cricket has no table
-    if (/^\s*shooting[\s-]*volley/i.test(typed)) return competitionOf({ competition: "Shooting Volleyball", category: m.category });
     return competitionOf(m);
   }
   return competitionOf({ competition: H.findSport(slug).name, category: m.category });
@@ -49,19 +49,19 @@ function tableNameOf(m) {
 // corrections: [{ table, team, won, lost, drawn, reason, by, at }]
 // Returns { tables: [{ name, sport, rows }], notCounted: [{ id, name, problem }] }.
 //   rows (sorted) = { team, played, won, lost, drawn, points, diff, auto: { won, lost, drawn }, correction | null }
-//   notCounted = matches whose team names are not two different teams of the 17 (the admin must fix the names)
+//   notCounted = matches whose team names are not two different teams of the list (the admin must fix the names)
 // The tables in FIXED are always there; every team starts with 0. A match without a category (old test matches) does not count.
 function buildPointsTables(matches, corrections = []) {
   const tables = new Map();
   const notCounted = [];
-  const open = (name, sport) => {
+  const open = (name, sport, category) => {
     if (!tables.has(name)) {
-      tables.set(name, { name, sport, teams: new Map(TEAMS.map((t) => [t, { won: 0, lost: 0, drawn: 0, diff: 0, correction: null }])) });
+      tables.set(name, { name, sport, teams: new Map(teamsFor(category).map((t) => [t, { won: 0, lost: 0, drawn: 0, diff: 0, correction: null }])) });
     }
     return tables.get(name).teams;
   };
   for (const [sport, competition, categories] of FIXED) {
-    for (const category of categories) open(competitionOf({ competition, category }), sport);
+    for (const category of categories) open(competitionOf({ competition, category }), sport, category);
   }
 
   for (const m of matches) {
@@ -71,13 +71,13 @@ function buildPointsTables(matches, corrections = []) {
       notCounted.push({ id: m.id, name: m.name, problem: "no category (Boys, Girls, ...) chosen" });
       continue;
     }
-    const teams = open(name, H.sportOf(m));
+    const teams = open(name, H.sportOf(m), m.category);
     if (!m.teamA && !m.teamB) continue;                       // teams not known yet
-    const a = teamOf(m.teamA);
-    const b = teamOf(m.teamB);
+    const a = teamOf(m.teamA, m.category);
+    const b = teamOf(m.teamB, m.category);
     if (!a || !b || a === b) {
       notCounted.push({ id: m.id, name: m.name, problem: a && a === b ? "both sides are " + a
-        : [!a && m.teamA, !b && m.teamB].filter(Boolean).map((t) => '"' + t + '"').join(" and ") + " not in the list of 17 teams" });
+        : [!a && m.teamA, !b && m.teamB].filter(Boolean).map((t) => '"' + t + '"').join(" and ") + " not in the list of " + teamsFor(m.category).length + " teams" });
       continue;
     }
     const r = m.result;
@@ -91,8 +91,9 @@ function buildPointsTables(matches, corrections = []) {
   }
 
   for (const c of corrections) {
-    if (!TEAMS.includes(c.team)) continue;
-    open(c.table, H.sportOf({ sport: "simple", competition: c.table })).get(c.team).correction = c;
+    const category = H.categoryOf(c.table).replace("-", "_");
+    const row = open(c.table, H.sportOf({ sport: "simple", competition: c.table }), category).get(c.team);
+    if (row) row.correction = c;
   }
 
   const out = [...tables.values()].map(({ name, sport, teams }) => {

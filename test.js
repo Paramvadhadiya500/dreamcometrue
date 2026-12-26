@@ -2194,6 +2194,25 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual(parseMatch(vbBody({ stage: "final", category: "girls" })).config, vb15, "final: 3rd set to 15");
   assert.deepStrictEqual(parseMatch(vbBody({ config: { bestOf: 5, setPoints: 21, decidingPoints: 11, winBy: 1 } })).config, vb25,
     "settings sent by the page are ignored (no best of 5)");
+  // faculty (user 2026-12-26): every set to 15 in every stage, win by 2; Shooting Volleyball: Male Faculty, knockout only
+  const vbFac = { bestOf: 3, setPoints: 15, decidingPoints: 15, winBy: 2 };
+  for (const stage of ["group", "quarter_final", "final"]) assert.deepStrictEqual(parseMatch(vbBody({ stage, category: "male_faculty" })).config, vbFac);
+  const shoot = (o) => vbBody({ competition: "shooting  volley ball", category: "male_faculty", stage: "knockout", ...o });
+  assert.deepStrictEqual([parseMatch(shoot({})).config, parseMatch(shoot({})).competition], [vbFac, "Shooting Volleyball"]);
+  assert.throws(() => parseMatch(shoot({ stage: "group" })), /knockout only/);
+  assert.throws(() => parseMatch(shoot({ category: "boys" })), /only for Male Faculty/);
+  {
+    const vb = require("./engines/volleyball"), rally = (a, b) => [...Array(Math.min(a, b)).fill(["A", "B"]).flat(), ...Array(Math.abs(a - b)).fill(a > b ? "A" : "B")].map((team) => ({ type: "point", team }));
+    const run = (...sets) => vb.compute(sets.flatMap(([a, b]) => rally(a, b)), { config: vbFac });
+    assert.deepStrictEqual(run([15, 13]).finishedSets, [[15, 13]]);
+    assert.deepStrictEqual([run([15, 14]).finishedSets, run([16, 14]).finishedSets], [[], [[16, 14]]], "14-14: play goes on until a lead of 2");
+    const s = run([15, 3], [8, 15], [15, 10]);
+    assert.deepStrictEqual([s.winner, s.setsA, s.setsB, s.status], ["A", 2, 1, "finished"]);
+  }
+  // the longest faculty names fit, also with a player name
+  const longA = "Rahul (CSPIT Civil + Mechanical + Workshop)", longB = "Amit (CSPIT EC + E.E. + E.M.D.)";
+  const pkF = parseMatch({ sport: "pickleball", category: "male_faculty", stage: "knockout", teamA: longA, teamB: longB });
+  assert.strictEqual(pkF.name, "Pickleball (Male Faculty): " + longA + " vs " + longB);
   // frisbee: Boys, Girls and Mix; the admin picks the point cap (default 11, the college rule), 7 per side
   const frBody = (o) => ({ sport: "frisbee", teamA: "CSE", teamB: "ME", category: "mix", stage: "group", ...o });
   assert.deepStrictEqual(parseMatch(frBody({})).config, { cap: 11, players: 7 });
@@ -2251,7 +2270,7 @@ const { createQueue } = require("./public/queue");
   // every element admin.js attaches a listener to must exist, or the whole script stops at that line
   const js = fs.readFileSync(path.join(__dirname, "public", "js", "admin.js"), "utf8");
   const wired = [...js.matchAll(/\$\("([A-Za-z]+)"\)\.addEventListener/g)].map((x) => x[1]);
-  assert.strictEqual(wired.length, 19, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles, plus 5 of the Points tables tab");
+  assert.strictEqual(wired.length, 20, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles, plus 5 of the Points tables tab, plus Shooting Volleyball");
   for (const id of wired) assert.ok(html.includes('id="' + id + '"'), "admin.html has id=\"" + id + "\" (used in admin.js)");
 }
 

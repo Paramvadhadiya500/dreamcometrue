@@ -99,8 +99,14 @@ const timeFmt = { weekday: "short", day: "numeric", month: "short", hour: "2-dig
 function renderAll() {
   renderMatches();
   renderScorers();
-  fillList("teamList", overview.teams);
+  fillTeamList();
   fillList("compList", overview.competitions);
+}
+
+// The names offered for Team A / Team B: faculty has its own teams.
+const isFacultyCat = (cat) => cat === "male_faculty" || cat === "female_faculty";
+function fillTeamList() {
+  fillList("teamList", (isFacultyCat($("fCat").value) ? overview.facultyTeams : overview.teams) || []);
 }
 
 function fillList(id, values) {
@@ -276,10 +282,21 @@ function sportChanged() {
   showStreamHint();
 }
 
-// Pickleball is knockout only: "Knockout round" (before the quarter final) instead of "Group". Every other sport: the
+// Shooting Volleyball = sport Volleyball with this name in the Competition box (the server knows it by that name).
+const SHOOTING = "Shooting Volleyball";
+const isShooting = () => $("fSport").value === "volleyball" && $("fShoot").value === "true";
+function shootingChanged() {
+  if (isShooting()) { $("fComp").value = SHOOTING; $("fCat").value = "male_faculty"; }
+  else if ($("fComp").value === SHOOTING) $("fComp").value = "";
+  pickleballStages();
+  fillCollegeOvers();
+  fillTeamList();
+}
+
+// Pickleball and Shooting Volleyball are knockout only: "Knockout round" (before the quarter final) instead of "Group". Every other sport: the
 // normal list. An option that an old match of another sport brought in (openForm) has no data-pk and stays.
 function pickleballStages() {
-  const pk = $("fSport").value === "pickleball";
+  const pk = $("fSport").value === "pickleball" || isShooting();
   const list = $("fStage");
   const find = (v) => [...list.options].find((o) => o.value === v);
   let ko = find("knockout");
@@ -298,11 +315,11 @@ function pickleballStages() {
   find("group").disabled = pk;
 }
 
-// Pickleball: Boys and Girls only (the server refuses the others).
+// Pickleball: no Mix (the server refuses it).
 function showPickleballHint() {
   const cat = $("fCat").value;
-  const warn = !!cat && cat !== "boys" && cat !== "girls";
-  $("pkHint").textContent = warn ? "Pickleball is only for Student Boys and Student Girls" : "";
+  const warn = cat === "mix";
+  $("pkHint").textContent = warn ? "Pickleball is not for Mix" : "";
   $("pkHint").className = warn ? "small warn" : "small";
 }
 
@@ -334,6 +351,12 @@ function showVolleyballHint() {
   const deciding = m && m.sport === "volleyball" && m.events > 0 ? m.config.decidingPoints
     : (overview.volleyballDeciding || {})[$("fStage").value];
   const best = m && m.sport === "volleyball" && m.events > 0 ? m.config.bestOf : 3;
+  const started = m && m.sport === "volleyball" && m.events > 0;
+  const sets = started ? m.config.setPoints : isFacultyCat($("fCat").value) ? overview.volleyballFacultyPoints : 25;
+  if (sets < 25) {
+    $("vbHint").textContent = "College rule (faculty): best of " + best + " sets, every set to " + sets + ", win by 2";
+    return;
+  }
   $("vbHint").textContent = deciding
     ? "College rule: best of " + best + " sets, sets to 25, deciding set to " + deciding + ", win by 2" +
       (m && m.events > 0 ? "" : " (set from the stage)")
@@ -433,6 +456,8 @@ function openForm(m) {
   $("fTime").value = m ? toLocalInput(m.startTime) : "";
   $("fVenue").value = m ? m.venue : "";
   $("fCat").value = m ? m.category || "" : "";
+  $("fShoot").value = String(!!(m && m.sport === "volleyball" && m.competition === SHOOTING));
+  fillTeamList();
   pickleballStages();                  // first: a pickleball match needs its "Knockout round" in the list
   // an old match can have stage "knockout", which the list no longer offers: add it so saving keeps it
   const stage = m ? m.stage : "group";
@@ -812,8 +837,11 @@ $("ptRefresh").addEventListener("click", () => loadPoints());
 $("ptSave").addEventListener("click", () => submitPoints());
 $("ptCancel").addEventListener("click", () => closePointsForm());
 $("newBtn").addEventListener("click", () => openForm(null));
-$("fSport").addEventListener("change", () => { sportChanged(); fillCollegeOvers(); });
-$("fCat").addEventListener("change", () => { fillCollegeOvers(); showStreamHint(); });
+$("fShoot").addEventListener("change", () => shootingChanged());
+$("fSport").addEventListener("change", () => {
+  if ($("fComp").value === SHOOTING) { $("fComp").value = ""; $("fShoot").value = "false"; }
+  sportChanged(); fillCollegeOvers(); });
+$("fCat").addEventListener("change", () => { fillCollegeOvers(); showStreamHint(); fillTeamList(); });
 $("fStage").addEventListener("change", () => fillCollegeOvers());
 $("fDoubles").addEventListener("change", () => { sportChanged(); showBadmintonHint(); });   // labels + Mix hint
 $("fSave").addEventListener("click", () => saveForm());

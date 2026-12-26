@@ -17,7 +17,8 @@ const { buildHistory } = require("./audit");
 const { CATEGORIES, STAGES, DOUBLES_SPORTS, isDoubles } = require("./categories");
 const { competitionOf } = require("./standings");
 const { scoringEvents } = require("./engine");
-const { TEAMS } = require("./teams");
+const { TEAMS, FACULTY_TEAMS } = require("./teams");
+const { isShooting } = require("./public/js/home-logic");
 const { buildPointsTables } = require("./pointsTables");
 
 const CRICKET_CATEGORIES = Object.keys(cricket.COLLEGE_OVERS);   // boys, girls, male_faculty
@@ -47,7 +48,7 @@ const KABADDI_MINUTES = Object.fromEntries(KABADDI_CATEGORIES.map((c) =>
 const FOOTBALL_CATEGORIES = ["boys", "girls"];
 const BADMINTON_CATEGORIES = ["boys", "girls", "male_faculty", "female_faculty"];   // singles: no Mix
 const BADMINTON_DOUBLES_CATEGORIES = [...BADMINTON_CATEGORIES, "mix"];               // doubles: Mix too (user 2026-12-05)
-const PICKLEBALL_CATEGORIES = ["boys", "girls"];
+const PICKLEBALL_CATEGORIES = ["boys", "girls", "male_faculty", "female_faculty"];   // faculty: user 2026-12-26
 const HANDBALL_CATEGORIES = ["boys", "girls"];
 const FRISBEE_CATEGORIES = ["boys", "girls", "mix"];
 const FOOTBALL_FORMAT = Object.fromEntries(FOOTBALL_CATEGORIES.map((c) =>
@@ -79,7 +80,9 @@ function parseMatch(body) {
   const sport = body.sport;
   if (typeof sport !== "string" || !getEngine(sport)) throw new Problem("choose a sport");
 
-  const competition = text(body.competition, "Competition");
+  let competition = text(body.competition, "Competition");
+  const shooting = sport === "volleyball" && isShooting(competition);
+  if (shooting) competition = "Shooting Volleyball";         // one spelling
   const stage = body.stage === undefined || body.stage === null || body.stage === "" ? "group" : body.stage;
   if (typeof stage !== "string" || !Object.hasOwn(STAGES, stage)) {
     throw new Problem("stage must be group, quarter_final, semi_final or final");
@@ -108,10 +111,13 @@ function parseMatch(body) {
   if (sport === "frisbee" && category !== "" && !FRISBEE_CATEGORIES.includes(category)) {
     throw new Problem("frisbee is only for Boys, Girls and Mix");
   }
-  // college rule (user 2026-12-25): Boys and Girls, singles, knockout only
+  // college rule (user 2026-12-25): Boys, Girls and (2026-12-26) Faculty, singles, knockout only
   if (sport === "pickleball" && category !== "" && !PICKLEBALL_CATEGORIES.includes(category)) {
-    throw new Problem("pickleball is only for Boys and Girls");
+    throw new Problem("pickleball is only for Boys, Girls, Male Faculty and Female Faculty");
   }
+  // college rule for Shooting Volleyball (user 2026-12-26): Male Faculty, knockout only
+  if (shooting && category !== "male_faculty") throw new Problem("Shooting Volleyball is only for Male Faculty");
+  if (shooting && stage === "group") throw new Problem("Shooting Volleyball is knockout only: choose the round");
   if (sport === "pickleball" && stage === "group") throw new Problem("pickleball is knockout only: choose the round");
   // Singles / Doubles: only badminton and table tennis (same scoring; see categories.js). Not sent = singles.
   const doubles = body.doubles === undefined || body.doubles === null ? false : body.doubles;
@@ -127,8 +133,8 @@ function parseMatch(body) {
     throw new Problem("Valorant and BGMI are only for Boys");
   }
 
-  const teamA = text(body.teamA, "Team A");
-  const teamB = text(body.teamB, "Team B");
+  const teamA = text(body.teamA, "Team A", { max: 60 });
+  const teamB = text(body.teamB, "Team B", { max: 60 });
   if ((teamA || teamB) && (!teamA || !teamB)) throw new Problem("give both team names, or leave both empty");
   if (teamA && teamA.toLowerCase() === teamB.toLowerCase()) throw new Problem("the two teams must be different");
 
@@ -138,10 +144,10 @@ function parseMatch(body) {
   const practice = body.practice === undefined ? null : body.practice;
   if (practice !== null && typeof practice !== "boolean") throw new Problem("practice must be true or false");
 
-  let name = text(body.name, "Match name", { max: 80 });
+  let name = text(body.name, "Match name", { max: 160 });
   if (!name) {
     if (!teamA) throw new Problem("give a match name, or both team names");
-    name = (competitionOf({ competition, sport, category }) + ": " + teamA + " vs " + teamB).slice(0, 80);
+    name = (competitionOf({ competition, sport, category }) + ": " + teamA + " vs " + teamB).slice(0, 160);
   }
 
   let startTime = null;
@@ -188,9 +194,9 @@ function parseMatch(body) {
     if (problem) throw new Problem(problem);
   } else if (sport === "volleyball") {
     // college rule, not editable: best of 3, sets to 25, win by 2; the 3rd set is to 15 in the
-    // semi final and final, to 25 in every other stage. Anything the page sends in config is ignored.
+    // semi final and final, to 25 in every other stage. Faculty: every set to 15. Anything the page sends in config is ignored.
     // (the best_of column is not used for volleyball)
-    config = volleyball.collegeConfig(stage);
+    config = volleyball.collegeConfig(stage, category);
     const problem = volleyball.checkConfig(config);
     if (problem) throw new Problem(problem);
   } else if (sport === "basketball") {
@@ -324,11 +330,8 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
     const byMatch = {};
     for (const a of assigned.rows) (byMatch[a.match_id] = byMatch[a.match_id] || []).push(a.username);
 
-    const teams = new Set();
     const competitions = new Set();
     const list = matches.rows.map((m) => {
-      if (m.team_a) teams.add(m.team_a);
-      if (m.team_b) teams.add(m.team_b);
       if (m.competition) competitions.add(m.competition);
       return {
         id: m.id,
@@ -357,14 +360,15 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
       };
     });
 
-    // matches that will not count in a points table because a team name is not one of the 17: a warning on the match
+    // matches that will not count in a points table because a team name is not in the list: a warning on the match
     const { notCounted } = buildPointsTables(list);
     for (const m of list) m.teamProblem = (notCounted.find((x) => x.id === m.id) || { problem: "" }).problem;
 
     res.json({
       matches: list,
       users: users.rows,
-      teams: [...TEAMS, ...[...teams].filter((t) => !TEAMS.includes(t)).sort((a, b) => a.localeCompare(b))],   // the 17 first
+      teams: TEAMS,                              // the names the form offers: students,
+      facultyTeams: FACULTY_TEAMS,               // and Male / Female Faculty
       competitions: [...competitions].sort((a, b) => a.localeCompare(b)),
       categories: CATEGORIES,
       stages: STAGES,
@@ -372,6 +376,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
       basketballMinutes: BASKETBALL_MINUTES,     // the admin form shows the quarter length from this
       kabaddiMinutes: KABADDI_MINUTES,           // the admin form shows the half length from this
       volleyballDeciding: VOLLEYBALL_DECIDING,   // the admin form shows the 3rd-set points from this
+      volleyballFacultyPoints: volleyball.FACULTY_SET_POINTS,
       footballFormat: FOOTBALL_FORMAT,           // the admin form shows "6-a-side, 2 x 15 min" from this
     });
   }));
@@ -417,16 +422,16 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
     try {
       await client.query("BEGIN");
       try {
-        const cur = await client.query("SELECT id, sport, best_of, config, stage FROM matches WHERE id = $1 FOR UPDATE", [id]);
+        const cur = await client.query("SELECT id, sport, best_of, config, stage, category FROM matches WHERE id = $1 FOR UPDATE", [id]);
         if (cur.rowCount === 0) throw new Problem("match not found", 404);
 
         const ev = await client.query("SELECT count(*)::int AS n FROM events WHERE match_id = $1", [id]);
         if (ev.rows[0].n > 0) {
           const old = cur.rows[0];
           // volleyball: a started match keeps the points it was made with (also an old match made
-          // before the 2026-12-03 rule). Fixing the stage is fine, unless it changes the 3rd-set points.
+          // before the 2026-12-03 rule). Fixing the stage or category is fine, unless it changes the points.
           if (old.sport === "volleyball" && m.sport === "volleyball" &&
-              volleyball.collegeDecidingPoints(old.stage) === volleyball.collegeDecidingPoints(m.stage)) {
+              JSON.stringify(volleyball.collegeConfig(old.stage, old.category)) === JSON.stringify(m.config)) {
             m.config = volleyball.normalizeConfig(old.config);
           }
           // basketball is not in this list on purpose: its minutes follow the stage and are only shown,

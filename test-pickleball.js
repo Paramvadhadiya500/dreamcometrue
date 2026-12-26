@@ -91,7 +91,8 @@ module.exports = function testPickleball() {
   for (const stage of ["quarter_final", "semi_final", "final"]) assert.strictEqual(parseMatch(form({ stage, category: "girls" })).stage, stage);
   assert.throws(() => parseMatch(form({ stage: "group" })), /knockout only/);
   assert.throws(() => parseMatch(form({ stage: undefined })), /knockout only/);
-  assert.throws(() => parseMatch(form({ category: "mix" })), /only for Boys and Girls/);
+  assert.throws(() => parseMatch(form({ category: "mix" })), /only for Boys, Girls, Male Faculty and Female Faculty/);
+  for (const category of ["male_faculty", "female_faculty"]) assert.deepStrictEqual(parseMatch(form({ category })).config, m.config);
   assert.throws(() => parseMatch(form({ doubles: true })), /doubles/);
   assert.strictEqual(hasPlayers("pickleball", {}), true, "the Team players box, like cricket");
 

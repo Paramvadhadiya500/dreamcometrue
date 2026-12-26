@@ -82,8 +82,9 @@
         </div>
 
         <div class="cols">
-          <div><span class="small">Pick both teams from the list (type a few letters). A name that is not one of the 17 teams
-            does not count in the points table. "Rahul (CE-CSPIT)" is fine: it counts for CE-CSPIT.</span></div>
+          <div><span class="small">Pick both teams from the list (type a few letters). A name that is not in the list
+            does not count in the points table. "Rahul (CE-CSPIT)" is fine: it counts for CE-CSPIT.
+            Male / Female Faculty have their own list: choose the category first.</span></div>
           <div class="checks"><label for="fPractice"><input id="fPractice" type="checkbox"> Practice match (never counts in the points table)</label></div>
         </div>
 
@@ -132,7 +133,8 @@
         </div>
 
         <div id="vbGroup">
-          <label>Volleyball settings</label>
+          <label for="fShoot">Volleyball settings</label>
+          <select id="fShoot"><option value="false" selected>Volleyball</option><option value="true">Shooting Volleyball (Male Faculty, knockout only)</option></select>
           <div id="vbHint" class="small"></div>
           <div class="small">Deuce: the set goes on until one team leads by 2 points (no top limit).</div>
         </div>

@@ -764,10 +764,23 @@ test("9g2. points table (migration 015): automatic, practice, UNDO, admin correc
     assert.deepStrictEqual(await row("IIIM"), [3, 2, 1, 0, 4], "a later win is added to the correction");
     const pub = await getJson("/api/standings");
     const mine = pub.body.competitions.find((x) => x.name === T);
-    assert.strictEqual(mine.rows.length, 17);
+    assert.strictEqual(mine.rows.length, 16);
     assert.ok(!JSON.stringify(pub.body).includes("wrong winner"), "students never see the reason");
     assert.strictEqual((await send("PUT", "/points", { ...fix, won: 0, lost: 0 })).status, 200);
     assert.deepStrictEqual(await row("IIIM"), [3, 3, 0, 0, 6], "correction removed");
+
+    // migration 016: a planned faculty volleyball match made with the old rule gets sets to 15; a started one keeps 25
+    const vbId = await make({ sport: "volleyball", competition: "" });
+    const old = JSON.stringify({ bestOf: 3, setPoints: 25, decidingPoints: 25, winBy: 2 });
+    const sql = require("fs").readFileSync(require("path").join(__dirname, "migrations", "016_faculty_volleyball.sql"), "utf8");
+    const setPoints = async () => { await pool.query(sql); return (await pool.query("SELECT config FROM matches WHERE id = $1", [vbId])).rows[0].config.setPoints; };
+    await pool.query("UPDATE matches SET config = $2 WHERE id = $1", [vbId, old]);
+    assert.strictEqual(await setPoints(), 15);
+    await pool.query("UPDATE matches SET config = $2 WHERE id = $1", [vbId, old]);
+    assert.strictEqual((await act(s1, vbId, point("A", 1))).ok, true);
+    assert.strictEqual(await setPoints(), 25);
+    assert.strictEqual((await send("PUT", "/matches/" + vbId, { ...base, sport: "volleyball", competition: "", venue: "Hall" })).status, 200, "a started old match can still be edited");
+    assert.strictEqual(await setPoints(), 25);
 
     // a name that is not one of the 17: reported, not counted
     const bad = await make({ teamA: "CSE Dept" });

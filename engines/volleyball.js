@@ -17,8 +17,13 @@ const SHORT_DECIDER_STAGES = ["semi_final", "final"];
 function collegeDecidingPoints(stage) {
   return SHORT_DECIDER_STAGES.includes(stage) ? 15 : 25;
 }
-// The full settings the server saves for a new or edited match of this stage.
-function collegeConfig(stage) {
+// Faculty, normal volleyball and Shooting Volleyball (user 2026-12-26): every set to 15, in every stage, also win by 2.
+const FACULTY_SET_POINTS = 15;
+const isFaculty = (category) => category === "male_faculty" || category === "female_faculty";
+
+// The full settings the server saves for a new or edited match of this stage and category.
+function collegeConfig(stage, category) {
+  if (isFaculty(category)) return { bestOf: 3, setPoints: FACULTY_SET_POINTS, decidingPoints: FACULTY_SET_POINTS, winBy: 2 };
   return { bestOf: 3, setPoints: 25, decidingPoints: collegeDecidingPoints(stage), winBy: 2 };
 }
 
@@ -150,4 +155,4 @@ function headline(state, names) {
   return names.A + " " + sets + " " + names.B + " (" + label + ": " + state.pointsA + "-" + state.pointsB + ")";
 }
 
-module.exports = { compute, validate, clean, checkConfig, normalizeConfig, result, headline, collegeDecidingPoints, collegeConfig };
+module.exports = { compute, validate, clean, checkConfig, normalizeConfig, result, headline, collegeDecidingPoints, collegeConfig, FACULTY_SET_POINTS };
