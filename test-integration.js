@@ -709,6 +709,81 @@ test("9g. Valorant / BGMI: created by the admin (migration 012), LIVE by the clo
   }
 });
 
+test("9g2. points table (migration 015): automatic, practice, UNDO, admin correction, wrong name, admin only", async () => {
+  const token = (await login("it_admin")).body.token;
+  const send = async (method, path, body, auth = token) => {
+    const r = await fetch(baseUrl + "/api/admin" + path, { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + auth },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+  const T = "Kho-Kho (Female Faculty)";                        // no other test uses this table
+  const base = { sport: "simple", competition: "Kho-Kho", category: "female_faculty", teamA: "IIIM", teamB: "ARIP", scorers: ["it_scorer1"] };
+  const ids = [];
+  const make = async (o) => { const r = await send("POST", "/matches", { ...base, ...o }); assert.strictEqual(r.status, 200, JSON.stringify(r.body)); ids.push(r.body.id); return r.body.id; };
+  const row = async (team) => {
+    const t = (await send("GET", "/points")).body.tables.find((x) => x.name === T);
+    const x = t.rows.find((y) => y.team === team);
+    return [x.played, x.won, x.lost, x.drawn, x.points];
+  };
+  const s1 = await scorer("it_scorer1");
+  const win = async (id) => {
+    assert.strictEqual((await act(s1, id, point("A", 2))).ok, true);
+    assert.strictEqual((await act(s1, id, { id: newId(), type: "finish" })).ok, true);
+  };
+  try {
+    const first = await make({});
+    assert.deepStrictEqual(await row("IIIM"), [0, 0, 0, 0, 0], "a planned match: everybody has 0");
+    await win(first);
+    assert.deepStrictEqual([await row("IIIM"), await row("ARIP")], [[1, 1, 0, 0, 2], [1, 0, 1, 0, 0]]);
+    assert.strictEqual((await act(s1, first, { id: newId(), type: "undo" })).ok, true);
+    assert.deepStrictEqual(await row("IIIM"), [0, 0, 0, 0, 0], "UNDO of the end takes it out");
+    assert.strictEqual((await act(s1, first, { id: newId(), type: "finish" })).ok, true);
+
+    // practice: does not count; the admin can switch it, also after scoring; an old page that does not send it changes nothing
+    const pr = await make({ practice: true, stage: "final" });
+    await win(pr);
+    assert.deepStrictEqual(await row("IIIM"), [1, 1, 0, 0, 2]);
+    assert.strictEqual((await getJson("/api/match/" + pr)).body.formatLabel, "Practice");
+    assert.strictEqual((await send("PUT", "/matches/" + pr, { ...base, stage: "final" })).status, 200);
+    assert.deepStrictEqual(await row("IIIM"), [1, 1, 0, 0, 2], "still practice");
+    assert.strictEqual((await send("PUT", "/matches/" + pr, { ...base, stage: "final", practice: false })).status, 200);
+    assert.deepStrictEqual(await row("IIIM"), [2, 2, 0, 0, 4], "now it counts (a final counts too)");
+    assert.strictEqual((await send("POST", "/matches", { ...base, practice: "yes" })).status, 400);
+
+    // correction: the difference is kept, a later match is added to it
+    const fix = { table: T, team: "IIIM", won: -1, lost: 1, drawn: 0, reason: "wrong winner" };
+    assert.strictEqual((await send("PUT", "/points", { ...fix, reason: " " })).status, 400, "a reason is needed");
+    assert.strictEqual((await send("PUT", "/points", { ...fix, won: -3 })).status, 400, "never below 0");
+    assert.strictEqual((await send("PUT", "/points", { ...fix, won: 1.5 })).status, 400);
+    assert.strictEqual((await send("PUT", "/points", { ...fix, table: "Nope" })).status, 404);
+    assert.strictEqual((await send("PUT", "/points", { ...fix, team: "Nope" })).status, 404);
+    const r = await send("PUT", "/points", fix);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+    assert.deepStrictEqual(await row("IIIM"), [2, 1, 1, 0, 2]);
+    await win(await make({}));
+    assert.deepStrictEqual(await row("IIIM"), [3, 2, 1, 0, 4], "a later win is added to the correction");
+    const pub = await getJson("/api/standings");
+    const mine = pub.body.competitions.find((x) => x.name === T);
+    assert.strictEqual(mine.rows.length, 17);
+    assert.ok(!JSON.stringify(pub.body).includes("wrong winner"), "students never see the reason");
+    assert.strictEqual((await send("PUT", "/points", { ...fix, won: 0, lost: 0 })).status, 200);
+    assert.deepStrictEqual(await row("IIIM"), [3, 3, 0, 0, 6], "correction removed");
+
+    // a name that is not one of the 17: reported, not counted
+    const bad = await make({ teamA: "CSE Dept" });
+    const p = (await send("GET", "/points")).body;
+    assert.ok(p.notCounted.some((x) => x.id === bad));
+    assert.ok((await send("GET", "/overview")).body.matches.find((m) => m.id === bad).teamProblem.includes("CSE Dept"));
+
+    // admins only
+    const st = (await login("it_scorer1")).body.token;
+    for (const [me, body] of [["GET", undefined], ["PUT", fix]]) assert.ok([401, 403].includes((await send(me, "/points", body, st)).status));
+  } finally {
+    await pool.query("DELETE FROM points_corrections WHERE table_name = $1", [T]);
+    for (const id of ids) await send("DELETE", "/matches/" + id, { confirm: "DELETE" });
+  }
+});
+
 test("9h. handball: no migration needed, entry times reach the engine (2-min countdown), warning limit -> 2 min, tie-break winner", async () => {
   const match = "it-" + RUN + "-hb";
   await pool.query("INSERT INTO matches (id, name, sport, config) VALUES ($1, 'Integration hb', 'handball', $2)",

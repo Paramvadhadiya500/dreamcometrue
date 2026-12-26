@@ -9,6 +9,20 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Points table for each sport: 17 teams, practice matches, admin correction
+
+- **What:** one points table per sport and category (Boys, Girls, ...) with all 17 teams, updated by itself when a match ends (also after
+  UNDO or delete). Every match counts, also knockout and final; singles and doubles together; pickleball has a table too. No table and no
+  Points tab for cricket, chess, Valorant, BGMI. Admin: "Practice match" box (never counts, students see "Practice"), a "Points tables" tab
+  to correct won / lost / draw with a reason, and a warning when a team name is not one of the 17. The home list reads up to 1000 matches
+  (was 500), so late matches are not missing. **Migration 015** (matches.practice, points_corrections).
+- **Why:** the owner asked for an IPL-style table and gave the 17 names and the rules. After the UI freeze, so no scoring engine was touched.
+- **Checked:** `node test.js`, `node test-integration.js` and all browser tests on the laptop, with new tests for this. NOT checked: a real
+  phone, the server.
+- **Undo:** `git revert <this commit>`, build, `up -d`. The new column and table may stay in the database (old code ignores them).
+
+---
+
 ## 2026-12-26 - Deployed up to edbbbc6: Pickleball (done by hand)
 
 - **What:** the owner deployed `edbbbc6` on the server (`DEPLOY.md` section B). New on the live site: Pickleball (`2a84664`, `edbbbc6`)

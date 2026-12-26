@@ -86,8 +86,11 @@ async function load() {
 function showTab(t) {
   $("matchesTab").style.display = t === "matches" ? "block" : "none";
   $("scorersTab").style.display = t === "scorers" ? "block" : "none";
+  $("pointsTab").style.display = t === "points" ? "block" : "none";
   $("tabMatches").className = t === "matches" ? "on" : "";
   $("tabScorers").className = t === "scorers" ? "on" : "";
+  $("tabPoints").className = t === "points" ? "on" : "";
+  if (t === "points") loadPoints();
 }
 
 // ---------- showing the data ----------
@@ -128,6 +131,7 @@ function renderMatches() {
     if (m.sport === "handball" && m.config) bits.push("2 x " + m.config.halfMinutes + " min");
     if (m.sport === "frisbee" && m.config) bits.push("game to " + m.config.cap);
     if (m.config && m.config.doubles === true) bits.push("Doubles");
+    if (m.practice) bits.push("PRACTICE");
     if (m.teamA) bits.push(m.teamA + " vs " + m.teamB);
     if (m.startTime) bits.push(new Date(m.startTime).toLocaleString([], timeFmt));
     if (m.venue) bits.push(m.venue);
@@ -141,6 +145,7 @@ function renderMatches() {
       else row.appendChild(el("div", "No scorer assigned", "small warn"));
       row.appendChild(el("div", m.events === 0 ? "Not started" : m.events + " scoring actions", "small"));
     }
+    if (m.teamProblem) row.appendChild(el("div", "Does not count in the points table: " + m.teamProblem, "small warn"));
     const watching = el("div", "", "small viewers");               // filled by showViewers()
     watching.dataset.match = m.id;
     row.appendChild(watching);
@@ -259,12 +264,12 @@ function sportChanged() {
   const bd = s === "badminton" && $("fDoubles").value !== "true";
   $("lblTeamA").textContent = bd ? "Player A (name + institute)" : "Team A";
   $("lblTeamB").textContent = bd ? "Player B (name + institute)" : "Team B";
-  $("fTeamA").placeholder = bd ? "e.g. Rahul (CSPIT-CE)" : "e.g. CSE";
-  $("fTeamB").placeholder = bd ? "e.g. Amit (DEPSTAR-IT)" : "e.g. ECE";
+  $("fTeamA").placeholder = bd ? "e.g. Rahul (CE-CSPIT)" : "e.g. CE-CSPIT";
+  $("fTeamB").placeholder = bd ? "e.g. Amit (IT-DEPSTAR)" : "e.g. IT-DEPSTAR";
   if (s === "pickleball") {                              // a team name (the scorer types the player) or the player's own name
     for (const t of ["A", "B"]) $("lblTeam" + t).textContent = "Team " + t + " (team or player name)";
-    $("fTeamA").placeholder = "e.g. CSE or Rahul (CSE)";
-    $("fTeamB").placeholder = "e.g. ECE or Amit (ECE)";
+    $("fTeamA").placeholder = "e.g. CE-CSPIT or Rahul (CE-CSPIT)";
+    $("fTeamB").placeholder = "e.g. IT-DEPSTAR or Amit (IT-DEPSTAR)";
   }
   $("streamGroup").style.display = isStream(s) ? "block" : "none";
   $("scorerGroup").style.display = isStream(s) ? "none" : "block";
@@ -439,6 +444,7 @@ function openForm(m) {
   }
   $("fStage").value = stage;
   $("fName").value = m ? m.name : "";
+  $("fPractice").checked = !!(m && m.practice);
   $("fStream").value = m ? m.streamUrl || "" : "";
   const c = m && m.sport === "cricket" ? m.config : { overs: 12, players: 11, firstBatting: "A", freeHit: true };
   $("fOvers").value = c.overs;
@@ -488,6 +494,7 @@ function readForm() {
     teamB: $("fTeamB").value,
     venue: $("fVenue").value,
     name: $("fName").value,
+    practice: $("fPractice").checked,
     startTime: $("fTime").value ? new Date($("fTime").value).toISOString() : null,
     scorers: [...document.querySelectorAll("#fScorers input:checked")].map((c) => c.value),
   };
@@ -541,6 +548,122 @@ async function deleteMatch(m) {
     await load();
   } catch (e) {
     $("pageErr").textContent = e.message;
+  }
+}
+
+// ---------- points tables: automatic, plus the admin's corrections ----------
+let points = { tables: [], notCounted: [] };
+let ptEditing = null;                    // { table, row }: the team whose numbers are being corrected
+
+async function loadPoints() {
+  try {
+    points = await api("GET", "/points");
+    $("ptErr").textContent = "";
+    renderPoints();
+  } catch (e) {
+    if (session) $("ptErr").textContent = "Could not load: " + e.message;
+  }
+}
+
+function renderPoints() {
+  const list = $("ptTable");
+  const chosen = list.value;
+  list.textContent = "";
+  for (const t of points.tables) {
+    const o = el("option", t.name);
+    o.value = t.name;
+    list.appendChild(o);
+  }
+  if (points.tables.some((t) => t.name === chosen)) list.value = chosen;
+  const table = points.tables.find((t) => t.name === list.value);
+
+  const box = $("ptRows");
+  box.textContent = "";
+  if (!table) box.appendChild(el("p", "No table yet. It comes with the first match of a sport (not cricket, chess, Valorant, BGMI).", "small"));
+  else {
+    const t = el("table", undefined, "ptable");
+    const head = el("tr");
+    for (const h of ["Team", "P", "W", "L", "D", "Pts", "Diff", ""]) head.appendChild(el("th", h));
+    t.appendChild(head);
+    for (const r of table.rows) {
+      const tr = el("tr", undefined, r.correction ? "fixed" : "");
+      const name = el("td", r.team);
+      if (r.correction) {
+        const c = r.correction;
+        const parts = [["won", "W"], ["lost", "L"], ["drawn", "D"]].filter(([k]) => c[k]).map(([k, s]) => (c[k] > 0 ? "+" : "") + c[k] + " " + s);
+        name.appendChild(el("div", "Corrected " + parts.join(", ") + " by " + c.by + ", " + new Date(c.at).toLocaleString([], timeFmt) + ": " + c.reason, "small"));
+      }
+      tr.appendChild(name);
+      for (const v of [r.played, r.won, r.lost, r.drawn, r.points, r.diff]) tr.appendChild(el("td", String(v)));
+      const cell = el("td");
+      const edit = el("button", "Edit");
+      edit.setAttribute("aria-label", "Edit " + r.team);
+      edit.onclick = () => openPointsForm(table.name, r);
+      cell.appendChild(edit);
+      if (r.correction) {
+        const undo = el("button", "Remove");
+        undo.setAttribute("aria-label", "Remove correction of " + r.team);
+        undo.onclick = () => savePoints({ table: table.name, team: r.team, won: 0, lost: 0, drawn: 0 }, $("ptErr"));
+        cell.appendChild(undo);
+      }
+      tr.appendChild(cell);
+      t.appendChild(tr);
+    }
+    const wrap = el("div", undefined, "scroll");
+    wrap.appendChild(t);
+    box.appendChild(wrap);
+  }
+
+  const bad = $("ptProblems");
+  bad.textContent = "";
+  if (points.notCounted.length) {
+    const b = el("div", undefined, "box");
+    b.appendChild(el("h3", "Matches that do not count (fix the team names in Matches)"));
+    for (const m of points.notCounted) b.appendChild(el("div", m.name + ": " + m.problem, "small warn"));
+    bad.appendChild(b);
+  }
+}
+
+function openPointsForm(table, row) {
+  ptEditing = { table, row };
+  $("ptTitle").textContent = row.team + " in " + table;
+  $("ptAuto").textContent = "From the matches: won " + row.auto.won + ", lost " + row.auto.lost + ", draw " + row.auto.drawn;
+  $("ptWon").value = row.won;
+  $("ptLost").value = row.lost;
+  $("ptDrawn").value = row.drawn;
+  $("ptReason").value = row.correction ? row.correction.reason : "";
+  $("ptFormErr").textContent = "";
+  $("ptForm").style.display = "block";
+  $("ptForm").scrollIntoView({ block: "start" });
+}
+
+function closePointsForm() {
+  $("ptForm").style.display = "none";
+  ptEditing = null;
+}
+
+// Sends the DIFFERENCE to the automatic numbers this page showed: a match that ends at this moment is still added.
+function submitPoints() {
+  const { table, row } = ptEditing;
+  const body = { table, team: row.team, reason: $("ptReason").value };
+  for (const [k, id] of [["won", "ptWon"], ["lost", "ptLost"], ["drawn", "ptDrawn"]]) {
+    if (!/^\d+$/.test($(id).value.trim())) { $("ptFormErr").textContent = "Type whole numbers, 0 or more"; return; }
+    body[k] = Number($(id).value) - row.auto[k];
+  }
+  savePoints(body, $("ptFormErr"));
+}
+
+async function savePoints(body, errBox) {
+  errBox.textContent = "";
+  $("ptSave").disabled = true;
+  try {
+    points = await api("PUT", "/points", body);
+    closePointsForm();
+    renderPoints();
+  } catch (e) {
+    errBox.textContent = e.message;
+  } finally {
+    $("ptSave").disabled = false;
   }
 }
 
@@ -683,6 +806,11 @@ $("loginBtn").addEventListener("click", () => login());
 $("logoutBtn").addEventListener("click", () => logout());
 $("tabMatches").addEventListener("click", () => showTab("matches"));
 $("tabScorers").addEventListener("click", () => showTab("scorers"));
+$("tabPoints").addEventListener("click", () => showTab("points"));
+$("ptTable").addEventListener("change", () => { closePointsForm(); renderPoints(); });
+$("ptRefresh").addEventListener("click", () => loadPoints());
+$("ptSave").addEventListener("click", () => submitPoints());
+$("ptCancel").addEventListener("click", () => closePointsForm());
 $("newBtn").addEventListener("click", () => openForm(null));
 $("fSport").addEventListener("change", () => { sportChanged(); fillCollegeOvers(); });
 $("fCat").addEventListener("change", () => { fillCollegeOvers(); showStreamHint(); });

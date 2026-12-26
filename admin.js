@@ -17,6 +17,8 @@ const { buildHistory } = require("./audit");
 const { CATEGORIES, STAGES, DOUBLES_SPORTS, isDoubles } = require("./categories");
 const { competitionOf } = require("./standings");
 const { scoringEvents } = require("./engine");
+const { TEAMS } = require("./teams");
+const { buildPointsTables } = require("./pointsTables");
 
 const CRICKET_CATEGORIES = Object.keys(cricket.COLLEGE_OVERS);   // boys, girls, male_faculty
 
@@ -106,7 +108,7 @@ function parseMatch(body) {
   if (sport === "frisbee" && category !== "" && !FRISBEE_CATEGORIES.includes(category)) {
     throw new Problem("frisbee is only for Boys, Girls and Mix");
   }
-  // college rule (user 2026-12-25): Boys and Girls, singles, knockout only (so no points table)
+  // college rule (user 2026-12-25): Boys and Girls, singles, knockout only
   if (sport === "pickleball" && category !== "" && !PICKLEBALL_CATEGORIES.includes(category)) {
     throw new Problem("pickleball is only for Boys and Girls");
   }
@@ -131,6 +133,10 @@ function parseMatch(body) {
   if (teamA && teamA.toLowerCase() === teamB.toLowerCase()) throw new Problem("the two teams must be different");
 
   const venue = text(body.venue, "Venue");
+
+  // practice match: never in the points table. Not sent (an admin page opened before this existed) = keep what it was.
+  const practice = body.practice === undefined ? null : body.practice;
+  if (practice !== null && typeof practice !== "boolean") throw new Problem("practice must be true or false");
 
   let name = text(body.name, "Match name", { max: 80 });
   if (!name) {
@@ -231,7 +237,7 @@ function parseMatch(body) {
   }
   if (isStream) scorers = [];              // nobody scores a live-stream match (also removes old assignments)
 
-  return { name, sport, competition, category, stage, teamA, teamB, venue, startTime, bestOf, config, scorers, streamUrl };
+  return { name, sport, competition, category, stage, teamA, teamB, venue, startTime, bestOf, config, scorers, streamUrl, practice };
 }
 
 // A match is LIVE when scoring has begun (any event) and its state is not finished.
@@ -262,8 +268,15 @@ function checkUsername(u) {
 
 const newPassword = () => crypto.randomBytes(6).toString("hex");   // 12 letters and digits
 
+// a correction of one number in the points table: a whole number, e.g. +1 or -2
+function change(value, label) {
+  if (!Number.isInteger(value) || Math.abs(value) > 200) throw new Problem(label + " must be a whole number");
+  return value;
+}
+
 // ---------- the router ----------
-function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
+// home: the home page builder (home.js); it has the points tables
+function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
   const router = express.Router();
   router.use(requireAdmin);
 
@@ -295,7 +308,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
   router.get("/overview", wrap(async (req, res) => {
     const matches = await pool.query(
       `SELECT m.id, m.name, m.sport, m.best_of, m.config, m.team_a, m.team_b, m.competition, m.category, m.stage, m.venue, m.start_time,
-              m.stream_url,
+              m.stream_url, m.practice,
               (SELECT count(*) FROM events e WHERE e.match_id = m.id)::int AS events
        FROM matches m
        ORDER BY m.start_time ASC NULLS LAST, m.created_at ASC, m.id ASC
@@ -338,15 +351,20 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
         venue: m.venue,
         startTime: m.start_time ? new Date(m.start_time).toISOString() : null,
         streamUrl: m.stream_url || "",
+        practice: m.practice,
         events: m.events,
         scorers: byMatch[m.id] || [],
       };
     });
 
+    // matches that will not count in a points table because a team name is not one of the 17: a warning on the match
+    const { notCounted } = buildPointsTables(list);
+    for (const m of list) m.teamProblem = (notCounted.find((x) => x.id === m.id) || { problem: "" }).problem;
+
     res.json({
       matches: list,
       users: users.rows,
-      teams: [...teams].sort((a, b) => a.localeCompare(b)),
+      teams: [...TEAMS, ...[...teams].filter((t) => !TEAMS.includes(t)).sort((a, b) => a.localeCompare(b))],   // the 17 first
       competitions: [...competitions].sort((a, b) => a.localeCompare(b)),
       categories: CATEGORIES,
       stages: STAGES,
@@ -370,9 +388,9 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
         try {
           await checkScorers(client, m.scorers);
           await client.query(
-            `INSERT INTO matches (id, name, sport, best_of, config, team_a, team_b, competition, stage, venue, start_time, category, stream_url)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-            [candidate, m.name, m.sport, m.bestOf, JSON.stringify(m.config), m.teamA, m.teamB, m.competition, m.stage, m.venue, m.startTime, m.category, m.streamUrl]
+            `INSERT INTO matches (id, name, sport, best_of, config, team_a, team_b, competition, stage, venue, start_time, category, stream_url, practice)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+            [candidate, m.name, m.sport, m.bestOf, JSON.stringify(m.config), m.teamA, m.teamB, m.competition, m.stage, m.venue, m.startTime, m.category, m.streamUrl, m.practice === true]
           );
           if (m.scorers) await setScorers(client, candidate, m.scorers);
           await client.query("COMMIT");
@@ -438,9 +456,10 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
         await checkScorers(client, m.scorers);
         await client.query(
           `UPDATE matches SET name = $2, sport = $3, best_of = $4, config = $5, team_a = $6, team_b = $7,
-                  competition = $8, stage = $9, venue = $10, start_time = $11, category = $12, stream_url = $13
+                  competition = $8, stage = $9, venue = $10, start_time = $11, category = $12, stream_url = $13,
+                  practice = COALESCE($14, practice)
            WHERE id = $1`,
-          [id, m.name, m.sport, m.bestOf, JSON.stringify(m.config), m.teamA, m.teamB, m.competition, m.stage, m.venue, m.startTime, m.category, m.streamUrl]
+          [id, m.name, m.sport, m.bestOf, JSON.stringify(m.config), m.teamA, m.teamB, m.competition, m.stage, m.venue, m.startTime, m.category, m.streamUrl, m.practice]
         );
         if (m.scorers) await setScorers(client, id, m.scorers);
         await client.query("COMMIT");
@@ -505,6 +524,43 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange }) {
       truncated: count.rows[0].n > ev.rows.length,
       rows: h.rows,
     });
+  }));
+
+  // ----- points tables: automatic from the matches + the admin's corrections -----
+  const sendPoints = async (res) => {
+    home.invalidate();                                     // the admin sees the newest results, not a 3 s old copy
+    const { points } = await home.get();
+    res.set("Cache-Control", "no-store");
+    res.json(points);
+  };
+
+  router.get("/points", wrap(async (req, res) => sendPoints(res)));
+
+  // body { table, team, won, lost, drawn, reason }: won / lost / drawn = the DIFFERENCE to the automatic numbers.
+  // It replaces the team's earlier correction; all three 0 = no correction (removes it).
+  router.put("/points", wrap(async (req, res) => {
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    home.invalidate();
+    const table = (await home.get()).points.tables.find((t) => t.name === b.table);
+    if (!table) throw new Problem("points table not found", 404);
+    const row = table.rows.find((r) => r.team === b.team);
+    if (!row) throw new Problem("team not found", 404);
+    const c = { won: change(b.won, "Won"), lost: change(b.lost, "Lost"), drawn: change(b.drawn, "Drawn") };
+    for (const k of Object.keys(c)) if (row.auto[k] + c[k] < 0) throw new Problem("a number in the table cannot be below 0");
+
+    if (!c.won && !c.lost && !c.drawn) {
+      await pool.query("DELETE FROM points_corrections WHERE table_name = $1 AND team = $2", [table.name, row.team]);
+    } else {
+      const reason = text(b.reason, "Reason", { max: 200, required: true });
+      await pool.query(
+        `INSERT INTO points_corrections (table_name, team, won, lost, drawn, reason, by_user) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (table_name, team) DO UPDATE SET won = EXCLUDED.won, lost = EXCLUDED.lost, drawn = EXCLUDED.drawn,
+           reason = EXCLUDED.reason, by_user = EXCLUDED.by_user, created_at = now()`,
+        [table.name, row.team, c.won, c.lost, c.drawn, reason, req.user.username]
+      );
+    }
+    console.log("admin", req.user.username, "corrected", table.name, row.team, JSON.stringify(c));
+    await sendPoints(res);
   }));
 
   // ----- scorers -----

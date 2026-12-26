@@ -9,7 +9,8 @@ Line numbers are from the files as they were on 2026-11-10 and will drift when c
 - `server.js` (477 lines): the whole app wiring: Express, Socket.IO, Redis cache, login, scorer action, public API routes. Starts at `server.js:471`.
 - `admin.js`: router for `/api/admin/*` (create/edit/delete matches, create/reset/disable scorers). Mounted at `server.js:303`.
 - `home.js`: builds `/api/home` and `/api/standings`; 3 s cache, gzip and ETag made once per rebuild (`home.js:8-15,86-93`).
-- `standings.js`: pure points-table logic. Win 2, draw 1, loss 0 (`standings.js:9`).
+- `pointsTables.js` + `teams.js`: the points tables students see (17 teams, corrections, practice matches).
+- `standings.js`: old points-table logic, not shown since 2026-12-26. Win 2, draw 1, loss 0 (`standings.js:9`).
 - `engine.js`: table tennis rules `computeTableTennis` (`:2`) and `effectivePoints` for undo (`:39`).
 - `engines/index.js`: `getEngine(sport)` registry for `table_tennis`, `simple`, `cricket`, `volleyball` (`:2-13`).
 - `engines/tableTennis.js`, `engines/simple.js`, `engines/cricket.js`: each exports `compute, validate, result, headline`; cricket also has `clean, checkConfig, normalizeConfig, parseBall`.

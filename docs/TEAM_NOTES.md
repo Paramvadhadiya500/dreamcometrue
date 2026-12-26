@@ -20,7 +20,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **One branch: `main`.** Before you start: `git pull`. Push small commits often so nothing piles up.
 - **A push is almost a deploy** (the server pulls from GitHub). Push only when the change is tested and
   CI (GitHub Actions: unit, integration, image, e2e) is expected to pass. Check CI after each push.
-- Never edit an applied migration (`migrations/001..014`); add a new numbered one. 011 is taken.
+- Never edit an applied migration (`migrations/001..015`); add a new numbered one. 011 is taken.
 - Never run `docker compose down -v` (deletes the database). Never run `npm audit fix --omit=dev`
   on a laptop (deletes dev packages; repair with `npm ci`).
 - Deploy steps: `DEPLOY.md` section B (backup, `git pull`, `docker compose build`, `migrate.js`,
@@ -64,7 +64,6 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 
 - **Handball:** rule for a level KNOCKOUT match (7-metre shootout / extra time + shootout / keep today's
   "scorer taps the winner" buttons).
-- **Doubles (badminton + table tennis):** points table is "separate for now", not final.
 - **Chess:** not built; idea = link to the official standings + top boards as `simple` matches.
 - **Basketball:** points-table tie-break (we use point difference; FIBA uses head-to-head) - ask the college.
   Scorer briefing still to write: press END QUARTER only when officials say so; one scorer per match.
@@ -76,6 +75,8 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 
 - START MATCH is optional (never a lock on score buttons); "Starting soon" never changes by itself.
 - Viewers need no login.
+- Points tables (owner, 2026-12-26): one per sport and category with the 17 teams; every match counts except practice
+  matches; singles + doubles together; none for cricket, chess, Valorant, BGMI. Test matches: tick "Practice match".
 - Cricket: a tie goes to a Super Over (repeat until a winner); abandoned knockout = scorer picks winner + reason.
 - Volleyball: best of 3; 3rd set to 25 (group/QF) or 15 (SF/final).
 - Pickleball: singles, Boys/Girls, knockout only, one game to 11, win by 2, no maximum; only the server scores.

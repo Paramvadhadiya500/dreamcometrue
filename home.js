@@ -2,8 +2,9 @@
 // The result is cached for 3 seconds, so thousands of students cost one rebuild, not thousands.
 const zlib = require("zlib");
 const crypto = require("crypto");
-const { buildStandings, competitionOf, tableOf, POINTS } = require("./standings");
-const { stageLabel, isDoubles } = require("./categories");
+const { competitionOf, POINTS } = require("./standings");
+const { tableNameOf, buildPointsTables, publicTables } = require("./pointsTables");
+const { stageLabel, isDoubles, formatLabel } = require("./categories");
 const stream = require("./engines/stream");
 const { cardScore } = require("./cardScore");
 
@@ -42,11 +43,14 @@ function createHome({ pool, getState, getEngine }) {
 
   async function build() {
     const r = await pool.query(
-      `SELECT m.id, m.name, m.sport, m.config, m.team_a, m.team_b, m.competition, m.category, m.stage, m.venue, m.start_time,
+      `SELECT m.id, m.name, m.sport, m.config, m.team_a, m.team_b, m.competition, m.category, m.stage, m.venue, m.start_time, m.practice,
               EXISTS (SELECT 1 FROM events e WHERE e.match_id = m.id) AS started
        FROM matches m
        ORDER BY m.start_time ASC NULLS LAST, m.created_at ASC, m.id ASC
-       LIMIT 500`
+       LIMIT 1000`          // more would be missing on the page AND in the points tables
+    );
+    const corrections = await pool.query(
+      `SELECT table_name AS "table", team, won, lost, drawn, reason, by_user AS by, created_at AS at FROM points_corrections`
     );
 
     const forStandings = [];
@@ -57,7 +61,7 @@ function createHome({ pool, getState, getEngine }) {
         const names = { A: m.team_a.trim() || "Team A", B: m.team_b.trim() || "Team B" };
         const engine = getEngine(m.sport);
         const competition = competitionOf(m);
-        const doubles = isDoubles(m.sport, m.config);         // badminton / table tennis doubles (a label + its own table)
+        const doubles = isDoubles(m.sport, m.config);         // badminton / table tennis doubles (a label)
 
         let headline = "";
         let resultText = "";
@@ -85,15 +89,16 @@ function createHome({ pool, getState, getEngine }) {
           }
         }
 
-        forStandings.push({ competition: m.competition, category: m.category, sport: m.sport, stage: m.stage, teamA: m.team_a, teamB: m.team_b, result, doubles });
+        forStandings.push({ id: m.id, name: m.name, competition: m.competition, category: m.category, sport: m.sport,
+          teamA: m.team_a.trim(), teamB: m.team_b.trim(), practice: m.practice, result });
 
         return {
           id: m.id,
           name: m.name,
           sport: m.sport,
           competition,
-          formatLabel: doubles ? "Doubles" : "",   // shown after the competition: "Badminton (Boys) · Doubles · Final"
-          table: tableOf({ competition: m.competition, category: m.category, sport: m.sport, doubles }),   // its points table
+          formatLabel: formatLabel(m.sport, m.config, m.practice),   // after the competition: "Badminton (Boys) · Doubles · Final"
+          table: tableNameOf(m),         // its points table ("" = none); only read by pages opened before 2026-12-26
           stage: m.stage,
           stageLabel: stageLabel(m.stage),
           venue: m.venue,
@@ -114,8 +119,9 @@ function createHome({ pool, getState, getEngine }) {
 
     const competitions = [...new Set(matches.map((m) => m.competition))].sort((a, b) => a.localeCompare(b));
     const home = { matches, competitions };      // no timestamp inside: the ETag only changes when something changed
-    const standings = { points: POINTS, competitions: buildStandings(forStandings) };
-    return { home, standings, homePacket: makePacket(home), standingsPacket: makePacket(standings) };
+    const points = buildPointsTables(forStandings, corrections.rows);      // for the admin page (with corrections)
+    const standings = { points: POINTS, competitions: publicTables(points.tables) };
+    return { home, standings, points, homePacket: makePacket(home), standingsPacket: makePacket(standings) };
   }
 
   function get() {

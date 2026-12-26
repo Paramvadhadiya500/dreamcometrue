@@ -26,6 +26,7 @@
   </header>
   <div class="tabs">
     <button id="tabMatches">Matches</button>
+    <button id="tabPoints">Points tables</button>
     <button id="tabScorers">Scorers</button>
   </div>
 
@@ -72,12 +73,18 @@
         <div class="cols">
           <div><label for="fComp">Competition (optional, e.g. Chess, Badminton)</label>
             <input id="fComp" list="compList" placeholder="empty = the sport's name"></div>
-          <div><span class="small">The points table is per competition and category, e.g. "Chess (Mix)".</span></div>
+          <div><span class="small">For "Other sport" type the sport here, e.g. Kho-Kho. Points tables: one per sport and category.</span></div>
         </div>
 
         <div class="cols">
           <div><label for="fTeamA" id="lblTeamA">Team A</label><input id="fTeamA" list="teamList" placeholder="e.g. CSE"></div>
           <div><label for="fTeamB" id="lblTeamB">Team B</label><input id="fTeamB" list="teamList" placeholder="e.g. ECE"></div>
+        </div>
+
+        <div class="cols">
+          <div><span class="small">Pick both teams from the list (type a few letters). A name that is not one of the 17 teams
+            does not count in the points table. "Rahul (CE-CSPIT)" is fine: it counts for CE-CSPIT.</span></div>
+          <div class="checks"><label for="fPractice"><input id="fPractice" type="checkbox"> Practice match (never counts in the points table)</label></div>
         </div>
 
         <div class="cols">
@@ -88,7 +95,7 @@
         <div class="cols">
           <div><label for="fStage">Stage</label>
             <select id="fStage">
-              <option value="group">Group (counts in the points table)</option>
+              <option value="group">Group</option>
               <option value="quarter_final">Quarter Final</option>
               <option value="semi_final">Semi Final</option>
               <option value="final">Final</option>
@@ -111,12 +118,12 @@
         </div>
 
         <!-- badminton and table tennis: Singles or Doubles (same scoring; doubles = team name + 2 players
-             in the scorer's Team players box, and its own points table) -->
+             in the scorer's Team players box, the same points table) -->
         <div id="dbGroup">
           <label for="fDoubles">Singles or doubles</label>
           <select id="fDoubles"><option value="false" selected>Singles</option><option value="true">Doubles</option></select>
           <div class="small">Doubles: type the team name (e.g. CSE) in Team A / Team B; the scorer types the 2 player
-            names in the Team players box. Same scoring rules as singles.</div>
+            names in the Team players box. Same scoring rules as singles, and the same points table.</div>
         </div>
 
         <div id="ttGroup">
@@ -141,7 +148,7 @@
         <div id="pkGroup">
           <label>Pickleball settings</label>
           <div id="pkHint" class="small"></div>
-          <div class="small">Singles, knockout only (no points table). One game to 11 with a lead of 2; at 10-10 play goes on until
+          <div class="small">Singles, knockout only. One game to 11 with a lead of 2; at 10-10 play goes on until
             one player leads by 2 (no maximum). Only the server scores. Type the team (e.g. CSE) or "Name (Institute)" in
             Team A / Team B; the scorer can type the player names in the Team players box. The scorer picks who serves first, then taps POINT +1 or SERVE CHANGES after each rally. A bye needs no match:
             put that player in the next round.</div>
@@ -224,6 +231,37 @@
       </div>
 
       <div id="matchList"></div>
+    </section>
+
+    <section id="pointsTab">
+      <div class="box">
+        <h3>Points tables</h3>
+        <div class="small">The tables update by themselves when a match ends, also after UNDO or when you delete a match.
+          Correct a number here only when something is wrong. Matches played later are still added to it.</div>
+        <label for="ptTable">Table</label>
+        <select id="ptTable" class="wide"></select>
+        <div class="actions"><button id="ptRefresh">Refresh</button></div>
+        <div id="ptErr" class="err"></div>
+      </div>
+      <div id="ptForm" class="box">
+        <h3 id="ptTitle"></h3>
+        <div id="ptAuto" class="small"></div>
+        <div class="cols three">
+          <div><label for="ptWon">Won</label><input id="ptWon" type="number" min="0" step="1" inputmode="numeric"></div>
+          <div><label for="ptLost">Lost</label><input id="ptLost" type="number" min="0" step="1" inputmode="numeric"></div>
+          <div><label for="ptDrawn">Draw</label><input id="ptDrawn" type="number" min="0" step="1" inputmode="numeric"></div>
+        </div>
+        <div class="small">Played and points are worked out from these three.</div>
+        <label for="ptReason">Reason</label>
+        <input id="ptReason" class="wide" maxlength="200" placeholder="e.g. match 4 was entered for the wrong team">
+        <div id="ptFormErr" class="err"></div>
+        <div class="actions">
+          <button class="primary" id="ptSave">Save</button>
+          <button id="ptCancel">Cancel</button>
+        </div>
+      </div>
+      <div id="ptRows"></div>
+      <div id="ptProblems"></div>
     </section>
 
     <section id="scorersTab">

@@ -1,4 +1,7 @@
-// Points table logic. Pure functions (no database), so they are easy to test.
+// The OLD points table logic (group matches only, any team name, net run rate for cricket).
+// Since 2026-12-26 students see the tables of pointsTables.js; buildStandings and tableOf are kept (and tested) so the
+// cricket table can come back. POINTS and competitionOf are still used everywhere.
+// Pure functions (no database), so they are easy to test.
 //
 // Rules used:  win = 2 points, draw / tie / no result = 1 point, loss = 0.
 // Only GROUP-stage matches that are finished and have two different team names count.

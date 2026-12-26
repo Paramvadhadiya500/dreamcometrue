@@ -197,23 +197,20 @@ function visible() {
   return home.matches.filter((m) => H.sportOf(m) === route.sport);
 }
 
-function renderTable(c, points) {
+function renderTable(c) {
   const wrap = el("div");
   wrap.appendChild(el("h2", c.name, "comp"));
   const t = el("table");
   const head = el("tr");
-  const cols = ["Team", "P", "W", "D", "L", "Pts", c.hasNrr ? "NRR" : "Diff"];
+  const cols = ["Team", "P", "W", "L", "D", "Pts", "Diff"];
   cols.forEach((h, i) => head.appendChild(el("th", h, i === 0 ? "team" : "")));
   t.appendChild(head);
   c.rows.forEach((r) => {
     const tr = el("tr");
     tr.appendChild(el("td", r.team, "team"));
-    [r.played, r.won, r.drawn, r.lost].forEach((v) => tr.appendChild(el("td", String(v))));
+    [r.played, r.won, r.lost, r.drawn].forEach((v) => tr.appendChild(el("td", String(v))));
     tr.appendChild(el("td", String(r.points), "pts"));
-    const last = c.hasNrr
-      ? (r.nrr === null ? "-" : (r.nrr > 0 ? "+" : "") + r.nrr.toFixed(3))
-      : (r.diff > 0 ? "+" : "") + r.diff;
-    tr.appendChild(el("td", last));
+    tr.appendChild(el("td", (r.diff > 0 ? "+" : "") + r.diff));
     t.appendChild(tr);
   });
   wrap.appendChild(t);
@@ -303,6 +300,7 @@ function renderHeader() {
   // the chosen tab has aria-current (look and screen reader always agree)
   document.querySelectorAll("#tabs a").forEach((a) => {
     a.href = H.routeHash({ sport: route.sport, tab: a.dataset.tab, cat: "" });
+    if (a.dataset.tab === "points") a.hidden = !H.hasPoints(route.sport);     // cricket, chess, Valorant, BGMI: no table
     if (a.dataset.tab === route.tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
@@ -390,16 +388,13 @@ function render() {
         message(failed ? "Cannot load the points table. Trying again..." : "Loading the points table...");
         return;
       }
-      // a points table belongs to this sport when its name is one of this sport's matches' tables
-      // ("Badminton Doubles (Boys)" for doubles; data from before 2026-12-05 has no "table": its competition)
-      const mine = new Set(list.map((m) => m.table || m.competition));
-      const tables = standings.competitions.filter((x) => mine.has(x.name));
-      if (tables.length === 0) message("No finished group-stage matches yet.");
-      tables.forEach((x) => nodes.push(keep("table:" + x.name, JSON.stringify(x), () => renderTable(x, standings.points))));
+      const tables = standings.competitions.filter((x) => x.sport === route.sport);
+      if (tables.length === 0) message("The points table comes with the first match of this sport.");
+      tables.forEach((x) => nodes.push(keep("table:" + x.name, JSON.stringify(x), () => renderTable(x))));
       if (tables.length && standings.points) {
         const text = "Win " + standings.points.win + ", draw / tie / no result " + standings.points.draw +
-          ", loss " + standings.points.loss + ". Only group-stage matches count. P played, W won, D drawn, L lost, " +
-          "Pts points, NRR net run rate, Diff score difference.";
+          ", loss " + standings.points.loss + ". All matches count, practice matches do not. P played, W won, L lost, D drawn, " +
+          "Pts points, Diff score difference.";
         nodes.push(keep("points-note", text, () => el("p", text, "small")));
       }
     }

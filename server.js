@@ -11,7 +11,7 @@ const { canUndo, undoableCount, START, scoringEvents, hasStarted, startProblem }
 const { getEngine } = require("./engines");
 const { createHome } = require("./home");
 const { competitionOf } = require("./standings");
-const { stageLabel, isDoubles } = require("./categories");
+const { stageLabel, formatLabel } = require("./categories");
 const { createAdminRouter } = require("./admin");
 const { FailureLimiter } = require("./rateLimit");
 const { checkJwtSecret } = require("./config");
@@ -273,7 +273,7 @@ function requireRole(...roles) {
 // the matches a scorer may score (an admin may score all of them)
 // label: which game this is, so the scorer knows where the points go, e.g. "Badminton (Boys) · Doubles · Final"
 async function listMatchesFor(username, role) {
-  const cols = "m.id, m.name, m.sport, m.config, m.competition, m.category, m.stage";
+  const cols = "m.id, m.name, m.sport, m.config, m.competition, m.category, m.stage, m.practice";
   const r = role === "admin"
     ? await pool.query(`SELECT ${cols} FROM matches m ORDER BY m.start_time ASC NULLS LAST, m.created_at ASC, m.id ASC`)
     : await pool.query(
@@ -285,7 +285,7 @@ async function listMatchesFor(username, role) {
     id: m.id,
     name: m.name,
     sport: m.sport,
-    label: [competitionOf(m), isDoubles(m.sport, m.config) ? "Doubles" : "", stageLabel(m.stage)].filter(Boolean).join(" · "),
+    label: [competitionOf(m), formatLabel(m.sport, m.config, m.practice), stageLabel(m.stage)].filter(Boolean).join(" · "),
   }));
 }
 
@@ -401,7 +401,7 @@ app.get("/api/admin/viewers", requireRole("admin"), (req, res) => {
   res.json(viewerCounts());
 });
 
-app.use("/api/admin", createAdminRouter({ pool, requireAdmin: requireRole("admin"), afterMatchChange }));
+app.use("/api/admin", createAdminRouter({ pool, requireAdmin: requireRole("admin"), afterMatchChange, home }));
 
 // ---------- pages for students ----------
 // sends the ready-made (already compressed) copy, and answers "not changed" when the browser already has it
@@ -447,7 +447,7 @@ app.get("/api/match/:id", async (req, res) => {
     const hit = matchMetaCache.get(id);
     if (hit && Date.now() - hit.at < 10000) return res.json(hit.data);
     const r = await pool.query(
-      "SELECT id, name, sport, config, team_a, team_b, competition, category, stage, venue, start_time, stream_url, players, players_version FROM matches WHERE id = $1", [id]
+      "SELECT id, name, sport, config, team_a, team_b, competition, category, stage, venue, start_time, stream_url, players, players_version, practice FROM matches WHERE id = $1", [id]
     );
     if (r.rowCount === 0) return res.status(404).json({ error: "match not found" });
     const m = r.rows[0];
@@ -456,7 +456,7 @@ app.get("/api/match/:id", async (req, res) => {
       name: m.name,
       sport: m.sport,
       competition: competitionOf({ competition: m.competition, sport: m.sport, category: m.category }),
-      formatLabel: isDoubles(m.sport, m.config) ? "Doubles" : "",   // badminton / table tennis doubles: shown in the title line
+      formatLabel: formatLabel(m.sport, m.config, m.practice),      // "Doubles", "Practice": shown in the title line
       stage: m.stage,
       stageLabel: stageLabel(m.stage),
       venue: m.venue,

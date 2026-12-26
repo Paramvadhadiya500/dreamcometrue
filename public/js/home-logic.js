@@ -139,17 +139,23 @@
   //   #                     -> the home page (all sports)
   //   #cricket              -> Cricket, Live tab
   //   #cricket/schedule     -> Cricket, Schedule tab
-  //   #cricket/points/girls -> Cricket, Points tab, only Girls
+  //   #football/points/girls -> Football, Points tab, only Girls
   // Anything unknown falls back: an unknown sport -> home; an unknown tab -> live; an unknown category -> all.
   // Old links (#live, #schedule, #results, #points) open the home page.
   var TABS = ["live", "schedule", "results", "points"];
+
+  // No points table for these (user 2026-12-26): the Points tab is hidden and an old link to it opens Live.
+  var NO_POINTS = ["cricket", "chess", "valorant", "bgmi"];
+  function hasPoints(slug) { return NO_POINTS.indexOf(slug) === -1; }
 
   function parseRoute(hash) {
     var parts = String(hash || "").replace(/^#/, "").split("/");
     if (!findSport(parts[0])) return { sport: null, tab: "live", cat: "" };
     var cat = "";
     for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].slug === parts[2]) cat = parts[2];
-    return { sport: parts[0], tab: TABS.indexOf(parts[1]) !== -1 ? parts[1] : "live", cat: cat };
+    var tab = TABS.indexOf(parts[1]) !== -1 ? parts[1] : "live";
+    if (tab === "points" && !hasPoints(parts[0])) tab = "live";
+    return { sport: parts[0], tab: tab, cat: cat };
   }
 
   function routeHash(r) {
@@ -159,7 +165,7 @@
 
   var api = { nextDelay: nextDelay, cardSignature: cardSignature, CARD_FIELDS: CARD_FIELDS,
               SPORTS: SPORTS, OTHER: OTHER, sportOf: sportOf, findSport: findSport, sportCounts: sportCounts, liveTotal: liveTotal,
-              CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, parseRoute: parseRoute, routeHash: routeHash };
+              CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, hasPoints: hasPoints, parseRoute: parseRoute, routeHash: routeHash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HomeLogic = api;
 })(this);

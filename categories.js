@@ -20,13 +20,17 @@ const STAGES = {
 const categoryLabel = (c) => (Object.hasOwn(CATEGORIES, c) ? CATEGORIES[c] : "");
 
 // Doubles (user 2026-12-05): badminton and table tennis can be Singles or Doubles. Same scoring rules
-// (the engines count points per side A / B), so it is only a label, the team players box (2 names) and its
-// own points table. Stored as config.doubles = true; old matches and every other sport are singles.
+// (the engines count points per side A / B), so it is only a label and the team players box (2 names);
+// both count in the same points table (user 2026-12-26). Stored as config.doubles = true; old matches and every other sport are singles.
 const DOUBLES_SPORTS = ["badminton", "table_tennis"];
 const isDoubles = (sport, config) =>
   DOUBLES_SPORTS.includes(sport) && config !== null && typeof config === "object" && config.doubles === true;
 
+// The words after the competition name on the pages: "Doubles", "Practice", "Doubles · Practice" or "".
+const formatLabel = (sport, config, practice) =>
+  [isDoubles(sport, config) && "Doubles", practice === true && "Practice"].filter(Boolean).join(" · ");
+
 // "" for a group match (nothing to show), otherwise the round's name.
 const stageLabel = (s) => (s && s !== "group" && Object.hasOwn(STAGES, s) ? STAGES[s] : "");
 
-module.exports = { CATEGORIES, STAGES, categoryLabel, stageLabel, DOUBLES_SPORTS, isDoubles };
+module.exports = { CATEGORIES, STAGES, categoryLabel, stageLabel, DOUBLES_SPORTS, isDoubles, formatLabel };

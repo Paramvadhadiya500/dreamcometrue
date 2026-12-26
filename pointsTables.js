@@ -1,0 +1,96 @@
+// The points tables students see: one per sport and category, always with all 17 teams (user 2026-12-26).
+// Pure functions (no database), so they are easy to test.
+//   Every finished match counts: group, knockout, quarter final, semi final and final; singles and doubles together.
+//   A PRACTICE match never counts. No table for cricket, chess, Valorant and BGMI.
+//   Win = 2 points, draw / no result = 1, loss = 0. Order: points, wins, score difference, name.
+//   The admin's corrections (points_corrections) are added on top.
+// Worked out again from the matches every time: UNDO, a deleted match or a fixed team name repairs the table by itself.
+const { CATEGORIES } = require("./categories");
+const { TEAMS, teamOf } = require("./teams");
+const { POINTS, competitionOf } = require("./standings");
+const H = require("./public/js/home-logic");       // the same "which sport is this match" rule as the student page
+
+const num = (x) => (Number.isFinite(x) ? x : 0);
+
+// The table a match belongs to, "Badminton (Boys)", or "" when its sport has no table. The Competition box is not used
+// (so "Badminton Pool A" is still in the Badminton table), except for "Other sport" with a name we do not know.
+function tableNameOf(m) {
+  const slug = H.sportOf(m);
+  if (!H.hasPoints(slug)) return "";
+  if (slug === H.OTHER.slug) return competitionOf(m);
+  return competitionOf({ competition: H.findSport(slug).name, category: m.category });
+}
+
+// matches:     [{ id, name, sport, competition, category, teamA, teamB, practice, result }]  (result: engine.result(state) or null)
+// corrections: [{ table, team, won, lost, drawn, reason, by, at }]
+// Returns { tables: [{ name, sport, rows }], notCounted: [{ id, name, problem }] }.
+//   rows (sorted) = { team, played, won, lost, drawn, points, diff, auto: { won, lost, drawn }, correction | null }
+//   notCounted = matches whose team names are not two different teams of the 17 (the admin must fix the names)
+// A table exists from the moment its first real match is planned; every team starts with 0.
+function buildPointsTables(matches, corrections = []) {
+  const tables = new Map();
+  const notCounted = [];
+  const open = (name, sport) => {
+    if (!tables.has(name)) {
+      tables.set(name, { name, sport, teams: new Map(TEAMS.map((t) => [t, { won: 0, lost: 0, drawn: 0, diff: 0, correction: null }])) });
+    }
+    return tables.get(name).teams;
+  };
+
+  for (const m of matches) {
+    const name = m.practice ? "" : tableNameOf(m);
+    if (!name) continue;
+    const teams = open(name, H.sportOf(m));
+    if (!m.teamA && !m.teamB) continue;                       // teams not known yet
+    const a = teamOf(m.teamA);
+    const b = teamOf(m.teamB);
+    if (!a || !b || a === b) {
+      notCounted.push({ id: m.id, name: m.name, problem: a && a === b ? "both sides are " + a
+        : [!a && m.teamA, !b && m.teamB].filter(Boolean).map((t) => '"' + t + '"').join(" and ") + " not in the list of 17 teams" });
+      continue;
+    }
+    const r = m.result;
+    if (!r || !r.finished) continue;
+    const drawn = r.noResult || (r.winner !== "A" && r.winner !== "B");
+    for (const [side, team] of [["A", a], ["B", b]]) {
+      const row = teams.get(team);
+      row[drawn ? "drawn" : r.winner === side ? "won" : "lost"] += 1;
+      row.diff += (side === "A" ? 1 : -1) * (num(r.forA) - num(r.forB));
+    }
+  }
+
+  for (const c of corrections) {
+    if (!TEAMS.includes(c.team)) continue;
+    open(c.table, H.sportOf({ sport: "simple", competition: c.table })).get(c.team).correction = c;
+  }
+
+  const out = [...tables.values()].map(({ name, sport, teams }) => {
+    const rows = [...teams].map(([team, t]) => {
+      const c = t.correction || { won: 0, lost: 0, drawn: 0 };
+      const won = Math.max(0, t.won + c.won);                 // never below 0 (e.g. the corrected match was deleted later)
+      const lost = Math.max(0, t.lost + c.lost);
+      const drawn = Math.max(0, t.drawn + c.drawn);
+      return {
+        team, played: won + lost + drawn, won, lost, drawn,
+        points: won * POINTS.win + drawn * POINTS.draw + lost * POINTS.loss,
+        diff: t.diff,
+        auto: { won: t.won, lost: t.lost, drawn: t.drawn },
+        correction: t.correction,
+      };
+    });
+    rows.sort((x, y) => y.points - x.points || y.won - x.won || y.diff - x.diff || x.team.localeCompare(y.team));
+    return { name, sport, rows };
+  });
+  const order = Object.keys(CATEGORIES).map((c) => c.replace("_", "-"));     // Boys, Girls, Male Faculty, ...
+  const rank = (t) => order.indexOf(H.categoryOf(t.name));
+  out.sort((x, y) => x.sport.localeCompare(y.sport) || rank(x) - rank(y) || x.name.localeCompare(y.name));
+  return { tables: out, notCounted };
+}
+
+// What students get: no names of admins, no reasons.
+const publicTables = (tables) => tables.map((t) => ({
+  name: t.name, sport: t.sport,
+  rows: t.rows.map(({ auto, correction, ...row }) => row),
+}));
+
+module.exports = { tableNameOf, buildPointsTables, publicTables };

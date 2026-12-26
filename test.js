@@ -1205,6 +1205,7 @@ require("./test-tug-of-war")();
 // ======================= Badminton (college rule: best of 3 games to 15, win by 2, cap 21; who serves) =======================
 require("./test-badminton")();
 require("./test-pickleball")();
+require("./test-points-tables")();
 
 // ======================= Handball (IHF + college: goals, warnings, 2-minute suspensions, red cards) =======================
 require("./test-handball")();
@@ -2250,7 +2251,7 @@ const { createQueue } = require("./public/queue");
   // every element admin.js attaches a listener to must exist, or the whole script stops at that line
   const js = fs.readFileSync(path.join(__dirname, "public", "js", "admin.js"), "utf8");
   const wired = [...js.matchAll(/\$\("([A-Za-z]+)"\)\.addEventListener/g)].map((x) => x[1]);
-  assert.strictEqual(wired.length, 14, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles");
+  assert.strictEqual(wired.length, 19, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles, plus 5 of the Points tables tab");
   for (const id of wired) assert.ok(html.includes('id="' + id + '"'), "admin.html has id=\"" + id + "\" (used in admin.js)");
 }
 

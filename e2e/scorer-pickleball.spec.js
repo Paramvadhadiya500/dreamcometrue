@@ -122,7 +122,7 @@ test("pickleball: admin creates it, scorer taps point or serve changes, student 
     await expect(student.locator("#pkServe")).toBeHidden();
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "match page: no sideways scrolling").toBeLessThanOrEqual(360);
 
-    // home page: its own circle, the result, no points table
+    // home page: its own circle, the result
     await student.goto("/#pickleball/results");
     const card = student.locator("#list a", { hasText: "E2E Pickleball " + RUN });
     await expect(card.locator(".tscore")).toHaveText(["11", "1"], { timeout: 20000 });
