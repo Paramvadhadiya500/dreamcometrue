@@ -18,6 +18,7 @@ no errors, no drops, scores on phones in about 0.05 s. Details: `docs/ARCHITECTU
 | 3 | Long run + restart in the middle | Slow memory leak; all phones reconnecting at once | 1.5 h | not done |
 | 4 | Spike | Everybody opens the site within 15 s (a final starts) | 15 min | done 2026-11-29: survived, but both CPU cores full for ~20 s at the spike; ~0.5% first connects failed and ~1% live connections dropped and reconnected (one machine 1.10% = FAIL). See CHANGELOG |
 | 5 | Mock event with real phones | Real scorer page, all sports, fast taps, Wi-Fi on/off, admin change under load | 1 h | partly done 2026-12-25: about 10 real scorers + 7,500 fake students, no phone problems reported, real scores matched; Wi-Fi off/on and the admin change not confirmed. See CHANGELOG |
+| 6 | Event day with fake students | All 11 scored sports, all tabs, a big final, Wi-Fi drop, 10,000 students from 4 machines | 1 h | not done |
 
 Suggested order: 1, 2 (quick and safe), then 3, 4, and 5 last (closest to the event, after all sports are added).
 
@@ -159,6 +160,41 @@ What to tell scorers about team players (short):
 - "NOT saved": read the reason, fix it, save again. Your typing is kept. Score taps always work, saved or not.
 - No time to type? Skip it. The match works without names (the admin can type them later from the scorer page).
 Older rehearsal list: `git show 84620c3^:LESSON_12.md` (section 10).
+
+### 6. Event day with fake students (4 load machines x 2,500, `loadtest-event.js`)
+What it does: fake students open the home page or a shared match link, look at Live / Schedule / Results / Points, watch matches in all
+11 scored sports, lock their phone, lose the network, leave and are replaced. In the middle a FINAL starts and most of them run to it.
+Later it ends and they go to the results. Near the end 25% of the live connections drop together (Wi-Fi failure).
+Load machine 1 is the LEADER: it makes the TEST matches, scores them and deletes them. Machines 2-4 only send students.
+The student habits are GUESSES (list `LIFE` at the top of the file). It does NOT test real phones or the real scorer page: that is still test 5.
+
+Do it at night: real visitors see about 160 "TEST ..." matches for about 40 minutes (marked Practice, never in the points tables).
+1. [server] `./scripts/backup.sh`; terminal 1: `./scripts/watch-load.sh 5`; terminal 2: the CPU log above.
+2. [load] every machine: put `loadtest-event.js` in `~/lt`, then `cd ~/lt && tmux new -s test` and `ulimit -n 65535`
+   (back after a lost connection: `tmux attach -t test`).
+3. [load] machine 1 only, ONE line at a time:
+   ```bash
+   export LT_ADMIN_USER='<admin name>'
+   read -s -p "Admin password: " LT_ADMIN_PASS; export LT_ADMIN_PASS; echo
+   ```
+4. [load] machine 1, small try first (6 min). Continue only if it cleans up and says 0 left:
+   ```bash
+   node loadtest-event.js --url https://spoural.in --users 200 --ramp 30 --hold 330 2>&1 | tee -i ~/try.txt
+   ```
+5. [load] machine 1, the real test (33 min):
+   ```bash
+   node loadtest-event.js --url https://spoural.in --users 2500 --procs 3 --hold 1800 2>&1 | tee -i ~/run.txt
+   ```
+6. [load] machines 2, 3 and 4, within 4 minutes after machine 1 says STARTED (they must end before the leader deletes the matches):
+   ```bash
+   node loadtest-event.js --url https://spoural.in --users 2500 --procs 3 --join 2>&1 | tee -i ~/run.txt
+   ```
+7. The final starts about 15 min after STARTED and ends about 22 min after it: watch the server CPU then.
+8. Leftovers after a crash: machine 1, `node loadtest-event.js --url https://spoural.in --cleanup`. It deletes only matches with the venue
+   LOADTEST and disables only its own scorers.
+
+Stop (Ctrl+C on machines 2-4 first, then machine 1, and wait for "Cleaned up") on `!! LOW MEMORY`, growing swap, or errors that do not stop.
+Pass: all 4 machines say RESULT: PASS and there is no `!!` line on the server, except a short `CPU FULL` at the final.
 
 ---
 

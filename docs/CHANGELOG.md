@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - New load test: fake students use all 11 scored sports like on event day
+
+- **What:** new `loadtest-event.js` (one leader machine + `--join` machines) and its guide, test 6 in `docs/PRE_EVENT_TESTS.md`.
+  No app code changed; `loadtest-real-fixed.js` stays.
+- **Why:** the old tool scores only cricket, which students now see only as a link, and it never opened a sport's Schedule or Results
+  tab or loaded the pages' CSS and JS files. The owner's friends are busy, so fake students first.
+- **Checked:** on the laptop with a throwaway database: 300 complete matches of each sport through the real engines, no tap refused; leader + join
+  runs with 200-300 students each; server restart in the middle (scorers continued, no double entries); closed SSH window (cleans up by
+  itself); hard kill, then `--cleanup` (0 left). `node test.js` passes. NOT checked: the real server, 2,500 students per machine.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-26 - DEPLOYED: points tables, faculty rules, link sports, up to 6e55af0
 
 - **What:** the owner deployed `6e55af0` on the server (`DEPLOY.md` section B). New on the live site: points tables with corrections, faculty

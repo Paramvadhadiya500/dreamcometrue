@@ -145,7 +145,7 @@ These are decisions, not code changes. Nothing below has been done yet.
 2. Deploy order: follow the context file (build, then migrate). `DEPLOY.md:39-41` is wrong.
 3. No guard for a missing `JWT_SECRET` in production (`server.js:16` falls back to a default). Known gap.
 4. `engines/test.js` is a mistake and can be deleted.
-5. `loadtest-real-fixed.js` is the current load test.
+5. `loadtest-event.js` is the current load test (all scored sports; guide: `PRE_EVENT_TESTS.md` test 6). `loadtest-real-fixed.js` is the older one (cricket only).
 6. Scorer retry: duplicate-id check prevents double counting, but long DB outages still have gaps (no backoff or queue cap seen in `scorer.html:197`).
 7. Correction (2026-11-10 review): the app does NOT connect to Postgres at start (`db.js` pool is lazy), so it does not crash-loop for Postgres; it returns 500 until the DB is up. It DOES exit if Redis is down at start (`server.js:476`). No healthcheck for either (`docker-compose.yml:11-13`).
 8. Team names for the points table come from the admin only.
