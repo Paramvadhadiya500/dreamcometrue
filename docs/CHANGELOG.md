@@ -9,6 +9,43 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Many students open one match together: one database query, not thousands
+
+- **What:** `/api/match/:id` in `server.js`: when no saved copy exists, the first request reads the database and all others wait for that answer.
+  Same answer as before for students. No migration.
+- **Why:** in the second 10,000 test the final made thousands of queries at once; the log shows database "connection timeout" errors.
+  Saving scores uses the same database connections.
+- **Checked:** on the laptop, 1,000 requests together: 1 query (was 1,000). New integration test 1c; `node test.js` and `node test-integration.js` (27) pass.
+  Browser tests: 155 of 156 passed; `home-tabs.spec.js:15` timed out once while everything ran in parallel, then the whole file passed
+  5 times alone. NOT checked: the server, and if this is enough for the rush.
+  Also measured: Nginx did not clearly use less CPU than Caddy for the same work (laptop, 2 rough runs), so Caddy stays.
+- **Undo:** `git revert <this commit>`, build, `up -d`.
+
+---
+
+## 2026-12-26 - Second 10,000 load test: 10,000 students fit, the rush to the final does not (by hand)
+
+- **What:** by hand, by the owner: `loadtest-event.js` again on the server with `046d7cc`: 3,000 at 16:15 UTC, +3,500 at 16:21, +3,500 at 16:26.
+- **Why:** repeat after the tool fix and the 10-minute cache.
+- **Checked (owner's output, read by Claude):** CPU 3,000: ~26% (first test 30-35%). 6,500: ~53% (~62%). All 10,000: 72-80% (96-100%).
+  At 16:30:42, when the final started (the tool sends 60% of all students to one match within 20 s), the CPU went to 100% and stayed there
+  until load 3 (16:33) and load 2 (16:34:50) were stopped: pages 5-12 s, 502 errors, failed connects and drops above 1%. Caddy up to 167%, app up to 90% of
+  one core. Then normal again at 3,000. 0 taps refused, 0 test matches left. Memory OK (3.2 GB free at the lowest).
+  App memory jumped to 1.1 GB for a moment, and fell from 470 to 58 MB after the test: not a restart (`docker inspect`: 0 restarts).
+- **Undo:** nothing to undo (a test).
+
+---
+
+## 2026-12-26 - DEPLOYED: 10-minute cache for student CSS and JS, up to 046d7cc
+
+- **What:** the owner deployed `046d7cc` on the server (`DEPLOY.md` section B). No new migration.
+- **Why:** less work for the server before the second 10,000 test.
+- **Checked:** GitHub checks green. From outside: `/ready` ok, `match.js`, `home.js`, `base.css`, `analytics.js` have `max-age=600`, `match.html`,
+  `scorer.html` and `admin.js` still `max-age=0`, 3 files compared equal to Git. NOT checked: a real phone.
+- **Undo:** on the server check out `6e55af0`, `docker compose build`, `docker compose up -d`.
+
+---
+
 ## 2026-12-26 - Phones keep the student CSS and JS files for 10 minutes
 
 - **What:** `server.js` sends `Cache-Control: public, max-age=600` for the 9 CSS/JS files of the student pages. Before, a phone asked about each

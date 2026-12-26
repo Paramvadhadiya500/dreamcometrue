@@ -368,10 +368,15 @@ app.get("/ready", async (req, res) => {
 // ---------- when the admin changes a match: refresh caches and tell the viewers ----------
 const home = createHome({ pool, getState, getEngine });
 const matchMetaCache = new Map();                          // matchId -> { at, data }
+const matchMetaLoading = new Map();                        // matchId -> promise of a database load already running
+function forgetMatchMeta(matchId) {                        // a change: the next request must read the database again
+  matchMetaCache.delete(matchId);
+  matchMetaLoading.delete(matchId);
+}
 
 async function afterMatchChange(matchId, { removed = false } = {}) {
   home.invalidate();
-  matchMetaCache.delete(matchId);
+  forgetMatchMeta(matchId);
   matchListCache = { at: 0, rows: [] };
   try { await cache.del("state:" + matchId); } catch (e) { console.error("cache delete failed:", e.message); }
   if (removed) return;
@@ -447,36 +452,54 @@ app.get("/api/standings", async (req, res) => {
 // Used by /api/match/:id and by the socket "join-match", so both accept exactly the same ids.
 const MATCH_ID_RE = /^[a-z0-9-]{1,40}$/;
 
+async function loadMatchMeta(id) {
+  const r = await pool.query(
+    "SELECT id, name, sport, config, team_a, team_b, competition, category, stage, venue, start_time, stream_url, players, players_version, practice FROM matches WHERE id = $1", [id]
+  );
+  if (r.rowCount === 0) return null;
+  const m = r.rows[0];
+  return {
+    id: m.id,
+    name: m.name,
+    sport: m.sport,
+    competition: competitionOf({ competition: m.competition, sport: m.sport, category: m.category }),
+    formatLabel: formatLabel(m.sport, m.config, m.practice),      // "Doubles", "Practice": shown in the title line
+    stage: m.stage,
+    stageLabel: stageLabel(m.stage),
+    venue: m.venue,
+    startTime: m.start_time ? new Date(m.start_time).toISOString() : null,
+    teamA: (m.team_a || "").trim() || "Team A",
+    teamB: (m.team_b || "").trim() || "Team B",
+    streamUrl: m.stream_url || "",           // Valorant / BGMI: the YouTube live link (checked by admin.js); "" otherwise
+    // team players (names only, typed by the scorer); empty lists when none, or for a sport without players
+    players: hasPlayers(m.sport, m.config) ? normalizePlayers(m.players) : emptyPlayers(),
+    playersVersion: m.players_version,       // the page keeps the newest list (live messages carry it too)
+  };
+}
+
+// Thousands of students open the same match together (a final starts): that must cause ONE database query, not thousands.
+// The others wait for the answer of the first one (same idea as getState). Found in the load test of 2026-12-26.
+function getMatchMeta(id) {
+  const hit = matchMetaCache.get(id);
+  if (hit && Date.now() - hit.at < 10000) return hit.data;
+  if (matchMetaLoading.has(id)) return matchMetaLoading.get(id);
+  const p = loadMatchMeta(id)
+    .then((data) => {
+      if (data && matchMetaLoading.get(id) === p) matchMetaCache.set(id, { at: Date.now(), data });   // not if it changed meanwhile
+      return data;
+    })
+    .finally(() => { if (matchMetaLoading.get(id) === p) matchMetaLoading.delete(id); });
+  matchMetaLoading.set(id, p);
+  return p;
+}
+
 // details of one match (names, place, time), cached for 10 seconds
 app.get("/api/match/:id", async (req, res) => {
   try {
     const id = req.params.id;
     if (!MATCH_ID_RE.test(id)) return res.status(404).json({ error: "match not found" });
-    const hit = matchMetaCache.get(id);
-    if (hit && Date.now() - hit.at < 10000) return res.json(hit.data);
-    const r = await pool.query(
-      "SELECT id, name, sport, config, team_a, team_b, competition, category, stage, venue, start_time, stream_url, players, players_version, practice FROM matches WHERE id = $1", [id]
-    );
-    if (r.rowCount === 0) return res.status(404).json({ error: "match not found" });
-    const m = r.rows[0];
-    const data = {
-      id: m.id,
-      name: m.name,
-      sport: m.sport,
-      competition: competitionOf({ competition: m.competition, sport: m.sport, category: m.category }),
-      formatLabel: formatLabel(m.sport, m.config, m.practice),      // "Doubles", "Practice": shown in the title line
-      stage: m.stage,
-      stageLabel: stageLabel(m.stage),
-      venue: m.venue,
-      startTime: m.start_time ? new Date(m.start_time).toISOString() : null,
-      teamA: (m.team_a || "").trim() || "Team A",
-      teamB: (m.team_b || "").trim() || "Team B",
-      streamUrl: m.stream_url || "",           // Valorant / BGMI: the YouTube live link (checked by admin.js); "" otherwise
-      // team players (names only, typed by the scorer); empty lists when none, or for a sport without players
-      players: hasPlayers(m.sport, m.config) ? normalizePlayers(m.players) : emptyPlayers(),
-      playersVersion: m.players_version,       // the page keeps the newest list (live messages carry it too)
-    };
-    matchMetaCache.set(id, { at: Date.now(), data });
+    const data = await getMatchMeta(id);
+    if (!data) return res.status(404).json({ error: "match not found" });
     res.json(data);
   } catch (e) {
     console.error(e);
@@ -549,7 +572,7 @@ app.put("/api/match/:id/players", requireRole("scorer", "admin"), async (req, re
     const version = up.rows[0].players_version;
     // names are not logged (only who, which match, how many)
     console.log("players saved:", req.user.username, id, parsed.players.A.length + "+" + parsed.players.B.length);
-    matchMetaCache.delete(id);                                 // the next /api/match/:id has the new names
+    forgetMatchMeta(id);                                       // the next /api/match/:id has the new names
     io.to(id).emit("players:update", { matchId: id, players: parsed.players, version });   // open pages, every server
     res.json({ ok: true, players: parsed.players, version });
   } catch (e) {

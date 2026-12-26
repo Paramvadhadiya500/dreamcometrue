@@ -201,6 +201,34 @@ test("1b. browser cache: student CSS/JS 10 minutes; pages, scorer and admin file
   }
 });
 
+test("1c. 50 students open the same match together: one database query, all get the answer; a change is seen at once", async () => {
+  const match = await addMatch("together", ["it_scorer1"]);
+  // lock the table, so every query for the match details has to wait and can be counted
+  const locker = await pool.connect();
+  let waiting = -1, answers;
+  try {
+    await locker.query("BEGIN");
+    await locker.query("LOCK TABLE matches IN ACCESS EXCLUSIVE MODE");
+    answers = Promise.all(Array.from({ length: 50 }, () => getJson("/api/match/" + match)));
+    await sleep(1000);
+    waiting = Number((await admin.query(
+      "SELECT count(*) AS n FROM pg_stat_activity WHERE datname = $1 AND wait_event_type = 'Lock' AND query LIKE '%players_version, practice FROM matches WHERE id%'", [dbName])).rows[0].n);
+  } finally {
+    await locker.query("ROLLBACK");
+    locker.release();
+  }
+  for (const r of await answers) assert.deepStrictEqual([r.status, r.body.id, r.body.venue], [200, match, ""]);
+  assert.strictEqual(waiting, 1, "queries waiting in the database");
+
+  // the admin changes the match: the saved copy is thrown away
+  const token = (await login("it_admin")).body.token;
+  const put = await fetch(baseUrl + "/api/admin/matches/" + match, { method: "PUT", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+    body: JSON.stringify({ sport: "simple", name: "Integration together", venue: "New ground" }) });
+  assert.strictEqual(put.status, 200, await put.text());
+  assert.strictEqual((await getJson("/api/match/" + match)).body.venue, "New ground");
+  assert.strictEqual((await getJson("/api/match/it-no-such-match")).status, 404);
+});
+
 test("2a. two scorers, 20 parallel actions each: 40 rows, every ack a different score, final 40", async () => {
   const match = await addMatch("two", ["it_scorer1", "it_scorer2"]);
   const [s1, s2] = await Promise.all([scorer("it_scorer1"), scorer("it_scorer2")]);
