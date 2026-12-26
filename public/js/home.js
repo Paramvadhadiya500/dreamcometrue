@@ -197,6 +197,30 @@ function visible() {
   return home.matches.filter((m) => H.sportOf(m) === route.sport);
 }
 
+// What the short column names mean, in simple words, above the tables (user 2026-12-26). The points come from the server.
+function pointsGuide(points) {
+  const pts = (n) => n + (n === 1 ? " point" : " points");
+  const box = el("section", undefined, "guide");
+  box.appendChild(el("h2", "How to read the table"));
+  const list = el("dl");
+  for (const [short, word, extra] of [
+    ["P", "Played", "matches"],                 // same order as the columns of the table
+    ["W", "Won", pts(points.win)],
+    ["L", "Lost", pts(points.loss)],
+    ["D", "Draw", pts(points.draw)],
+    ["Pts", "Points", "total"],
+    ["Diff", "Difference", "in score"],
+  ]) {
+    const item = el("div");
+    const text = el("dd", word);
+    text.appendChild(el("span", extra));
+    item.append(el("dt", short), text);
+    list.appendChild(item);
+  }
+  box.append(list, el("p", "Most points is on top. Practice matches do not count."));
+  return box;
+}
+
 function renderTable(c) {
   const wrap = el("div");
   wrap.appendChild(el("h2", c.name, "comp"));
@@ -390,13 +414,10 @@ function render() {
       }
       const tables = standings.competitions.filter((x) => x.sport === route.sport);
       if (tables.length === 0) message("The points table comes with the first match of this sport.");
-      tables.forEach((x) => nodes.push(keep("table:" + x.name, JSON.stringify(x), () => renderTable(x))));
       if (tables.length && standings.points) {
-        const text = "Win " + standings.points.win + ", draw / tie / no result " + standings.points.draw +
-          ", loss " + standings.points.loss + ". All matches count, practice matches do not. P played, W won, L lost, D drawn, " +
-          "Pts points, Diff score difference.";
-        nodes.push(keep("points-note", text, () => el("p", text, "small")));
+        nodes.push(keep("points-guide", JSON.stringify(standings.points), () => pointsGuide(standings.points)));
       }
+      tables.forEach((x) => nodes.push(keep("table:" + x.name, JSON.stringify(x), () => renderTable(x))));
     }
   })();
 

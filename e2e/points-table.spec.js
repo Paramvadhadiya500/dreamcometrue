@@ -62,13 +62,17 @@ test("admin: practice box, table, correction; student: 17 teams, no Points tab f
     const student = await browser.newPage({ viewport: { width: 360, height: 740 } });
     await student.goto("/#tug-of-war/points");
     await expect(student.getByRole("heading", { name: TABLE })).toBeVisible();
+    await expect(student.locator(".guide dl > div")).toHaveText(["PPlayedmatches", "WWon2 points", "LLost0 points", "DDraw1 point",
+      "PtsPointstotal", "DiffDifferencein score"]);
     const mine = student.locator("#list > div", { has: student.getByRole("heading", { name: TABLE }) });
     await expect(mine.locator("tr")).toHaveCount(18);
     await expect(mine.locator("th")).toHaveText(["Team", "P", "W", "L", "D", "Pts", "Diff"]);
     await expect(mine.locator("tr").nth(1).locator("td")).toHaveText(["CIVIL & EE-CSPIT", "1", "1", "0", "0", "2", /./]);
     await expect(mine.locator("tr").nth(2).locator("td")).toHaveText(["IIIM", "1", "0", "0", "1", "1", "0"]);
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
-    if (process.env.SHOTS) await student.screenshot({ path: process.env.SHOTS + "/points-student.png", fullPage: true });
+    if (process.env.SHOTS) await student.screenshot({ path: process.env.SHOTS + "/points-student.png" });
+    await student.locator("[data-theme-toggle]:visible").click();
+    if (process.env.SHOTS) await student.screenshot({ path: process.env.SHOTS + "/points-dark.png" });
     await student.goto("/#tug-of-war/results");
     await expect(student.locator("#list a", { hasText: "Practice" }).first()).toBeVisible();
 

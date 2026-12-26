@@ -9,6 +9,16 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Points page: a guide that explains P, W, L, D, Pts and Diff
+
+- **What:** a "How to read the table" box above the points tables: Played, Won = 2 points, Lost = 0, Draw = 1, Points, Difference.
+  It replaces the small text below the tables.
+- **Why:** the owner asked for it: students did not know what the short letters mean.
+- **Checked:** `node test.js` and the browser tests of the home page (360 px phone, light and dark) on the laptop. NOT checked: a real phone, the server.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-26 - Points table for each sport: 17 teams, practice matches, admin correction
 
 - **What:** one points table per sport and category (Boys, Girls, ...) with all 17 teams, updated by itself when a match ends (also after
