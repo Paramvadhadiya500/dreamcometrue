@@ -180,6 +180,10 @@ function runWorker() {
   const lib = isHttps ? https : http;
   const port = base.port || (isHttps ? 443 : 80);
   const agentOpts = { keepAlive: true, maxSockets: 1, rejectUnauthorized: !cfg.insecure };
+  // A student: the live connection uses the page's connections again, like a browser (without this, socket.io-client opens a
+  // new HTTPS connection for every polling request: 5 instead of 2, much more work for Caddy than real phones).
+  // 2 and not 1: a polling GET waits open while a POST must be sent.
+  const studentAgentOpts = { ...agentOpts, maxSockets: 2 };
   const { io } = require("socket.io-client");
 
   const S = freshStats();
@@ -354,7 +358,7 @@ function runWorker() {
   }
 
   function connect(u) {
-    const socket = io(cfg.url, { forceNew: true, reconnectionDelay: 1000, reconnectionDelayMax: 5000, transports: ["polling", "websocket"], rejectUnauthorized: !cfg.insecure });
+    const socket = io(cfg.url, { forceNew: true, reconnectionDelay: 1000, reconnectionDelayMax: 5000, transports: ["polling", "websocket"], agent: u.agent, rejectUnauthorized: !cfg.insecure });
     u.socket = socket;
     u.joinAt = Infinity;
     const mine = () => u.socket === socket;
@@ -397,7 +401,7 @@ function runWorker() {
   }
   function arrive(probe) {
     if (stopping) return;
-    const u = { probe, left: false, visit: 0, timers: new Set(), agent: new lib.Agent(agentOpts), tags: {}, socket: null, matchId: null, where: "home", tab: "live", sport: null };
+    const u = { probe, left: false, visit: 0, timers: new Set(), agent: new lib.Agent(studentAgentOpts), tags: {}, socket: null, matchId: null, where: "home", tab: "live", sport: null };
     users.add(u);
     S.arrivals++;
     if (probe) return openMatch(u, probe.id);

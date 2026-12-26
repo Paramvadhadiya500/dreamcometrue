@@ -9,6 +9,32 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Load test tool: fake students connect like a real browser
+
+- **What:** `loadtest-event.js`: the live connection now uses the page's own connections again. One student opens 2 HTTPS connections for the
+  first match page (was 6) and 1 more after a network drop or for the next match (was 5).
+- **Why:** in the 10,000 test Caddy (HTTPS) used almost both CPU cores, partly because of these extra connections.
+- **Checked:** connections counted over HTTPS on the laptop, before and after; leader + join run, server restart and hard kill + `--cleanup` again
+  (0 left; the only FAIL was "no tug of war taps", the run was too short for it). NOT checked: the real server.
+- **Undo:** `git revert <this commit>`.
+
+---
+
+## 2026-12-26 - Load test 10,000 on the real server: too full at 9,000-10,000; Ubuntu updates moved to the night (by hand)
+
+- **What:** (1) by hand, by the owner: `loadtest-event.js` from 3 load machines (3,000 leader + 3,500 + 3,500; a 4th was refused, AWS limit 8 vCPU).
+  (2) On the server `apt-daily.timer` now runs at 03:00 and `apt-daily-upgrade.timer` at 03:30 India time (+10 / +15 min), with
+  `override.conf` files in `/etc/systemd/system/<timer>.d/`.
+- **Why:** last capacity check before the event; the updates used one CPU core for about 4 minutes after the server was started.
+- **Checked (owner's output, read by Claude; start times worked out from the logs):** 3,000 with the final: CPU 30-35%, pages ~10 ms, scores ~20 ms.
+  About 6,500: CPU ~62%. About 9,000-10,000: CPU 96-100% (Caddy up to 193% of 200%, app up to 94% of one core), pages 5-10 s,
+  drops and failed connects. After load 3 stopped it stayed full ~3 min, and recovered when load 2 stopped too. Memory fine (4 GB free, swap 0).
+  0 taps refused, 0 test matches left. `list-timers` shows the new times (21:37 and 22:13 UTC).
+  The tool opened too many HTTPS connections (entry above), so the real limit is probably higher: repeat the test.
+- **Undo:** timers: `sudo rm` the two `override.conf` files, `sudo systemctl daemon-reload`, restart both timers.
+
+---
+
 ## 2026-12-26 - New load test: fake students use all 11 scored sports like on event day
 
 - **What:** new `loadtest-event.js` (one leader machine + `--join` machines) and its guide, test 6 in `docs/PRE_EVENT_TESTS.md`.
