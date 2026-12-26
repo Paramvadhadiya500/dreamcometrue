@@ -197,28 +197,23 @@ function visible() {
   return home.matches.filter((m) => H.sportOf(m) === route.sport);
 }
 
-// What the short column names mean, in simple words, above the tables (user 2026-12-26). The points come from the server.
+// What the short column names mean, in one small box above the tables (user 2026-12-26). The points come from the server.
 function pointsGuide(points) {
-  const pts = (n) => n + (n === 1 ? " point" : " points");
-  const box = el("section", undefined, "guide");
-  box.appendChild(el("h2", "How to read the table"));
-  const list = el("dl");
-  for (const [short, word, extra] of [
-    ["P", "Played", "matches"],                 // same order as the columns of the table
-    ["W", "Won", pts(points.win)],
-    ["L", "Lost", pts(points.loss)],
-    ["D", "Draw", pts(points.draw)],
-    ["Pts", "Points", "total"],
-    ["Diff", "Difference", "in score"],
+  const pts = (n) => " = " + n + (n === 1 ? " point" : " points");
+  const list = el("dl", undefined, "guide");
+  for (const [short, text] of [                       // same order as the columns of the table
+    ["P", "Played"],
+    ["W", "Won" + pts(points.win)],
+    ["L", "Lost" + pts(points.loss)],
+    ["D", "Draw" + pts(points.draw)],
+    ["Pts", "Total points"],
+    ["Diff", "Own score minus opponents' score"],
   ]) {
     const item = el("div");
-    const text = el("dd", word);
-    text.appendChild(el("span", extra));
-    item.append(el("dt", short), text);
+    item.append(el("dt", short), el("dd", text));
     list.appendChild(item);
   }
-  box.append(list, el("p", "Most points is on top. Practice matches do not count."));
-  return box;
+  return list;
 }
 
 function renderTable(c) {

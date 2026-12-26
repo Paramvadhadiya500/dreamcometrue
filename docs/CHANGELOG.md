@@ -9,6 +9,16 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Points page: the guide box is shorter
+
+- **What:** the guide above the points tables is now a few short lines (no title, no last sentence), and says what Diff is:
+  own score minus opponents' score.
+- **Why:** the owner found it too long, and Diff was not clear.
+- **Checked:** `node test.js` and the points, CSP, accessibility and tab browser tests on the laptop. NOT checked: a real phone, the server.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-26 - Points page: a guide that explains P, W, L, D, Pts and Diff
 
 - **What:** a "How to read the table" box above the points tables: Played, Won = 2 points, Lost = 0, Draw = 1, Points, Difference.

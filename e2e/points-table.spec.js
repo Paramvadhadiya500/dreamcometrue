@@ -62,8 +62,8 @@ test("admin: practice box, table, correction; student: 17 teams, no Points tab f
     const student = await browser.newPage({ viewport: { width: 360, height: 740 } });
     await student.goto("/#tug-of-war/points");
     await expect(student.getByRole("heading", { name: TABLE })).toBeVisible();
-    await expect(student.locator(".guide dl > div")).toHaveText(["PPlayedmatches", "WWon2 points", "LLost0 points", "DDraw1 point",
-      "PtsPointstotal", "DiffDifferencein score"]);
+    await expect(student.locator(".guide > div")).toHaveText(["PPlayed", "WWon = 2 points", "LLost = 0 points", "DDraw = 1 point",
+      "PtsTotal points", "DiffOwn score minus opponents' score"]);
     const mine = student.locator("#list > div", { has: student.getByRole("heading", { name: TABLE }) });
     await expect(mine.locator("tr")).toHaveCount(18);
     await expect(mine.locator("th")).toHaveText(["Team", "P", "W", "L", "D", "Pts", "Diff"]);
