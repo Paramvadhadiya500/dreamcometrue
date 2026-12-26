@@ -179,6 +179,28 @@ test("1. duplicate id: second send is answered duplicate, stored once, broadcast
   assert.strictEqual(v.updates[0].scoreA, 1);
 });
 
+test("1b. browser cache: student CSS/JS 10 minutes; pages, scorer and admin files are always checked", async () => {
+  // http.get and not fetch: Node's fetch adds "Cache-Control: no-cache" to If-None-Match, and then the server must send the whole file
+  const cacheOf = (p, headers = {}) => new Promise((resolve, reject) => {
+    require("http").get(baseUrl + p, { headers }, (r) => { r.resume(); r.on("end", () => resolve([r.statusCode, r.headers["cache-control"], r.headers.etag])); }).on("error", reject);
+  });
+  // the files the student pages really use, read from the pages: a new file there must be added to STUDENT_FILES in server.js
+  const files = new Set();
+  for (const page of ["index.html", "match.html"]) {
+    const html = require("fs").readFileSync(require("path").join(__dirname, "public", page), "utf8");
+    for (const m of html.matchAll(/(?:src|href)="(\/(?:css|js)\/[^"]+)"/g)) files.add(m[1]);
+  }
+  assert.strictEqual(files.size, 9, [...files].join(" "));
+  for (const f of files) {
+    const [status, cache, etag] = await cacheOf(f);
+    assert.deepStrictEqual([status, cache], [200, "public, max-age=600"], f);
+    assert.deepStrictEqual((await cacheOf(f, { "If-None-Match": etag })).slice(0, 2), [304, "public, max-age=600"], f + " asked again");
+  }
+  for (const f of ["/", "/index.html", "/match.html", "/scorer.html", "/queue.js", "/admin.html", "/js/admin.js", "/css/admin.css"]) {
+    assert.deepStrictEqual((await cacheOf(f)).slice(0, 2), [200, "public, max-age=0"], f);
+  }
+});
+
 test("2a. two scorers, 20 parallel actions each: 40 rows, every ack a different score, final 40", async () => {
   const match = await addMatch("two", ["it_scorer1", "it_scorer2"]);
   const [s1, s2] = await Promise.all([scorer("it_scorer1"), scorer("it_scorer2")]);

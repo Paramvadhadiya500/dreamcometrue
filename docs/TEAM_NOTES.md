@@ -68,8 +68,8 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **Basketball:** points-table tie-break (we use point difference; FIBA uses head-to-head) - ask the college.
   Scorer briefing still to write: press END QUARTER only when officials say so; one scorer per match.
 - **Football:** points stay win 2 / draw 1 / loss 0 (3/1/0 was skipped; may come back).
-- Performance ideas not done (only after the mock event): 10-min cache header for student CSS/JS;
-  WebSocket-first on the match page.
+- Performance idea not done (only after the mock event): WebSocket-first on the match page.
+  (Student CSS/JS now have a 10-minute browser cache: after a deploy, open phones can use the old files for up to 10 minutes.)
 
 ## 7. Decided: do not change without asking
 

@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Phones keep the student CSS and JS files for 10 minutes
+
+- **What:** `server.js` sends `Cache-Control: public, max-age=600` for the 9 CSS/JS files of the student pages. Before, a phone asked about each
+  file on every page it opened. The next match page now needs 3 requests instead of 10. Not changed: the pages (.html), scorer and
+  admin files, live scores and `/api`. `loadtest-event.js` does the same as a phone. No migration.
+- **Why:** the CPU was full at 9,000-10,000 fake students; this is less work for Caddy and Node. The owner approved it after the UI freeze.
+- **After a deploy** an open phone can use the old CSS/JS for up to 10 minutes: deploy only when no match is live.
+- **Checked:** on the laptop: `node test.js`, `node test-integration.js` (26, with a new cache test), all 156 browser tests, a short
+  leader + join run. NOT checked: a real phone, the server, how much CPU it saves.
+- **Undo:** `git revert <this commit>`, build, `up -d`.
+
+---
+
 ## 2026-12-26 - Load test tool: fake students connect like a real browser
 
 - **What:** `loadtest-event.js`: the live connection now uses the page's own connections again. One student opens 2 HTTPS connections for the

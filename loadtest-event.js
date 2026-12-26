@@ -211,6 +211,8 @@ function runWorker() {
       const req = lib.request({ hostname: base.hostname, port, path, method, agent, timeout: 15000, headers }, (res) => {
         const parts = [];
         if (tags && res.headers.etag) tags[path] = res.headers.etag;
+        const keep = /max-age=(\d+)/.exec(res.headers["cache-control"] || "");          // "keep it 10 minutes": do not ask again until then
+        if (tags && keep && Number(keep[1]) >= 60) tags["until " + path] = Date.now() + keep[1] * 1000;
         res.on("data", (c) => { if (wantBody) parts.push(c); });
         res.on("end", () => finish(res.statusCode, wantBody ? Buffer.concat(parts).toString() : ""));
         res.on("error", () => finish(0));
@@ -283,7 +285,11 @@ function runWorker() {
   // false = the student has left this page meanwhile
   async function load(u, paths) {
     const visit = u.visit;
-    for (const p of paths) { await request(u.agent, p, { tags: u.tags }); if (u.left || stopping || u.visit !== visit) return false; }
+    for (const p of paths) {
+      if (u.tags["until " + p] > Date.now()) continue;                    // still in this phone's cache
+      await request(u.agent, p, { tags: u.tags });
+      if (u.left || stopping || u.visit !== visit) return false;
+    }
     return true;
   }
 

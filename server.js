@@ -74,10 +74,18 @@ const ADMIN_CSP = makeCsp({ analytics: false });
 const CSP_PAGES = new Map([
   ["index.html", STUDENT_CSP], ["match.html", STUDENT_CSP], ["admin.html", ADMIN_CSP],
 ].map(([f, csp]) => [path.join(__dirname, "public", f), csp]));
+// CSS and JS of the STUDENT pages: a phone keeps them 10 minutes and does not ask again on every page it opens (much less
+// work for Caddy and Node with thousands of phones). After a deploy an open phone can use the old files for up to 10 minutes.
+// Never the pages themselves (.html), and nothing of the scorer and admin pages: those are always checked, as before.
+const STUDENT_FILES = new Set([
+  "css/base.css", "css/home.css", "css/match.css", "js/theme.js", "js/home-logic.js", "js/home.js",
+  "js/match-logic.js", "js/match.js", "js/analytics.js",
+].map((f) => path.join(__dirname, "public", f)));
 app.use(express.static(path.join(__dirname, "public"), {
   setHeaders(res, filePath) {
     const csp = CSP_PAGES.get(filePath);
     if (csp) res.set("Content-Security-Policy", csp);
+    if (STUDENT_FILES.has(filePath)) res.set("Cache-Control", "public, max-age=600");
   },
 }));
 const httpServer = createServer(app);
