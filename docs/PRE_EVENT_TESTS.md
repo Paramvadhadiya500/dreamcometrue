@@ -18,7 +18,7 @@ no errors, no drops, scores on phones in about 0.05 s. Details: `docs/ARCHITECTU
 | 3 | Long run + restart in the middle | Slow memory leak; all phones reconnecting at once | 1.5 h | not done |
 | 4 | Spike | Everybody opens the site within 15 s (a final starts) | 15 min | done 2026-11-29: survived, but both CPU cores full for ~20 s at the spike; ~0.5% first connects failed and ~1% live connections dropped and reconnected (one machine 1.10% = FAIL). See CHANGELOG |
 | 5 | Mock event with real phones | Real scorer page, all sports, fast taps, Wi-Fi on/off, admin change under load | 1 h | partly done 2026-12-25: about 10 real scorers + 7,500 fake students, no phone problems reported, real scores matched; Wi-Fi off/on and the admin change not confirmed. See CHANGELOG |
-| 6 | Event day with fake students | All 11 scored sports, all tabs, a big final, Wi-Fi drop, 10,000 students from 3-4 machines | 1 h | FAIL 2026-12-26: good at 3,000 (with the final) and about 6,500, CPU full at 9,000-10,000. Second run (tool fixed, cache added): 10,000 fit at 72-80% CPU, but the rush to the final (6,000 in 20 s) filled the CPU and it did not recover by itself. See CHANGELOG |
+| 6 | Event day with fake students | All 11 scored sports, all tabs, a big final, Wi-Fi drop, 10,000 students from 3-4 machines | 1 h | FAIL 2026-12-26: good at 3,000 (with the final) and about 6,500, CPU full at 9,000-10,000. Second run (tool fixed, cache added): 10,000 fit at 72-80% CPU, but the rush to the final (6,000 in 20 s) filled the CPU and it did not recover by itself. Third run (database fix): same at the final, no database errors. See CHANGELOG |
 
 Suggested order: 1, 2 (quick and safe), then 3, 4, and 5 last (closest to the event, after all sports are added).
 

@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - DEPLOYED cb3ebf7 and third 10,000 load test: database errors gone, the final rush still fills the CPU (by hand)
+
+- **What:** by hand, by the owner: deployed `cb3ebf7`, then `loadtest-event.js` again: 3,000 at 17:54 UTC, +3,500 at 18:02, +3,500 at 18:07.
+- **Why:** check if one database query per match is enough for the rush to the final.
+- **Checked (owner's output, read by Claude):** 3,000: CPU ~26%; 6,500: ~50-55%; "connection timeout" in the app log: 0 (before: many).
+  The final began about 18:09:20, while load 3's students were still arriving: 77%, then 99-100% from 18:09:53 until load 3 (about 18:13)
+  and load 2 (about 18:16:40) were stopped. Pages 6-12 s, drops and failed connects above 1%. 0 taps refused, 0 test matches left.
+  Measured on the laptop afterwards: one phone that opens the live connection costs the app ~3.3 ms CPU with the steps used now (polling first, then
+  WebSocket) and ~0.9 ms with WebSocket directly (1,500 phones, 3 runs each).
+- **Undo:** deploy: check out `046d7cc`, build, `up -d`.
+
+---
+
 ## 2026-12-26 - Many students open one match together: one database query, not thousands
 
 - **What:** `/api/match/:id` in `server.js`: when no saved copy exists, the first request reads the database and all others wait for that answer.
