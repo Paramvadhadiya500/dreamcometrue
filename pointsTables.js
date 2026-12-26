@@ -10,6 +10,25 @@ const { TEAMS, teamOf } = require("./teams");
 const { POINTS, competitionOf } = require("./standings");
 const H = require("./public/js/home-logic");       // the same "which sport is this match" rule as the student page
 
+// The tables that are always there, also before the first match (the owner's list of sports, 2026-12-26).
+// Key = the sport's page on the student site ("other" = sports without their own page). A real match in another
+// category (for example Frisbee Boys) still opens its own table, so no result is ever lost.
+const BGF = ["boys", "girls", "male_faculty", "female_faculty"];
+const FIXED = [
+  ["football", "Football", ["boys", "girls"]],
+  ["handball", "Handball", ["boys", "girls"]],
+  ["kho-kho", "Kho-Kho", ["boys", "girls"]],
+  ["tug-of-war", "Tug of War", [...BGF, "mix"]],
+  ["frisbee", "Frisbee", ["mix"]],
+  ["volleyball", "Volleyball", ["boys", "girls", "male_faculty"]],
+  ["other", "Shooting Volleyball", ["male_faculty"]],
+  ["basketball", "Basketball", ["boys", "girls"]],
+  ["kabaddi", "Kabaddi", ["boys", "girls"]],
+  ["badminton", "Badminton", BGF],
+  ["table-tennis", "Table Tennis", BGF],
+  ["pickleball", "Pickleball", BGF],
+];
+
 const num = (x) => (Number.isFinite(x) ? x : 0);
 
 // The table a match belongs to, "Badminton (Boys)", or "" when its sport has no table. The Competition box is not used
@@ -17,7 +36,12 @@ const num = (x) => (Number.isFinite(x) ? x : 0);
 function tableNameOf(m) {
   const slug = H.sportOf(m);
   if (!H.hasPoints(slug)) return "";
-  if (slug === H.OTHER.slug) return competitionOf(m);
+  if (slug === H.OTHER.slug) {                                // made as "Other sport": its name is in the Competition box
+    const typed = (m.competition || "").trim() || m.name || "";
+    if (/^\s*box[\s-]*cricket/i.test(typed)) return "";       // cricket has no table
+    if (/^\s*shooting[\s-]*volley/i.test(typed)) return competitionOf({ competition: "Shooting Volleyball", category: m.category });
+    return competitionOf(m);
+  }
   return competitionOf({ competition: H.findSport(slug).name, category: m.category });
 }
 
@@ -26,7 +50,7 @@ function tableNameOf(m) {
 // Returns { tables: [{ name, sport, rows }], notCounted: [{ id, name, problem }] }.
 //   rows (sorted) = { team, played, won, lost, drawn, points, diff, auto: { won, lost, drawn }, correction | null }
 //   notCounted = matches whose team names are not two different teams of the 17 (the admin must fix the names)
-// A table exists from the moment its first real match is planned; every team starts with 0.
+// The tables in FIXED are always there; every team starts with 0. A match without a category (old test matches) does not count.
 function buildPointsTables(matches, corrections = []) {
   const tables = new Map();
   const notCounted = [];
@@ -36,10 +60,17 @@ function buildPointsTables(matches, corrections = []) {
     }
     return tables.get(name).teams;
   };
+  for (const [sport, competition, categories] of FIXED) {
+    for (const category of categories) open(competitionOf({ competition, category }), sport);
+  }
 
   for (const m of matches) {
     const name = m.practice ? "" : tableNameOf(m);
     if (!name) continue;
+    if (!m.category) {
+      notCounted.push({ id: m.id, name: m.name, problem: "no category (Boys, Girls, ...) chosen" });
+      continue;
+    }
     const teams = open(name, H.sportOf(m));
     if (!m.teamA && !m.teamB) continue;                       // teams not known yet
     const a = teamOf(m.teamA);

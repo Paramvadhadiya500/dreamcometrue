@@ -91,7 +91,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
 - Team names: matches.team_a / team_b; the state has teamA / teamB ("Team A"/"Team B" when empty). Cricket result text has the real names.
 - Home page data: status is upcoming (no events), live, or finished (from the state). Home pages poll every 15 s while a match is live (60 s when nothing is live; 10 s before 2026-11-30); the match page is live through sockets.
   Each home match also has scoreA / scoreB / detail / winner (cardScore.js, redesign 2026-12-03: one row per team on the card); `headline` is kept for old pages.
-- Points tables (2026-12-26, pointsTables.js + teams.js): one table per sport + category, always the 17 teams of teams.js. EVERY finished match counts
+- Points tables (2026-12-26, pointsTables.js + teams.js): one table per sport + category (FIXED list, always shown; category buttons on the page), always the 17 teams of teams.js. EVERY finished match counts
   (all stages, singles + doubles together), except matches.practice = true. No table for cricket, chess, valorant, bgmi (HomeLogic.hasPoints; Points tab hidden).
   Win 2, draw / no result 1, loss 0. Order: points, wins, score difference (students do not see it, admin does), name. The Competition box (pools) does not split a table.
   Team names: teamOf() finds the team in "CE-CSPIT" or "Rahul (CE-CSPIT)"; another name does not count and the admin sees a warning.

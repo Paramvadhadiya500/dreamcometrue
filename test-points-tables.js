@@ -39,18 +39,37 @@ module.exports = function () {
   assert.deepStrictEqual(t.rows.slice(0, 2).map((r) => r.team), ["IIIM", "ARIP"], "same points and wins: score difference");
 
   // practice never counts, and does not open a table
-  assert.deepStrictEqual(buildPointsTables([m({ practice: true, result: won("A") })]), { tables: [], notCounted: [] });
+  const none = buildPointsTables([]);
+  assert.deepStrictEqual(buildPointsTables([m({ practice: true, result: won("A") }), m({ practice: true, sport: "frisbee" })]), none);
+
+  // the fixed tables are there before any match, each with 17 teams (the owner's list, 2026-12-26)
+  const B = "Boys", G = "Girls", MF = "Male Faculty", FF = "Female Faculty";
+  const want = { Football: [B, G], Handball: [B, G], "Kho-Kho": [B, G], "Tug of War": [B, G, MF, FF, "Mix"], Frisbee: ["Mix"], Volleyball: [B, G, MF],
+    "Shooting Volleyball": [MF], Basketball: [B, G], Kabaddi: [B, G], Badminton: [B, G, MF, FF], "Table Tennis": [B, G, MF, FF], Pickleball: [B, G, MF, FF] };
+  assert.deepStrictEqual(none.tables.map((x) => x.name).sort(), Object.entries(want).flatMap(([s, cs]) => cs.map((c) => s + " (" + c + ")")).sort());
+  assert.ok(none.tables.every((x) => x.rows.length === 17));
+  // the page finds each table by the sport of its matches and by its category
+  for (const x of none.tables) {
+    assert.strictEqual(H.sportOf({ sport: "simple", competition: x.name }), x.sport, x.name);
+    assert.ok(H.categoryOf(x.name), x.name);
+  }
+  assert.deepStrictEqual(none.tables.filter((x) => x.sport === "tug-of-war").map((x) => H.categoryOf(x.name)), ["boys", "girls", "male-faculty", "female-faculty", "mix"]);
+  // another category still gets its own table; a match without a category is reported
+  assert.ok(table([m({ sport: "frisbee" })], "Frisbee (Boys)"));
+  const noCat = buildPointsTables([m({ category: "", result: won("A") })]);
+  assert.deepStrictEqual([noCat.tables, noCat.notCounted[0].problem], [none.tables, "no category (Boys, Girls, ...) chosen"]);
 
   // categories apart; doubles and singles together; the Competition box (pool) does not split
   const bd = (o) => m({ sport: "badminton", result: won("A", 2, 0), ...o });
   const all = buildPointsTables([bd({ competition: "Badminton Pool A", teamA: "Rahul (IIIM)" }), bd({ competition: "Badminton Pool B", doubles: true }), bd({ category: "girls" })]).tables;
-  assert.deepStrictEqual(all.map((x) => x.name), ["Badminton (Boys)", "Badminton (Girls)"]);
+  assert.deepStrictEqual(all.slice(0, 2).map((x) => x.name), ["Badminton (Boys)", "Badminton (Girls)"]);
   assert.deepStrictEqual(row(all[0], "IIIM"), [2, 2, 0, 0, 4, 4]);
 
   // which sports have a table
   assert.strictEqual(tableNameOf(m({ sport: "pickleball", stage: "knockout" })), "Pickleball (Boys)");
   assert.strictEqual(tableNameOf(m({ sport: "simple", competition: "Kho Kho", category: "girls" })), "Kho-Kho (Girls)");
-  for (const o of [{ sport: "cricket" }, { sport: "valorant" }, { sport: "bgmi" }, { sport: "simple", competition: "Chess" }]) assert.strictEqual(tableNameOf(m(o)), "");
+  assert.strictEqual(tableNameOf(m({ sport: "simple", competition: "shooting volley ball", category: "male_faculty" })), "Shooting Volleyball (Male Faculty)");
+  for (const o of [{ sport: "cricket" }, { sport: "valorant" }, { sport: "bgmi" }, { sport: "simple", competition: "Chess" }, { sport: "simple", competition: "Box Cricket" }]) assert.strictEqual(tableNameOf(m(o)), "");
   assert.deepStrictEqual(["cricket", "chess", "valorant", "bgmi", "football", "pickleball"].map(H.hasPoints), [false, false, false, false, true, true]);
   assert.strictEqual(H.parseRoute("#cricket/points").tab, "live");
   assert.strictEqual(H.parseRoute("#football/points").tab, "points");
@@ -58,7 +77,7 @@ module.exports = function () {
   // wrong names: not counted, and listed for the admin
   const bad = buildPointsTables([m({ teamA: "CSE Dept", result: won("A") }), m({ teamA: "Rahul (ARIP)", teamB: "Amit (ARIP)", result: won("A") })]);
   assert.deepStrictEqual(bad.notCounted.map((x) => x.problem), ['"CSE Dept" not in the list of 17 teams', "both sides are ARIP"]);
-  assert.ok(bad.tables[0].rows.every((r) => r.played === 0));
+  assert.ok(bad.tables.find((x) => x.name === "Football (Boys)").rows.every((r) => r.played === 0));
 
   // ---- corrections: a difference, so a later match still adds up ----
   const fix = { table: "Football (Boys)", team: "IIIM", won: 1, lost: -1, drawn: 0, reason: "wrong winner", by: "boss", at: "x" };

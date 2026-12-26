@@ -189,6 +189,11 @@ a.card:hover .go .goarrow { transform: translateX(3px); }
 a.card:active .go { opacity: 0.7; }
 
 /* ---------- points table ---------- */
+/* category buttons above the table (Boys, Girls, ...): they wrap, so none is hidden on a small phone */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.chips a { display: flex; align-items: center; min-height: 44px; padding: 0 16px; box-sizing: border-box; border-radius: 999px;
+           background: var(--surface); box-shadow: var(--shadow); color: var(--text); font-size: 14px; font-weight: 600; text-decoration: none; }
+.chips a[aria-current] { background: var(--brand); color: var(--on-brand); }
 /* the guide above the tables: what P, W, L, D, Pts and Diff mean */
 .guide { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 8px; padding: 12px 16px;
          background: var(--surface); border-radius: 16px; box-shadow: var(--shadow); font-size: 13px; }

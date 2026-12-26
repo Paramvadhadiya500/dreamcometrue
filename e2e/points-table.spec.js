@@ -61,7 +61,14 @@ test("admin: practice box, table, correction; student: 17 teams, no Points tab f
 
     const student = await browser.newPage({ viewport: { width: 360, height: 740 } });
     await student.goto("/#tug-of-war/points");
-    await expect(student.getByRole("heading", { name: TABLE })).toBeVisible();
+    // every category has its own table, also without a match; the first one is open
+    const chips = student.getByRole("navigation", { name: "Category" }).getByRole("link");
+    await expect(chips).toHaveText(["Boys", "Girls", "Male Faculty", "Female Faculty", "Mix"]);
+    await expect(student.locator("#list h2")).toHaveText(["Tug of War (Boys)"]);
+    await chips.nth(2).click();
+    await expect(chips.nth(2)).toHaveAttribute("aria-current", "true");
+    await expect(student).toHaveURL(/#tug-of-war\/points\/male-faculty$/);
+    await expect(student.locator("#list h2")).toHaveText([TABLE]);
     await expect(student.locator(".guide > div")).toHaveText(["PPlayed", "WWon = 2 points", "LLost = 0 points", "DDraw = 1 point",
       "PtsTotal points"]);
     const mine = student.locator("#list > div", { has: student.getByRole("heading", { name: TABLE }) });

@@ -215,6 +215,19 @@ function pointsGuide(points) {
   return list;
 }
 
+// One button per category (Boys, Girls, ...) above the table: 17 teams each, so only one table at a time.
+function categoryChips(cats, chosen) {
+  const nav = el("nav", undefined, "chips");
+  nav.setAttribute("aria-label", "Category");
+  for (const c of cats) {
+    const a = el("a", c.name);
+    a.href = H.routeHash({ sport: route.sport, tab: "points", cat: c.slug });
+    if (c.slug === chosen) a.setAttribute("aria-current", "true");
+    nav.appendChild(a);
+  }
+  return nav;
+}
+
 function renderTable(c) {
   const wrap = el("div");
   wrap.appendChild(el("h2", c.name, "comp"));
@@ -405,7 +418,15 @@ function render() {
         message(failed ? "Cannot load the points table. Trying again..." : "Loading the points table...");
         return;
       }
-      const tables = standings.competitions.filter((x) => x.sport === route.sport);
+      let tables = standings.competitions.filter((x) => x.sport === route.sport);
+      // a sport with its own page: only the chosen category (none or a wrong one in the address = the first one);
+      // "Other" has different sports together: show all its tables
+      if (route.sport !== H.OTHER.slug) {
+        const cats = H.CATEGORIES.filter((c) => tables.some((x) => H.categoryOf(x.name) === c.slug));
+        const chosen = cats.some((c) => c.slug === route.cat) ? route.cat : cats.length ? cats[0].slug : "";
+        if (cats.length > 1) nodes.push(keep("chips", chosen + "|" + cats.map((c) => c.slug), () => categoryChips(cats, chosen)));
+        tables = tables.filter((x) => H.categoryOf(x.name) === chosen);
+      }
       if (tables.length === 0) message("The points table comes with the first match of this sport.");
       if (tables.length && standings.points) {
         nodes.push(keep("points-guide", JSON.stringify(standings.points), () => pointsGuide(standings.points)));
@@ -467,7 +488,7 @@ async function refresh() {
 function onRoute() {
   const r = H.parseRoute(location.hash);
   const viewChanged = r.sport !== route.sport;
-  if (r.sport === route.sport && r.tab === route.tab) return;
+  if (r.sport === route.sport && r.tab === route.tab && r.cat === route.cat) return;
   route = r;
   render();
   if (viewChanged) window.scrollTo(0, 0);        // a new page for the eye: start at its top
@@ -479,7 +500,7 @@ window.addEventListener("hashchange", onRoute);
 // Back must go: match page -> its sport page (the tab the student was on) -> all sports -> out of the site.
 // So the browser history holds at most 2 steps of ours: "all sports" and ONE sport page under it.
 //   - a sport card ADDS a step (marked fromHome)
-//   - a tab (Live / Schedule / Results / Points) REPLACES the step: Back never walks through old tabs
+//   - a tab (Live / Schedule / Results / Points) or a category button REPLACES the step: Back never walks through old tabs
 //   - "‹ Sports" = the phone's Back (no new step)
 //   - a sport page opened straight (QR code, shared link, the match page's back pill) puts "all sports" under
 //     itself first, so Back still goes to all sports and then out
@@ -496,7 +517,7 @@ if (route.sport && !(history.state && history.state.fromHome)) {
 document.addEventListener("click", (e) => {
   // a new tab / window (Ctrl, Shift, middle click...) works as a normal link
   if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  const a = e.target.closest && e.target.closest("a.sport, #tabs a, #sportHead a.back");
+  const a = e.target.closest && e.target.closest("a.sport, #tabs a, .chips a, #sportHead a.back");
   if (!a) return;
   e.preventDefault();
   if (a.classList.contains("back")) {

@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Points page: every category has its own table from the start
+
+- **What:** the tables of the owner's list (e.g. Tug of War: Boys, Girls, Male Faculty, Female Faculty, Mix) always show, with 0 before
+  the first match. Buttons above the table choose the category. Box Cricket has no table (like cricket). A match without a category
+  does not count; admin shows a warning.
+- **Why:** a table came only with the first match of its category, so the owner saw only Mix in Tug of War.
+- **Checked:** `node test.js`, `node test-integration.js` and the home, points, admin, CSP, accessibility and theme browser tests on the
+  laptop. NOT checked: a real phone, the server.
+- **Undo:** `git revert <this commit>`.
+
+---
+
 ## 2026-12-26 - Points page: no Diff column
 
 - **What:** the Diff column and its explanation are gone from the student points tables. The score difference still decides the order of
