@@ -7,6 +7,7 @@ const { tableNameOf, buildPointsTables, publicTables } = require("./pointsTables
 const { stageLabel, isDoubles, formatLabel } = require("./categories");
 const stream = require("./engines/stream");
 const { cardScore } = require("./cardScore");
+const { LINK_SPORTS } = require("./public/js/home-logic");
 
 // The JSON text, its compressed copy and an ETag are made once per rebuild, not once per student.
 function makePacket(object) {
@@ -52,6 +53,10 @@ function createHome({ pool, getState, getEngine }) {
     const corrections = await pool.query(
       `SELECT table_name AS "table", team, won, lost, drawn, reason, by_user AS by, created_at AS at FROM points_corrections`
     );
+
+    const saved = new Map((await pool.query("SELECT sport, url FROM sport_links")).rows.map((x) => [x.sport, x.url]));
+    // the sports students only see as a link: { cricket: "https://...", chess: "" }; "" = not set yet
+    const links = Object.fromEntries(LINK_SPORTS.map((s) => [s.slug, saved.get(s.slug) || ""]));
 
     const forStandings = [];
     const now = Date.now();
@@ -118,7 +123,7 @@ function createHome({ pool, getState, getEngine }) {
     );
 
     const competitions = [...new Set(matches.map((m) => m.competition))].sort((a, b) => a.localeCompare(b));
-    const home = { matches, competitions };      // no timestamp inside: the ETag only changes when something changed
+    const home = { matches, competitions, links };      // no timestamp inside: the ETag only changes when something changed
     const points = buildPointsTables(forStandings, corrections.rows);      // for the admin page (with corrections)
     const standings = { points: POINTS, competitions: publicTables(points.tables) };
     return { home, standings, points, homePacket: makePacket(home), standingsPacket: makePacket(standings) };

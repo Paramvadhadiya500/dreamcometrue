@@ -20,7 +20,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **One branch: `main`.** Before you start: `git pull`. Push small commits often so nothing piles up.
 - **A push is almost a deploy** (the server pulls from GitHub). Push only when the change is tested and
   CI (GitHub Actions: unit, integration, image, e2e) is expected to pass. Check CI after each push.
-- Never edit an applied migration (`migrations/001..016`); add a new numbered one. 011 is taken.
+- Never edit an applied migration (`migrations/001..017`); add a new numbered one. 011 is taken.
 - Never run `docker compose down -v` (deletes the database). Never run `npm audit fix --omit=dev`
   on a laptop (deletes dev packages; repair with `npm ci`).
 - Deploy steps: `DEPLOY.md` section B (backup, `git pull`, `docker compose build`, `migrate.js`,
@@ -64,7 +64,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 
 - **Handball:** rule for a level KNOCKOUT match (7-metre shootout / extra time + shootout / keep today's
   "scorer taps the winner" buttons).
-- **Chess:** not built; idea = link to the official standings + top boards as `simple` matches.
+- **Links:** the owner still has to give the 5 links (admin page, Links tab). Chess: the website is not known yet, so any https link is allowed.
 - **Basketball:** points-table tie-break (we use point difference; FIBA uses head-to-head) - ask the college.
   Scorer briefing still to write: press END QUARTER only when officials say so; one scorer per match.
 - **Football:** points stay win 2 / draw 1 / loss 0 (3/1/0 was skipped; may come back).
@@ -76,7 +76,9 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - START MATCH is optional (never a lock on score buttons); "Starting soon" never changes by itself.
 - Viewers need no login.
 - Points tables (owner, 2026-12-26): one per sport and category with the 17 student teams (faculty: 16 own teams, see `teams.js`); every match counts except practice
-  matches; singles + doubles together; none for cricket, chess, Valorant, BGMI. Test matches: tick "Practice match".
+  matches; singles + doubles together; none for the link sports below. Test matches: tick "Practice match".
+- **Link sports** (owner, 2026-12-26): Cricket, Box Cricket, Chess, Valorant and BGMI show students ONLY a link (CricHeroes / chess site /
+  YouTube): no tabs, no matches, no LIVE badge. Admin sets them in the Links tab. Cricket scoring code stays, but its matches are hidden from the sport page.
 - Cricket: a tie goes to a Super Over (repeat until a winner); abandoned knockout = scorer picks winner + reason.
 - Volleyball: best of 3; 3rd set to 25 (group/QF) or 15 (SF/final). Faculty and Shooting Volleyball: every set to 15, win by 2.
 - Pickleball: singles, Boys/Girls/Male Faculty/Female Faculty, knockout only, one game to 11, win by 2, no maximum; only the server scores.

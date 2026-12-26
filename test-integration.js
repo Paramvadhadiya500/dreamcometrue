@@ -709,6 +709,54 @@ test("9g. Valorant / BGMI: created by the admin (migration 012), LIVE by the clo
   }
 });
 
+test("9g1. sport links (migration 017): admin only, checked, in /api/home, changed and removed", async () => {
+  const token = (await login("it_admin")).body.token;
+  const send = async (method, body, auth = token) => {
+    const r = await fetch(baseUrl + "/api/admin/links", { method, headers: { "Content-Type": "application/json", Authorization: "Bearer " + auth },
+      body: body === undefined ? undefined : JSON.stringify(body) });
+    return { status: r.status, body: await r.json() };
+  };
+  // other server processes keep their list up to 3 s: wait for the new link
+  const homeLink = async (sport, want) => {
+    let got;
+    for (let i = 0; i < 40; i++) {
+      got = (await getJson("/api/home")).body.links[sport];
+      if (got === want) break;
+      await new Promise((res) => setTimeout(res, 200));
+    }
+    assert.strictEqual(got, want);
+  };
+  try {
+    assert.ok([401, 403].includes((await send("GET", undefined, "wrong")).status), "not logged in");
+    const scorerToken = (await login("it_scorer1")).body.token;
+    assert.strictEqual((await send("PUT", { sport: "cricket", url: "https://cricheroes.com/x" }, scorerToken)).status, 403, "a scorer cannot");
+    let r = await send("GET");
+    assert.deepStrictEqual(r.body.links.map((x) => [x.name, x.url]), [["Cricket", ""], ["Box Cricket", ""], ["Chess", ""], ["Valorant", ""], ["BGMI", ""]]);
+
+    for (const [body, status] of [[{ sport: "cricket", url: "https://evil.example/" }, 400], [{ sport: "cricket", url: "javascript:alert(1)" }, 400],
+      [{ sport: "cricket" }, 400], [{ sport: "football", url: "https://youtu.be/x" }, 404], [{ url: "https://youtu.be/x" }, 404]]) {
+      assert.strictEqual((await send("PUT", body)).status, status, JSON.stringify(body));
+    }
+    await homeLink("cricket", "");
+
+    // two different links
+    assert.strictEqual((await send("PUT", { sport: "cricket", url: " https://cricheroes.com/tournament/1/a " })).status, 200);
+    r = await send("PUT", { sport: "box-cricket", url: "https://cricheroes.com/tournament/2/b" });
+    assert.deepStrictEqual(r.body.links.slice(0, 2).map((x) => [x.url, x.by]),
+      [["https://cricheroes.com/tournament/1/a", "it_admin"], ["https://cricheroes.com/tournament/2/b", "it_admin"]]);
+    await homeLink("cricket", "https://cricheroes.com/tournament/1/a");
+    await homeLink("box-cricket", "https://cricheroes.com/tournament/2/b");
+
+    await send("PUT", { sport: "cricket", url: "https://cricheroes.com/tournament/3/c" });   // changed
+    await homeLink("cricket", "https://cricheroes.com/tournament/3/c");
+    await send("PUT", { sport: "cricket", url: "" });                                        // removed
+    await homeLink("cricket", "");
+    await homeLink("box-cricket", "https://cricheroes.com/tournament/2/b");
+  } finally {
+    await pool.query("DELETE FROM sport_links");
+  }
+});
+
 test("9g2. points table (migration 015): automatic, practice, UNDO, admin correction, wrong name, admin only", async () => {
   const token = (await login("it_admin")).body.token;
   const send = async (method, path, body, auth = token) => {

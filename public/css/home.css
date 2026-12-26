@@ -71,7 +71,7 @@ main { padding: 28px 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: b
 [data-sport="handball"] { --c: #4338ca; }     [data-sport="kho-kho"] { --c: #4d7c0f; }
 [data-sport="tug-of-war"] { --c: #92400e; }   [data-sport="frisbee"] { --c: #0e7490; }
 [data-sport="valorant"] { --c: #a21caf; }     [data-sport="bgmi"] { --c: #a16207; }
-[data-sport="pickleball"] { --c: #1d4ed8; }
+[data-sport="pickleball"] { --c: #1d4ed8; }   [data-sport="box-cricket"] { --c: #155e75; }
 [data-theme="dark"] [data-sport] { --c: #8fb8ef; }
 [data-theme="dark"] [data-sport="cricket"] { --c: #4ade80; }      [data-theme="dark"] [data-sport="football"] { --c: #2dd4bf; }
 [data-theme="dark"] [data-sport="kabaddi"] { --c: #fbbf24; }      [data-theme="dark"] [data-sport="volleyball"] { --c: #38bdf8; }
@@ -80,7 +80,7 @@ main { padding: 28px 16px 28px; max-width: 1040px; margin: 0 auto; box-sizing: b
 [data-theme="dark"] [data-sport="handball"] { --c: #818cf8; }     [data-theme="dark"] [data-sport="kho-kho"] { --c: #a3e635; }
 [data-theme="dark"] [data-sport="tug-of-war"] { --c: #e0a96d; }   [data-theme="dark"] [data-sport="frisbee"] { --c: #22d3ee; }
 [data-theme="dark"] [data-sport="valorant"] { --c: #e879f9; }     [data-theme="dark"] [data-sport="bgmi"] { --c: #facc15; }
-[data-theme="dark"] [data-sport="pickleball"] { --c: #60a5fa; }
+[data-theme="dark"] [data-sport="pickleball"] { --c: #60a5fa; } [data-theme="dark"] [data-sport="box-cricket"] { --c: #67e8f9; }
 
 /* the icon itself (home.js sportIcon): filled shapes in --c; "k"/"kf" parts in --cut (the color behind the icon)
    so seams look cut out of the ball; "t" = thick lines (arms, legs, handle) */
@@ -131,6 +131,13 @@ a.sport.haslive { border-color: var(--live-soft); }          /* a faint red line
   .sbox { width: 68px; height: 68px; border-radius: 19px; }
   .sicon { width: 44px; height: 44px; }
 }
+
+/* ---------- a sport with only a link (Cricket, Box Cricket, Chess, Valorant, BGMI) ---------- */
+.linkbox { grid-column: 1 / -1; max-width: 480px; margin: 12px auto 0; padding: 28px 20px; box-sizing: border-box; border-radius: 20px;
+           background: var(--surface); border: 1px solid var(--card-border); box-shadow: var(--shadow); text-align: center; }
+.linkbox p { margin: 0; font-size: 19px; font-weight: 600; }
+.linkbtn { display: block; margin: 20px 0 0; padding: 16px 12px; border-radius: 14px; background: var(--brand); color: var(--on-brand);
+           font-size: 20px; font-weight: 700; text-decoration: none; }
 
 /* ---------- badges ---------- */
 .badge { flex: none; display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 700;

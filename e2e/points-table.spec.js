@@ -6,7 +6,7 @@ const { BASE_URL, RUN, SCORER, ADMIN, PASSWORD, openDb, scorerSocket } = require
 const TABLE = "Tug of War (Male Faculty)";                  // no other browser test uses this table
 const cells = (page, team) => page.locator("tr", { has: page.locator("td:first-child", { hasText: team }) }).locator("td");
 
-test("admin: practice box, table, correction; student: all teams, no Points tab for cricket", async ({ page, browser }) => {
+test("admin: practice box, table, correction; student: all teams, no tabs for cricket", async ({ page, browser }) => {
   const pool = openDb();
   const name = "E2E Points " + RUN;
   try {
@@ -84,8 +84,8 @@ test("admin: practice box, table, correction; student: all teams, no Points tab 
     await expect(student.locator("#list a", { hasText: "Practice" }).first()).toBeVisible();
 
     await student.goto("/#cricket/points");
-    await expect(student.locator('#tabs a[data-tab="live"]')).toHaveAttribute("aria-current", "page");
-    await expect(student.locator('#tabs a[data-tab="points"]')).toBeHidden();
+    await expect(student.locator("#sportName")).toHaveText("Cricket");
+    await expect(student.locator("#tabs")).toBeHidden();
     if (process.env.SHOTS) await student.screenshot({ path: process.env.SHOTS + "/points-cricket.png" });
     await student.close();
 

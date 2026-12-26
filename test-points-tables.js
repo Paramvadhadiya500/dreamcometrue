@@ -85,7 +85,7 @@ module.exports = function () {
   assert.strictEqual(tableNameOf(m({ sport: "simple", competition: "Kho Kho", category: "girls" })), "Kho-Kho (Girls)");
   assert.strictEqual(tableNameOf(m({ sport: "simple", competition: "shooting volley ball", category: "male_faculty" })), "Shooting Volleyball (Male Faculty)");
   for (const o of [{ sport: "cricket" }, { sport: "valorant" }, { sport: "bgmi" }, { sport: "simple", competition: "Chess" }, { sport: "simple", competition: "Box Cricket" }]) assert.strictEqual(tableNameOf(m(o)), "");
-  assert.deepStrictEqual(["cricket", "chess", "valorant", "bgmi", "football", "pickleball"].map(H.hasPoints), [false, false, false, false, true, true]);
+  assert.deepStrictEqual(["cricket", "box-cricket", "chess", "valorant", "bgmi", "football", "pickleball"].map(H.hasPoints), [false, false, false, false, false, true, true]);
   assert.strictEqual(H.parseRoute("#cricket/points").tab, "live");
   assert.strictEqual(H.parseRoute("#football/points").tab, "points");
 

@@ -27,6 +27,7 @@
   <div class="tabs">
     <button id="tabMatches">Matches</button>
     <button id="tabPoints">Points tables</button>
+    <button id="tabLinks">Links</button>
     <button id="tabScorers">Scorers</button>
   </div>
 
@@ -70,8 +71,9 @@
             </select></div>
         </div>
 
+        <div id="linkNote" class="small warn" role="status"></div>
         <div class="cols">
-          <div><label for="fComp">Competition (optional, e.g. Chess, Badminton)</label>
+          <div><label for="fComp">Competition (optional, e.g. Kho-Kho, Badminton)</label>
             <input id="fComp" list="compList" placeholder="empty = the sport's name"></div>
           <div><span class="small">For "Other sport" type the sport here, e.g. Kho-Kho. Points tables: one per sport and category.</span></div>
         </div>
@@ -204,8 +206,7 @@
         <div id="streamGroup">
           <label for="fStream">YouTube live link</label>
           <input id="fStream" class="wide" type="url" maxlength="300" placeholder="https://www.youtube.com/live/..." autocapitalize="none" spellcheck="false">
-          <div id="streamHint" class="small">No scorer and no score. Students see the match as LIVE from the date and time above,
-            with one button that opens this link. It stays LIVE until you delete the match. Only for Student Boys.</div>
+          <div id="streamHint" class="small">No scorer and no score. Only for Student Boys.</div>
         </div>
 
         <div id="scorerGroup">
@@ -264,6 +265,16 @@
       </div>
       <div id="ptRows"></div>
       <div id="ptProblems"></div>
+    </section>
+
+    <section id="linksTab">
+      <div class="box">
+        <h3>Links</h3>
+        <div class="small">Students see only this link for these sports: no matches, no scores. A change is on the student page
+          in about a minute. Save an empty box to remove a link (students then see "The link will come soon.").</div>
+        <div id="lkErr" class="err"></div>
+      </div>
+      <div id="lkRows"></div>
     </section>
 
     <section id="scorersTab">

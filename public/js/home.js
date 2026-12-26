@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const H = HomeLogic;
-// Where we are lives in the address (see HomeLogic.parseRoute): "#" = all sports, "#cricket/schedule/girls" = one
+// Where we are lives in the address (see HomeLogic.parseRoute): "#" = all sports, "#kabaddi/schedule/girls" = one
 // sport, one tab, one category. Back/Forward, shared links and QR codes per sport all work.
 let route = H.parseRoute(location.hash);
 let home = { matches: [], competitions: [] };
@@ -45,6 +45,10 @@ const BALL = '<circle cx="12" cy="12" r="10"/>';
 const SPORT_ICONS = {
   cricket: '<rect x="12.4" y="1.4" width="5.6" height="14" rx="2" transform="rotate(45 15.2 8.4)"/>' +
     '<path class="t w30" d="M10.4 13.2L4.6 19"/><circle cx="5.8" cy="5.8" r="3.4"/><path class="k" d="M3.4 4.9c1.5 1 3.3 2 4.9 1.9"/>',
+  // the cricket bat and ball inside a box
+  "box-cricket": '<rect class="t w18" x="1.6" y="1.6" width="20.8" height="20.8" rx="3.4"/><g transform="translate(3.4 3.4) scale(.72)">' +
+    '<rect x="12.4" y="1.4" width="5.6" height="14" rx="2" transform="rotate(45 15.2 8.4)"/>' +
+    '<path class="t w30" d="M10.4 13.2L4.6 19"/><circle cx="5.8" cy="5.8" r="3.4"/></g>',
   // a real football pattern (12 pentagons, 20 hexagons on a sphere, the half facing us), drawn by a small script
   // from the user's reference picture 2026-12-06: white body, pentagons and seams in the sport's color
   football: '<circle class="wb" cx="12" cy="12" r="9.6"/>' +
@@ -197,6 +201,21 @@ function visible() {
   return home.matches.filter((m) => H.sportOf(m) === route.sport);
 }
 
+// The whole page of a sport with only a link (user 2026-12-26): one sentence and one button to the other site.
+// url "" = the admin has not set the link yet.
+function linkBox(kind, url) {
+  const box = el("div", undefined, "linkbox");
+  box.appendChild(el("p", url ? kind.text : "The link will come soon."));
+  if (url) {
+    const a = el("a", kind.button, "linkbtn");
+    a.href = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    box.appendChild(a);
+  }
+  return box;
+}
+
 // What the short column names mean, in one small box above the tables (user 2026-12-26). The points come from the server.
 function pointsGuide(points) {
   const pts = (n) => " = " + n + (n === 1 ? " point" : " points");
@@ -315,7 +334,7 @@ function renderHeader() {
   document.body.className = sport ? "view-sport" : "view-home";
   $("homeHead").hidden = !!sport;
   $("sportHead").hidden = !sport;
-  $("tabs").hidden = !sport;
+  $("tabs").hidden = !sport || !!H.linkKind(sport.slug);       // a sport with only a link has no tabs
   if (!sport) {
     document.title = "Spoural – CHARUSAT Sports Live Scores";   // same as <title> in index.html (Google reads it)
     return;
@@ -330,7 +349,6 @@ function renderHeader() {
   // the chosen tab has aria-current (look and screen reader always agree)
   document.querySelectorAll("#tabs a").forEach((a) => {
     a.href = H.routeHash({ sport: route.sport, tab: a.dataset.tab, cat: "" });
-    if (a.dataset.tab === "points") a.hidden = !H.hasPoints(route.sport);     // cricket, chess, Valorant, BGMI: no table
     if (a.dataset.tab === route.tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
@@ -366,9 +384,21 @@ function render() {
         return d;
       }));
       list.forEach((s) => {
-        const live = !!(counts && counts[s.slug].live > 0);
+        const live = !!(counts && counts[s.slug].live > 0) && !H.linkKind(s.slug);   // scored elsewhere: never LIVE here
         nodes.push(keep("sport:" + s.slug, String(live), () => sportTile(s, live)));
       });
+      return;
+    }
+
+    // ----- a sport with only a link -----
+    const kind = H.linkKind(route.sport);
+    if (kind) {
+      if (!loaded) {
+        message(failed ? "Cannot load the link. Trying again..." : "Loading...");
+        return;
+      }
+      const url = H.checkLink(route.sport, (home.links || {})[route.sport]).url || "";
+      nodes.push(keep("link:" + route.sport, url, () => linkBox(kind, url)));
       return;
     }
 

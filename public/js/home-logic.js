@@ -37,11 +37,10 @@
 
   // ---------- sports on the home page (one card each, 2 per row) ----------
   // The fixed list (order of the circles). `keys` = the sport values in the database that belong to it.
-  // Chess and Kho-Kho have no scoring of their own: the admin makes them as "Other sport" (sport "simple")
+  // Chess, Box Cricket and Kho-Kho have no scoring of their own: the admin makes them as "Other sport" (sport "simple")
   // and types the name in the Competition box (see sportOf). Athletics, Throwball and Table Football were
   // removed 2026-12-03 (user: not played at this event); a match with such a name lands in "Other".
   var SPORTS = [
-    { slug: "cricket", name: "Cricket", keys: ["cricket"] },
     { slug: "football", name: "Football", keys: ["football"] },
     { slug: "kabaddi", name: "Kabaddi", keys: ["kabaddi"] },
     { slug: "volleyball", name: "Volleyball", keys: ["volleyball"] },
@@ -54,12 +53,55 @@
     { slug: "kho-kho", name: "Kho-Kho", keys: [] },
     { slug: "tug-of-war", name: "Tug of War", keys: ["tug_of_war"] },
     { slug: "frisbee", name: "Frisbee", keys: ["frisbee"] },
+    // the last four (user 2026-12-26): only a link, see LINK_SPORTS
+    { slug: "cricket", name: "Cricket", keys: ["cricket"] },
+    { slug: "box-cricket", name: "Box Cricket", keys: [] },
     { slug: "valorant", name: "Valorant", keys: ["valorant"] },
     { slug: "bgmi", name: "BGMI", keys: ["bgmi"] },
   ];
   // Every match that fits no circle above (an "Other sport" with another name). Its circle is shown
   // only when such a match exists, so no match is ever unreachable from the home page.
   var OTHER = { slug: "other", name: "Other", keys: [] };
+
+  // ---------- sports with only a link (user 2026-12-26) ----------
+  // The college scores these somewhere else, so their page shows one sentence and one button: no tabs, no matches,
+  // no LIVE badge, no points table. The admin sets the link ("Links" tab, table sport_links).
+  //   hosts: the only sites the link may point to (also their subdomains); empty = any https site (Chess: site not known yet)
+  var CRICHEROES = { hosts: ["cricheroes.com", "cricheroes.in"], site: "CricHeroes (cricheroes.com)",
+                     text: "To see scores, go to this link", button: "Open CricHeroes" };
+  var YOUTUBE = { hosts: ["youtube.com", "youtu.be"], site: "YouTube (youtube.com or youtu.be)",
+                  text: "Watch the live stream here", button: "Watch live on YouTube" };
+  var LINK_SPORTS = [
+    { slug: "cricket", kind: CRICHEROES },
+    { slug: "box-cricket", kind: CRICHEROES },
+    { slug: "chess", kind: { hosts: [], site: "any site", text: "To see scores, go to this link", button: "Open chess scores" } },
+    { slug: "valorant", kind: YOUTUBE },
+    { slug: "bgmi", kind: YOUTUBE },
+  ];
+  var LINK_MAX = 500;
+
+  // { hosts, site, text, button } of a link sport; null for every other sport.
+  function linkKind(slug) {
+    for (var i = 0; i < LINK_SPORTS.length; i++) if (LINK_SPORTS[i].slug === slug) return LINK_SPORTS[i].kind;
+    return null;
+  }
+
+  // The cleaned link { url }, or { error } in plain words. The server checks with it before saving, the page again before
+  // showing: a wrong or harmful link (javascript:, http://, another site) never becomes a button.
+  function checkLink(slug, value) {
+    var kind = linkKind(slug);
+    if (!kind) return { error: "this sport has no link" };
+    var bad = { error: "Paste the full link, starting with https:// (" + kind.site + ")" };
+    var t = typeof value === "string" ? value.trim() : "";
+    if (!t || /[\s\u0000-\u001f\u007f]/.test(t)) return bad;
+    if (t.length > LINK_MAX) return { error: "The link is too long (at most " + LINK_MAX + " characters)" };
+    var u;
+    try { u = new URL(t); } catch (e) { return bad; }
+    if (u.protocol !== "https:" || u.username || u.password || u.port || u.hostname.indexOf(".") === -1) return bad;
+    var host = u.hostname.toLowerCase();
+    var ok = kind.hosts.length === 0 || kind.hosts.some(function (h) { return host === h || host.slice(-h.length - 1) === "." + h; });
+    return ok ? { url: u.href } : bad;
+  }
 
   // "Kho-Kho (Boys)" -> "khokhoboys": compare names without spaces, dashes and capitals.
   function squash(s) { return String(s === undefined || s === null ? "" : s).toLowerCase().replace(/[^a-z0-9]/g, ""); }
@@ -142,24 +184,24 @@
 
   // ---------- the page address ----------
   //   #                     -> the home page (all sports)
-  //   #cricket              -> Cricket, Live tab
-  //   #cricket/schedule     -> Cricket, Schedule tab
+  //   #kabaddi              -> Kabaddi, Live tab
+  //   #kabaddi/schedule     -> Kabaddi, Schedule tab
+  //   #cricket              -> the link page (also #cricket/results: these sports have no tabs)
   //   #football/points/girls -> Football, Points tab, only Girls
   // Anything unknown falls back: an unknown sport -> home; an unknown tab -> live; an unknown category -> all.
   // Old links (#live, #schedule, #results, #points) open the home page.
   var TABS = ["live", "schedule", "results", "points"];
 
-  // No points table for these (user 2026-12-26): the Points tab is hidden and an old link to it opens Live.
-  var NO_POINTS = ["cricket", "chess", "valorant", "bgmi"];
-  function hasPoints(slug) { return NO_POINTS.indexOf(slug) === -1; }
+  // No points table for the sports with only a link (user 2026-12-26).
+  function hasPoints(slug) { return !linkKind(slug); }
 
   function parseRoute(hash) {
     var parts = String(hash || "").replace(/^#/, "").split("/");
     if (!findSport(parts[0])) return { sport: null, tab: "live", cat: "" };
+    if (linkKind(parts[0])) return { sport: parts[0], tab: "live", cat: "" };
     var cat = "";
     for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].slug === parts[2]) cat = parts[2];
     var tab = TABS.indexOf(parts[1]) !== -1 ? parts[1] : "live";
-    if (tab === "points" && !hasPoints(parts[0])) tab = "live";
     return { sport: parts[0], tab: tab, cat: cat };
   }
 
@@ -169,7 +211,7 @@
   }
 
   var api = { nextDelay: nextDelay, cardSignature: cardSignature, CARD_FIELDS: CARD_FIELDS,
-              SPORTS: SPORTS, OTHER: OTHER, sportOf: sportOf, findSport: findSport, sportCounts: sportCounts, liveTotal: liveTotal,
+              SPORTS: SPORTS, OTHER: OTHER, LINK_SPORTS: LINK_SPORTS, linkKind: linkKind, checkLink: checkLink, sportOf: sportOf, findSport: findSport, sportCounts: sportCounts, liveTotal: liveTotal,
               CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, hasPoints: hasPoints, isShooting: isShooting, parseRoute: parseRoute, routeHash: routeHash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HomeLogic = api;

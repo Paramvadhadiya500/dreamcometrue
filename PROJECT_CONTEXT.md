@@ -43,7 +43,7 @@ engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cri
 engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js, pickleball.js, handball.js, frisbee.js   (each also has result(state) and headline(state, names))
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
-migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage), 014_players.sql (matches.players + players_version)
+migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage), 014_players.sql (matches.players + players_version), 015_points_table.sql, 016_faculty_volleyball.sql, 017_sport_links.sql (sport_links)
 players.js           team players of a match (names only, shirt optional): reads the scorer's typed text, max 30 per team; none for badminton/valorant/bgmi.
                      Routes in server.js: GET/PUT /api/match/:id/players (assigned scorer or admin, version check), names in /api/match/:id, socket "players:update"
 categories.js        names of the 5 categories (boys, girls, male_faculty, female_faculty, mix) and stages
@@ -92,7 +92,9 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
 - Home page data: status is upcoming (no events), live, or finished (from the state). Home pages poll every 15 s while a match is live (60 s when nothing is live; 10 s before 2026-11-30); the match page is live through sockets.
   Each home match also has scoreA / scoreB / detail / winner (cardScore.js, redesign 2026-12-03: one row per team on the card); `headline` is kept for old pages.
 - Points tables (2026-12-26, pointsTables.js + teams.js): one table per sport + category (FIXED list, always shown; category buttons on the page), always the teams of teams.js (17 student teams for Boys / Girls / Mix, 16 faculty teams for Male / Female Faculty). EVERY finished match counts
-  (all stages, singles + doubles together), except matches.practice = true. No table for cricket, chess, valorant, bgmi (HomeLogic.hasPoints; Points tab hidden).
+  (all stages, singles + doubles together), except matches.practice = true. No table for the link sports (HomeLogic.hasPoints).
+- Link sports (2026-12-26): cricket, box-cricket, chess, valorant, bgmi (HomeLogic.LINK_SPORTS) = the student page shows only a link, no tabs or
+  matches. Admin "Links" tab -> GET/PUT /api/admin/links -> table sport_links -> `links` in /api/home. checkLink() runs on the server and the page.
   Win 2, draw / no result 1, loss 0. Order: points, wins, score difference (students do not see it, admin does), name. The Competition box (pools) does not split a table.
   Team names: teamOf() finds the team in "CE-CSPIT" or "Rahul (CE-CSPIT)"; another name does not count and the admin sees a warning.
   Admin corrections: table points_corrections (015) keeps the DIFFERENCE per team; `GET / PUT /api/admin/points`. Old logic: standings.js buildStandings (not shown).

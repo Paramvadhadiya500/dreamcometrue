@@ -2010,9 +2010,9 @@ const { createQueue } = require("./public/queue");
   const H = require("./public/js/home-logic");
   // the fixed list: the 14 sports of the design + Frisbee, Valorant, BGMI (user decision 2026-12-02),
   // minus Athletics, Throwball, Table Football (removed 2026-12-03: not played at this event)
-  assert.deepStrictEqual(H.SPORTS.map((s) => s.name), ["Cricket", "Football", "Kabaddi", "Volleyball", "Basketball",
+  assert.deepStrictEqual(H.SPORTS.map((s) => s.name), ["Football", "Kabaddi", "Volleyball", "Basketball",
     "Badminton", "Table Tennis", "Pickleball", "Chess", "Handball", "Kho-Kho", "Tug of War",
-    "Frisbee", "Valorant", "BGMI"]);
+    "Frisbee", "Cricket", "Box Cricket", "Valorant", "BGMI"], "the four link sports are last (user 2026-12-26)");
   assert.strictEqual(new Set(H.SPORTS.map((s) => s.slug)).size, H.SPORTS.length, "no slug twice");
 
   // every sport the admin can choose has a circle (a new engine without a circle would land in "Other")
@@ -2027,6 +2027,8 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(so("simple", "Chess (Mix)"), "chess");
   assert.strictEqual(so("simple", "kho kho (Girls)"), "kho-kho");
   assert.strictEqual(so("simple", "KHO-KHO"), "kho-kho");
+  assert.strictEqual(so("simple", "Box-Cricket (Boys)"), "box-cricket", "not Cricket");
+  assert.strictEqual(so("simple", "Cricket (Boys)"), "cricket");
   // removed sports: their matches are not lost, they land in "Other" (Table Football is NOT Football)
   assert.strictEqual(so("simple", "Table Football (Boys)"), "other", "not Football");
   assert.strictEqual(so("simple", "Athletics 100m (Boys)"), "other");
@@ -2082,10 +2084,10 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual(H.parseRoute(""), r(null, "live", ""));
   assert.deepStrictEqual(H.parseRoute("#"), r(null, "live", ""));
   assert.deepStrictEqual(H.parseRoute("#cricket"), r("cricket", "live", ""));
-  assert.deepStrictEqual(H.parseRoute("#cricket/schedule"), r("cricket", "schedule", ""));
+  assert.deepStrictEqual(H.parseRoute("#kabaddi/schedule"), r("kabaddi", "schedule", ""));
   assert.deepStrictEqual(H.parseRoute("#tug-of-war/points/girls"), r("tug-of-war", "points", "girls"));
   assert.deepStrictEqual(H.parseRoute("#other/results"), r("other", "results", ""));
-  assert.deepStrictEqual(H.parseRoute("#cricket/nonsense/nonsense"), r("cricket", "live", ""), "unknown tab and category fall back");
+  assert.deepStrictEqual(H.parseRoute("#kabaddi/nonsense/nonsense"), r("kabaddi", "live", ""), "unknown tab and category fall back");
   assert.deepStrictEqual(H.parseRoute("#points"), r(null, "live", ""), "old links (#points) open the home page");
   assert.deepStrictEqual(H.parseRoute("#curling"), r(null, "live", ""));
   assert.deepStrictEqual(H.parseRoute("#constructor"), r(null, "live", ""), "no object property is a sport");
@@ -2093,6 +2095,25 @@ const { createQueue } = require("./public/queue");
     assert.deepStrictEqual(H.parseRoute(H.routeHash(x)), x, "routeHash and parseRoute agree: " + H.routeHash(x));
   }
   assert.strictEqual(H.routeHash(r(null, "live", "")), "#");
+
+  // sports with only a link (user 2026-12-26): no tabs, no points, and only safe links to the right site
+  assert.deepStrictEqual(H.LINK_SPORTS.map((s) => s.slug), ["cricket", "box-cricket", "chess", "valorant", "bgmi"]);
+  for (const { slug } of H.LINK_SPORTS) {
+    assert.ok(H.findSport(slug), slug + " has a card");
+    assert.strictEqual(H.hasPoints(slug), false);
+    for (const tab of ["", "/schedule", "/results/boys", "/points"]) assert.deepStrictEqual(H.parseRoute("#" + slug + tab), r(slug, "live", ""));
+    for (const bad of ["", "   ", null, undefined, 5, "cricheroes.com/x", "http://cricheroes.com/x", "http://youtu.be/x", "javascript:alert(1)",
+      "https://user:pw@cricheroes.com/", "https://cricheroes.com:444/", "https://youtu.be/a b", "https://localhost/x",
+      "https://youtu.be/" + "a".repeat(500)]) assert.ok(H.checkLink(slug, bad).error && !H.checkLink(slug, bad).url, slug + " must refuse " + bad);
+  }
+  assert.strictEqual(H.linkKind("football"), null);
+  assert.ok(H.checkLink("football", "https://youtu.be/x").error);
+  assert.strictEqual(H.checkLink("cricket", " https://cricheroes.com/tournament/1/spoural ").url, "https://cricheroes.com/tournament/1/spoural");
+  assert.ok(H.checkLink("box-cricket", "https://www.cricheroes.com/x").url);
+  assert.ok(H.checkLink("valorant", "https://www.youtube.com/live/abc").url && H.checkLink("bgmi", "https://youtu.be/abc").url);
+  assert.ok(H.checkLink("chess", "https://any-chess-site.example/x").url, "chess: any https site");
+  for (const u of ["https://evil.example/", "https://evilcricheroes.com/", "https://cricheroes.com.evil.example/", "https://youtu.be/x"]) assert.ok(H.checkLink("cricket", u).error, u);
+  assert.ok(H.checkLink("bgmi", "https://cricheroes.com/x").error);
 }
 
 // ---------- admin API: category, stage and college overs (admin.js parseMatch) ----------
@@ -2270,7 +2291,7 @@ const { createQueue } = require("./public/queue");
   // every element admin.js attaches a listener to must exist, or the whole script stops at that line
   const js = fs.readFileSync(path.join(__dirname, "public", "js", "admin.js"), "utf8");
   const wired = [...js.matchAll(/\$\("([A-Za-z]+)"\)\.addEventListener/g)].map((x) => x[1]);
-  assert.strictEqual(wired.length, 20, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles, plus 5 of the Points tables tab, plus Shooting Volleyball");
+  assert.strictEqual(wired.length, 22, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles, plus 5 of the Points tables tab, plus Shooting Volleyball, plus the Links tab and the Competition box (link note)");
   for (const id of wired) assert.ok(html.includes('id="' + id + '"'), "admin.html has id=\"" + id + "\" (used in admin.js)");
 }
 

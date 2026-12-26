@@ -7,7 +7,7 @@ const { test, expect } = require("@playwright/test");
 const M = (id, sport, status) => ({ id, name: "Match " + id, sport, competition: sport + " (Boys)", stage: "group",
   venue: "", startTime: new Date().toISOString(), hasTeams: true, teamA: "Red " + id, teamB: "Blue " + id, status,
   headline: "", scoreA: "1", scoreB: "0", detail: "", winner: null, resultText: "" });
-const DATA = { home: { matches: [M("c1", "cricket", "live"), M("c2", "cricket", "live"), M("b1", "badminton", "soon"),
+const DATA = { home: { matches: [M("c1", "football", "live"), M("c2", "football", "live"), M("k1", "cricket", "live"), M("b1", "badminton", "soon"),
   M("v1", "volleyball", "upcoming"), M("t1", "table_tennis", "finished")] } };
 
 async function open(page) {
@@ -19,19 +19,19 @@ const sport = (page, slug) => page.locator('a.sport[href="#' + slug + '"]');
 
 test("a sport card has only its icon and name; a live one also a LIVE badge", async ({ page }) => {
   await open(page);
-  await expect(sport(page, "cricket")).toHaveText("CricketLIVE");      // name + badge, nothing else
-  await expect(sport(page, "cricket").locator(".badge.live")).toHaveText("LIVE");
-  for (const slug of ["badminton", "volleyball", "table-tennis", "football"]) {
-    await expect(sport(page, slug).locator(".badge")).toHaveCount(0);  // starting soon / coming / finished: not live
+  await expect(sport(page, "football")).toHaveText("FootballLIVE");      // name + badge, nothing else
+  await expect(sport(page, "football").locator(".badge.live")).toHaveText("LIVE");
+  for (const slug of ["badminton", "volleyball", "table-tennis", "cricket"]) {
+    await expect(sport(page, slug).locator(".badge")).toHaveCount(0);  // starting soon / coming / finished: not live; cricket: only a link
   }
   await expect(sport(page, "volleyball")).toHaveText("Volleyball");
   await expect(page.locator("#list")).not.toContainText(/live now|today|next|results|no matches/i);
   await expect(page.locator(".secthead")).toHaveText("All Sports");
   await expect(page.locator(".strip, .lcard")).toHaveCount(0);
-  // a colorful icon on every card, in its own color (cricket and football differ)
+  // a colorful icon on every card, in its own color (the first two, football and kabaddi, differ)
   const colors = await page.locator("a.sport svg.spi").evaluateAll((els) => els.map((e) => getComputedStyle(e).color));
   expect(colors.length).toBeGreaterThanOrEqual(14);
-  expect(colors[0], "cricket and football have different colors").not.toBe(colors[1]);
+  expect(colors[0], "football and kabaddi have different colors").not.toBe(colors[1]);
 });
 
 // same size, centered, big icon, small badge; no sideways scroll; on small phones, normal phones and a laptop
@@ -52,8 +52,8 @@ for (const width of [320, 390, 1280]) {
       expect(c.nameInside, "name inside its card").toBe(true);
       expect(c.icon, "big icon square").toBeGreaterThanOrEqual(64);
     }
-    const badge = await sport(page, "cricket").locator(".badge.live").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
-    const name = await sport(page, "cricket").locator(".sname").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const badge = await sport(page, "football").locator(".badge.live").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    const name = await sport(page, "football").locator(".sname").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
     expect(badge, "LIVE text much smaller than the name").toBeLessThanOrEqual(name / 1.5);
     const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(sideways).toBe(0);

@@ -90,7 +90,10 @@ function showTab(t) {
   $("tabMatches").className = t === "matches" ? "on" : "";
   $("tabScorers").className = t === "scorers" ? "on" : "";
   $("tabPoints").className = t === "points" ? "on" : "";
+  $("linksTab").style.display = t === "links" ? "block" : "none";
+  $("tabLinks").className = t === "links" ? "on" : "";
   if (t === "points") loadPoints();
+  if (t === "links") loadLinks();
 }
 
 // ---------- showing the data ----------
@@ -280,6 +283,7 @@ function sportChanged() {
   $("streamGroup").style.display = isStream(s) ? "block" : "none";
   $("scorerGroup").style.display = isStream(s) ? "none" : "block";
   showStreamHint();
+  showLinkNote();
 }
 
 // Shooting Volleyball = sport Volleyball with this name in the Competition box (the server knows it by that name).
@@ -329,8 +333,15 @@ function showStreamHint() {
   const warn = isStream($("fSport").value) && cat !== "" && cat !== "boys";
   $("streamHint").className = warn ? "small warn" : "small";
   $("streamHint").textContent = warn ? "Valorant and BGMI are only for Student Boys"
-    : "No scorer and no score. Students see the match as LIVE from the date and time above, with one button that opens this link. " +
-      "It stays LIVE until you delete the match. Only for Student Boys.";
+    : "No scorer and no score. Only for Student Boys.";
+}
+
+// Sports that students only see as a link: a match made here is not on the student page (user 2026-12-26).
+function showLinkNote() {
+  const sport = $("fSport").value;
+  const byName = sport === "simple" && /^(chess|(box)?cricket)/.test($("fComp").value.toLowerCase().replace(/[^a-z0-9]/g, ""));
+  $("linkNote").textContent = sport === "cricket" || isStream(sport) || byName
+    ? "Students see only the link for this sport (Links tab). They do not see this match in the list." : "";
 }
 
 // Basketball: quarter length from the stage (college rule, the table comes from the server; not editable).
@@ -604,7 +615,7 @@ function renderPoints() {
 
   const box = $("ptRows");
   box.textContent = "";
-  if (!table) box.appendChild(el("p", "No table yet. It comes with the first match of a sport (not cricket, chess, Valorant, BGMI).", "small"));
+  if (!table) box.appendChild(el("p", "No table yet. It comes with the first match of a sport (not the sports in the Links tab).", "small"));
   else {
     const t = el("table", undefined, "ptable");
     const head = el("tr");
@@ -690,6 +701,65 @@ async function savePoints(body, errBox) {
   } finally {
     $("ptSave").disabled = false;
   }
+}
+
+// ---------- links: the sports students only see as one link ----------
+async function loadLinks() {
+  try {
+    renderLinks((await api("GET", "/links")).links);
+    $("lkErr").textContent = "";
+  } catch (e) {
+    if (session) $("lkErr").textContent = "Could not load: " + e.message;
+  }
+}
+
+function renderLinks(links) {
+  $("lkRows").replaceChildren(...links.map(linkRow));
+}
+
+// One box with its own Save: saving one sport never touches what is typed in another box.
+function linkRow(k) {
+  const row = el("div", undefined, "row");
+  const label = el("label", k.name);
+  const input = el("input", undefined, "wide");
+  input.id = "lk-" + k.sport;
+  label.htmlFor = input.id;
+  input.type = "url";
+  input.maxLength = 500;
+  input.placeholder = "https://...";
+  input.autocapitalize = "none";
+  input.spellcheck = false;
+  input.value = k.url;
+  const info = el("div", (k.url ? "Set by " + k.by + ", " + new Date(k.at).toLocaleString([], timeFmt) : "No link yet") +
+    ". Allowed: " + k.site, "small");
+  const err = el("div", undefined, "err");
+  err.setAttribute("role", "status");
+  const save = el("button", "Save", "primary");
+  save.setAttribute("aria-label", "Save " + k.name);
+  save.onclick = async () => {
+    err.textContent = "";
+    save.disabled = true;
+    try {
+      const { links } = await api("PUT", "/links", { sport: k.sport, url: input.value });
+      const fresh = linkRow(links.find((x) => x.sport === k.sport));
+      fresh.querySelector(".small").prepend("Saved. ");
+      row.replaceWith(fresh);
+    } catch (e) {
+      err.textContent = e.message;
+      save.disabled = false;
+    }
+  };
+  const actions = el("div", undefined, "actions");
+  actions.appendChild(save);
+  if (k.url) {                                   // try it before students do
+    const open = el("a", "Open the link");
+    open.href = k.url;
+    open.target = "_blank";
+    open.rel = "noopener noreferrer";
+    actions.appendChild(open);
+  }
+  row.append(label, input, info, err, actions);
+  return row;
 }
 
 // ---------- score history of one match (read-only) ----------
@@ -832,6 +902,8 @@ $("logoutBtn").addEventListener("click", () => logout());
 $("tabMatches").addEventListener("click", () => showTab("matches"));
 $("tabScorers").addEventListener("click", () => showTab("scorers"));
 $("tabPoints").addEventListener("click", () => showTab("points"));
+$("tabLinks").addEventListener("click", () => showTab("links"));
+$("fComp").addEventListener("input", () => showLinkNote());
 $("ptTable").addEventListener("change", () => { closePointsForm(); renderPoints(); });
 $("ptRefresh").addEventListener("click", () => loadPoints());
 $("ptSave").addEventListener("click", () => submitPoints());

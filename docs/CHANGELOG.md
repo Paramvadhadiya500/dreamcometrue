@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - Cricket, Box Cricket, Chess, Valorant, BGMI: students see only a link
+
+- **What:** (1) New sport card Box Cricket. (2) These 5 sports show one sentence and one button (CricHeroes / chess site / YouTube): no tabs,
+  no matches, no LIVE badge. Before a link is set: "The link will come soon." (3) Cricket, Box Cricket, Valorant and BGMI are the last cards on
+  the home page. (4) New admin tab "Links": one link per sport, checked (https only, right site), changed without a deploy.
+  **Migration 017** adds the table `sport_links`: run `migrate.js` BEFORE the new code starts, or the home page has no data.
+- **Why:** the college scores cricket on CricHeroes and chess in other software; Valorant and BGMI are only YouTube live streams.
+- **Checked:** `node test.js`, `node test-integration.js` and all browser tests on the laptop. NOT checked: a real phone, the server, real links.
+- **Undo:** `git revert <this commit>` (the table can stay). Cricket scoring and old matches were not deleted.
+
+---
+
 ## 2026-12-26 - Faculty: own 16 teams, volleyball sets to 15, Shooting Volleyball, pickleball
 
 - **What:** (1) Male and Female Faculty tables show the 16 faculty teams; the admin form offers them after choosing the category. Mix keeps

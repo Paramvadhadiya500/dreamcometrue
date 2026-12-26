@@ -1,7 +1,7 @@
 // The points tables students see: one per sport and category, always with all teams of that category: teams.js (user 2026-12-26).
 // Pure functions (no database), so they are easy to test.
 //   Every finished match counts: group, knockout, quarter final, semi final and final; singles and doubles together.
-//   A PRACTICE match never counts. No table for cricket, chess, Valorant and BGMI.
+//   A PRACTICE match never counts. No table for the sports with only a link: Cricket, Box Cricket, Chess, Valorant, BGMI.
 //   Win = 2 points, draw / no result = 1, loss = 0. Order: points, wins, score difference, name.
 //   The admin's corrections (points_corrections) are added on top.
 // Worked out again from the matches every time: UNDO, a deleted match or a fixed team name repairs the table by itself.
@@ -37,11 +37,7 @@ function tableNameOf(m) {
   const slug = H.sportOf(m);
   if (!H.hasPoints(slug)) return "";
   if (H.isShooting(m.competition)) return competitionOf({ competition: "Shooting Volleyball", category: m.category });
-  if (slug === H.OTHER.slug) {                                // made as "Other sport": its name is in the Competition box
-    const typed = (m.competition || "").trim() || m.name || "";
-    if (/^\s*box[\s-]*cricket/i.test(typed)) return "";       // cricket has no table
-    return competitionOf(m);
-  }
+  if (slug === H.OTHER.slug) return competitionOf(m);         // made as "Other sport": its name is in the Competition box
   return competitionOf({ competition: H.findSport(slug).name, category: m.category });
 }
 

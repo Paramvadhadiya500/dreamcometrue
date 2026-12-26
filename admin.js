@@ -18,7 +18,7 @@ const { CATEGORIES, STAGES, DOUBLES_SPORTS, isDoubles } = require("./categories"
 const { competitionOf } = require("./standings");
 const { scoringEvents } = require("./engine");
 const { TEAMS, FACULTY_TEAMS } = require("./teams");
-const { isShooting } = require("./public/js/home-logic");
+const { isShooting, LINK_SPORTS, findSport, linkKind, checkLink } = require("./public/js/home-logic");
 const { buildPointsTables } = require("./pointsTables");
 
 const CRICKET_CATEGORIES = Object.keys(cricket.COLLEGE_OVERS);   // boys, girls, male_faculty
@@ -566,6 +566,39 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
     }
     console.log("admin", req.user.username, "corrected", table.name, row.team, JSON.stringify(c));
     await sendPoints(res);
+  }));
+
+  // ----- links: the sports students only see as one link (Cricket, Box Cricket, Chess, Valorant, BGMI) -----
+  const sendLinks = async (res) => {
+    const r = await pool.query(`SELECT sport, url, by_user AS by, updated_at AS at FROM sport_links`);
+    res.set("Cache-Control", "no-store");
+    res.json({ links: LINK_SPORTS.map(({ slug, kind }) => {
+      const row = r.rows.find((x) => x.sport === slug);
+      return { sport: slug, name: findSport(slug).name, site: kind.site, url: row ? row.url : "", by: row ? row.by : "", at: row ? row.at : null };
+    }) });
+  };
+
+  router.get("/links", wrap(async (req, res) => sendLinks(res)));
+
+  // body { sport, url }; an empty url removes the link (students see "The link will come soon.")
+  router.put("/links", wrap(async (req, res) => {
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    if (!linkKind(b.sport)) throw new Problem("sport not found", 404);
+    if (typeof b.url !== "string") throw new Problem("url must be text");
+    if (b.url.trim() === "") {
+      await pool.query("DELETE FROM sport_links WHERE sport = $1", [b.sport]);
+    } else {
+      const link = checkLink(b.sport, b.url);
+      if (link.error) throw new Problem(link.error);
+      await pool.query(
+        `INSERT INTO sport_links (sport, url, by_user) VALUES ($1, $2, $3)
+         ON CONFLICT (sport) DO UPDATE SET url = EXCLUDED.url, by_user = EXCLUDED.by_user, updated_at = now()`,
+        [b.sport, link.url, req.user.username]
+      );
+    }
+    home.invalidate();
+    console.log("admin", req.user.username, b.url.trim() ? "set" : "removed", "the link of", b.sport);
+    await sendLinks(res);
   }));
 
   // ----- scorers -----

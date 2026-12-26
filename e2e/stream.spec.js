@@ -1,4 +1,5 @@
-// Valorant / BGMI (live stream link only): the admin creates one in the form, students see it LIVE by the clock
+// Valorant / BGMI match (live stream link only): the admin creates one in the form. Since 2026-12-26 the Valorant page
+// shows only the link of the Links tab (e2e/sport-links.spec.js), but the match page still works by its address
 // and the match page shows only the YouTube button. The match is deleted at the end (by the admin, as on event day),
 // and again in afterAll, because a match WITH a start time would sit first on the Schedule tab of other tests.
 const { test, expect } = require("@playwright/test");
@@ -18,7 +19,7 @@ test.afterAll(async () => {
 const pad = (n) => String(n).padStart(2, "0");
 const localInput = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
 
-test("Valorant: admin form, LIVE card, match page with only the YouTube button, delete", async ({ page, context }) => {
+test("Valorant: admin form, no card, match page with only the YouTube button, delete", async ({ page, context }) => {
   // ---- admin creates it ----
   await page.goto("/admin.html");
   await page.locator("#u").fill(ADMIN);
@@ -44,7 +45,7 @@ test("Valorant: admin form, LIVE card, match page with only the YouTube button, 
   const row = page.locator("#matchList .row", { hasText: name });
   await expect(row).toContainText("Live stream: " + link);
 
-  // ---- a student: LIVE card on the home page (the list is rebuilt at most every 3 s) ----
+  // ---- a student: LIVE in /api/home, but no card on the Valorant page (the list is rebuilt at most every 3 s) ----
   const student = await context.newPage();
   await expect.poll(async () => {
     const home = await (await student.request.get("/api/home")).json();
@@ -52,13 +53,11 @@ test("Valorant: admin form, LIVE card, match page with only the YouTube button, 
     return m && m.status;
   }, { timeout: 8000 }).toBe("live");
   await student.goto("/#valorant");
-  const card = student.locator("a.card", { hasText: name });
-  await expect(card).toContainText("LIVE");
-  await expect(card).toContainText("Watch live on YouTube");
+  await expect(student.locator("#list")).toContainText("The link will come soon.");
+  await expect(student.locator("a.card")).toHaveCount(0);
 
   // ---- the match page: no scoreboard, one button to YouTube ----
-  await card.click();
-  await expect(student).toHaveURL("/match.html?id=" + id);
+  await student.goto("/match.html?id=" + id);
   await expect(student.locator("#name")).toHaveText(name);
   await expect(student.locator("#stream")).toBeVisible();
   await expect(student.locator("#board")).toBeHidden();

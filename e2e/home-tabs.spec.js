@@ -56,10 +56,10 @@ test("an unknown tab falls back to Live; an unknown sport (or an old link like /
 
 test("a sport card opens its page; the '‹ Sports' pill goes back to all sports", async ({ page }) => {
   await page.goto("/");
-  await page.locator('a.sport[href="#cricket"]').click();
-  await expect(page.getByRole("heading", { level: 1, name: "Cricket" })).toBeVisible();
+  await page.locator('a.sport[href="#kabaddi"]').click();
+  await expect(page.getByRole("heading", { level: 1, name: "Kabaddi" })).toBeVisible();
   await expect(tab(page, "Live")).toHaveAttribute("aria-current", "page");
-  expect(new URL(page.url()).hash).toBe("#cricket");
+  expect(new URL(page.url()).hash).toBe("#kabaddi");
   await page.getByRole("link", { exact: true, name: "Sports" }).click();
   await expect(page.getByRole("heading", { name: "All Sports" })).toBeVisible();
   await expect(page.locator("a.sport")).not.toHaveCount(0);

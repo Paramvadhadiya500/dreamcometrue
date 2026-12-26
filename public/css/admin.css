@@ -3,7 +3,7 @@ body { font-family: system-ui, sans-serif; margin: 0; background: #f4f6f8; color
 header { background: #1f3a5f; color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 header h1 { margin: 0; font-size: 20px; flex: 1; }
 header a { color: #cde; }
-.tabs { display: flex; gap: 6px; padding: 10px 12px; background: #fff; border-bottom: 1px solid #ddd; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; background: #fff; border-bottom: 1px solid #ddd; }
 .tabs button { font-size: 16px; padding: 10px 18px; border: 1px solid #ccd; background: #fff; border-radius: 6px; }
 .tabs button.on { background: #1f3a5f; color: #fff; border-color: #1f3a5f; }
 main { padding: 12px; max-width: 900px; margin: 0 auto; }
@@ -34,7 +34,7 @@ input.wide, select.wide { width: 100%; }
 
 /* These were style="..." attributes in admin.html (a CSP blocks those too).
    Hidden at start; admin.js shows them with el.style.display = "block", which still wins over this rule. */
-#loginBox, #app, #formBox, #lockNote, #ttGroup, #vbGroup, #bbGroup, #kbGroup, #fbGroup, #hbGroup, #frGroup, #twGroup, #bdGroup, #dbGroup, #streamGroup, #historyBox, #scorersTab, #pointsTab, #ptForm { display: none; }
+#loginBox, #app, #formBox, #lockNote, #ttGroup, #vbGroup, #bbGroup, #kbGroup, #fbGroup, #hbGroup, #frGroup, #twGroup, #bdGroup, #dbGroup, #streamGroup, #historyBox, #scorersTab, #pointsTab, #linksTab, #ptForm { display: none; }
 .cols.three { grid-template-columns: 1fr 1fr 1fr; }
 .scroll { overflow-x: auto; }
 .ptable { border-collapse: collapse; width: 100%; background: #fff; }
