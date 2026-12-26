@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-26 - DEPLOYED: points tables, faculty rules, link sports, up to 6e55af0
+
+- **What:** the owner deployed `6e55af0` on the server (`DEPLOY.md` section B). New on the live site: points tables with corrections, faculty
+  teams and volleyball sets, Shooting Volleyball, faculty pickleball, Box Cricket, and the link pages with the admin Links tab.
+  Migrations 015, 016 and 017 applied.
+- **Why:** needed before the event starts on 29 December.
+- **Checked:** `migrate.js` printed "applied" for all three; all four containers run, db and redis healthy; `/ready` = ok; from outside,
+  spoural.in serves the new page code, the points tables and the (still empty) links. NOT checked: a real phone, real links.
+- **Undo:** on the server check out the commit from before the deploy, `docker compose build`, `docker compose up -d`. The new tables can stay.
+
+---
+
 ## 2026-12-26 - Cricket, Box Cricket, Chess, Valorant, BGMI: students see only a link
 
 - **What:** (1) New sport card Box Cricket. (2) These 5 sports show one sentence and one button (CricHeroes / chess site / YouTube): no tabs,
