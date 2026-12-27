@@ -9,6 +9,61 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-28 - 10,000 student load test on the 4 vCPU server: the site passes (by hand)
+
+- **What:** by hand, by the owner, on the night of 27-28 December: `loadtest-event.js` from 2 load machines, 3,500 + 3,500 students first (over 3 minutes), then
+  1,500 + 1,500 more over 30 seconds. Main server `m7i-flex.xlarge`. No code change.
+- **Why:** to see if the bigger server carries 10,000 students and a sudden group of 3,000.
+- **Checked (owner's output, read by Claude):** about 1,157,000 page requests with 7 errors, pages p95 6-7 ms (p99 13 ms), 0 failed connects and 0 unexpected
+  drops in about 95,500 live connections, scores p95 13 ms (slowest 159 ms), 0 missed updates, 0 of 2,737 taps refused, 4,888 students ran to
+  the final, 0 test matches left. After the test: no container restarted, 14 GB memory available, swap 0, no error or timeout lines in the app log.
+  One load machine says FAIL only because it was busy itself for a moment (549 ms).
+  Server CPU (CloudWatch graph, 5-minute averages): highest 39.8% of the 4 CPUs, down to about 10% at the end. `finalSeconds` was 90 on load machine 1.
+- **NOT known:** short CPU peaks (a 5-minute average hides them) and the CPU of the app alone. The app uses one CPU only, so it can be full while
+  the whole server shows a low number and the 60% alarm stays quiet: look at `app` in `docker stats` (100% = full).
+  NOT tested: all 10,000 arriving in 1 minute, many hours, real phones on the college Wi-Fi.
+- **Undo:** nothing to undo.
+
+---
+
+## 2026-12-27 - Bigger server for the event: m7i-flex.large -> m7i-flex.xlarge (by hand)
+
+- **What:** by hand, by the owner, in the AWS console: AWS account moved from the Free plan to the Paid plan, then the main server stopped, changed
+  from `m7i-flex.large` (2 vCPU, 8 GB) to `m7i-flex.xlarge` (4 vCPU, 16 GB) and started again. No code change.
+- **Why:** in the load tests a sudden rush of students filled both CPUs (Caddy used almost all of them). The Free plan does not allow this size.
+- **Checked:** output from the server: `nproc` 4, 15 GiB memory, all 4 containers up by themselves, db and redis healthy,
+  `security-check.sh` 29 passed, 0 warnings, 0 failed. NOT done yet: a load test on this size; a look at Billing -> Bills after one day
+  (AWS support wrote that the credits also pay on the Paid plan).
+- **Cost:** 0.2015 USD per hour (about 4.84 USD a day), before: 0.1008.
+- **Undo:** after the event (12 January): backup, Stop, Change instance type to `m7i-flex.large`, Start. The Paid plan cannot be undone.
+
+---
+
+## 2026-12-27 - Crash practice and a full server image (AMI), by hand
+
+- **What:** by hand, by the owner: broke the site on purpose and brought it back (the suggested way was `docker compose stop app`, then
+  `docker compose up -d`), and made a server image (AMI) in the AWS console. No code change.
+- **Why:** to be ready if the site goes down during the event (29 Dec - 11 Jan).
+- **Checked:** by the owner: "everything works good". Claude did not see the server or the console.
+- **Undo:** nothing to undo for the practice. After the event: EC2 -> AMIs -> deregister the image, then delete its snapshot (it costs a little).
+
+---
+
+## 2026-12-27 - CloudWatch alarm (by hand): early warning email when server CPU is above 60 %
+
+- **What:** by hand, by the owner, in the AWS console (Mumbai), following Claude's steps: detailed monitoring (CPU data every 1 minute) turned on for the main
+  server, and a second alarm `livescore-cpu-warning-60`: EC2 `CPUUtilization`, Average, period 1 minute, greater than 60, 2 of 2 datapoints; email through
+  the existing SNS topic `livescore-alerts`. The 80 % alarm `livescore-cpu-high` stays as the "serious" one. No code change.
+- **Why:** to know early when sudden traffic comes. In the load tests 8,000 students used about 50 % CPU and 10,000 used 72-80 %.
+- **Checked:** by the owner: the test email arrived. Claude did not see the console. NOT confirmed: that the threshold is back to 60 after the test,
+  and the cost (expected $0, inside the CloudWatch free limit; look at Billing → Bills in a day or two).
+- **Limits:** the email comes about 2-4 minutes after the CPU goes up; a rush shorter than 2 minutes may send nothing. It does not watch memory (RAM).
+- **When the email comes:** open the site; on the server `./scripts/watch-load.sh 5` and `docker stats --no-stream`; never block the college's own public IP.
+- **Undo:** CloudWatch → Alarms → delete `livescore-cpu-warning-60`; EC2 → the server → Manage detailed monitoring → turn off. Keep the SNS topic
+  (the 80 % alarm uses it).
+
+---
+
 ## 2026-12-27 - DEPLOYED 8dd9709: new site icon (by hand)
 
 - **What:** by hand, by the owner: `git pull` to `8dd9709`, `docker compose build`, `migrate.js` ("Database is up to date"), `docker compose up -d`.
