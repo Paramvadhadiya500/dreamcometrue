@@ -9,6 +9,16 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - DEPLOYED 410b7e6: new look of the kabaddi, football and handball match page (by hand)
+
+- **What:** by hand, by the owner: deployed `410b7e6` (the 5 commits `5996ea9` to `410b7e6`: simple rows, shirt numbers in a small shirt, the fix for long
+  team names on phones with "reduce motion", and two test fixes). No new migration.
+- **Why:** the match page was crowded and hard to understand for viewers; the event starts on 29 December.
+- **Checked:** CI green for `410b7e6`. The owner says it is deployed and looks good on the phone. Claude did not see the server output.
+- **Undo:** on the server: `git checkout 4c50039`, `docker compose build`, `docker compose up -d`. Later `git checkout main` for the new version.
+
+---
+
 ## 2026-12-27 - Test fix: football edge-case test waits until every tap is sent; its clean-up no longer hides the real error
 
 - **What:** only `e2e/football-edge-cases.spec.js`: before END HALF it waits for "All entries sent" (3 places). The clean-up closes the scorer page first,
