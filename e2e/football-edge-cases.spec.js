@@ -76,8 +76,8 @@ test("1-8: group match: kick-off first, goal, own goal, penalty saved, red card,
     await goal(page, "A", 9, "normal", "Rahul");
     await score(page, 1, 0);
     await expect(st.locator("#kbPop")).toHaveText("GOAL! CSE #9 Rahul · 1-0");
-    await expect(st.locator("#fbEvents li").first()).toHaveText("GOAL · CSE · #9 Rahul · 1-0");
-    await expect(st.locator("#fbEvents .fb-half")).toHaveText(["1st half"]);
+    await expect(st.locator("#fbEvents li").first()).toHaveText("GOALCSE#9 RahulScore1 - 0");
+    await expect(st.locator("#fbEvents .ev-half")).toHaveText(["1st half"]);
 
     // 3. own goal: GOAL under ECE (they GET it), shirt of the CSE player
     await page.locator("#fbGoalB").click();
@@ -87,7 +87,7 @@ test("1-8: group match: kick-off first, goal, own goal, penalty saved, red card,
     await page.locator("#fbSave").click();
     await score(page, 1, 1);
     await expect(st.locator("#kbPop")).toHaveText("OWN GOAL! ECE #4 · 1-1");
-    await expect(st.locator("#fbEvents li").first()).toHaveText("OWN GOAL · ECE · #4 · 1-1");
+    await expect(st.locator("#fbEvents li").first()).toHaveText("OWN GOALECE#4 of CSE put it in their own goalScore1 - 1");
 
     // 4. penalty for ECE: the box at once, then SAVED: no goal
     await page.locator("#fbPenB").click();
@@ -129,9 +129,9 @@ test("1-8: group match: kick-off first, goal, own goal, penalty saved, red card,
     await page.locator("#fbKickoff").click();
     await goal(page, "A", 10);
     // the student's events: a heading per half, the newest half on top
-    await expect(st.locator("#fbEvents .fb-half")).toHaveText(["2nd half", "1st half"]);
+    await expect(st.locator("#fbEvents .ev-half")).toHaveText(["2nd half", "1st half"]);
     // (the card given at half time counts in the 2nd half: the engine is already in period 2 then)
-    await expect(st.locator("#fbEvents ol").first().locator("li")).toHaveText(["GOAL · CSE · #10 · 1-1", "Yellow card · CSE · #3"]);
+    await expect(st.locator("#fbEvents ol").first().locator("li")).toHaveText(["GOALCSE#10Score1 - 1", "Yellow cardCSE#3 · warning"]);
     await page.locator("#fbEnd").click();
     expect(m.dialogs.at(-1)).toContain("The score is level: the match ends as a DRAW.");
     await expect(page.locator("#status")).toHaveText("FINISHED. Draw 1-1");
@@ -334,7 +334,7 @@ test("20: reload while a penalty waits: its form opens again; a walkover ends th
     await page.locator("#fbSave").click();
     await score(page, 0, 1);
     await expect(m.student.locator("#kbPop")).toHaveText("PENALTY GOAL! ECE #10 · 0-1");
-    await expect(m.student.locator("#fbEvents li").first()).toHaveText("PENALTY GOAL · ECE · #10 · 0-1");
+    await expect(m.student.locator("#fbEvents li").first()).toHaveText("PENALTY GOALECE#10Score0 - 1");
     await expect(page.locator("#fbForm"), "the saved penalty does not open again").toBeHidden();
     // walkover
     await page.locator("#fbFinA").click();

@@ -338,9 +338,12 @@ const CARD_ICONS = {
   technical: '<path d="M12 5v14M5 12h14"/>',                                                             // plus
   do_or_die: '<circle cx="12" cy="13" r="8"/><path d="M12 8.5V13l3 2M9.5 2.5h5"/>',                  // stopwatch
   do_or_die_out: '<circle cx="12" cy="13" r="8"/><path d="M12 8.5V13l3 2M9.5 2.5h5"/>',
+  goal: '<circle cx="12" cy="12" r="9"/><path d="M12 8l3.8 2.8-1.5 4.4h-4.6l-1.5-4.4zM12 8V3.2M15.8 10.8l4.6-1.5M14.3 15.2l2.8 3.9M9.7 15.2l-2.8 3.9M8.2 10.8L3.6 9.3"/>',   // ball
+  penalty_saved: '<path d="M7 21v-4.5L4.5 12a1.5 1.5 0 0 1 2.6-1.5L8.5 12V5.5a1.4 1.4 0 0 1 2.8 0V10 4.3a1.4 1.4 0 0 1 2.8 0V10 5.3a1.4 1.4 0 0 1 2.8 0V15c0 2.5-1 4-1.9 6z"/>',   // goalkeeper's hand
+  penalty_missed: '<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',        // X in a circle
 };
 
-// Big moments (kabaddi) as cards, a heading per half: icon | title, team, one easy sentence | points, score after it.
+// Big moments (kabaddi) and match events (football) as cards, a heading per half: icon | title, team, one easy sentence | points, score after it.
 // groups = [{ title, cards: [{ kind, strong, title, team, text, points, side, scoreA, scoreB }] }]
 function showCards(box, groups) {
   box.textContent = "";
@@ -358,7 +361,10 @@ function showCards(box, groups) {
       const li = add(list, "li", "ev" + (c.strong ? " strong" : ""));
       const icon = add(li, "span", "ev-icon");
       icon.setAttribute("aria-hidden", "true");
-      icon.innerHTML = '<svg viewBox="0 0 24 24">' + (CARD_ICONS[c.kind] || '<circle cx="12" cy="12" r="4"/>') + "</svg>";
+      if (c.kind === "red_card" || c.kind === "yellow_card") {
+        icon.className = "ev-icon plain";             // a real card shape in its colour, no circle
+        add(icon, "span", "fb-card " + (c.kind === "red_card" ? "red" : "yellow"));
+      } else icon.innerHTML = '<svg viewBox="0 0 24 24">' + (CARD_ICONS[c.kind] || '<circle cx="12" cy="12" r="4"/>') + "</svg>";
       const main = add(li, "div", "ev-main");
       add(main, "p", "ev-title", c.title);
       add(main, "p", "ev-team", c.team);
@@ -500,28 +506,7 @@ function showFootball(s) {
     }
   }
 
-  const box = $("fbEvents");
-  box.textContent = "";
-  for (const g of lines.eventGroups) {
-    const h = document.createElement("h3");
-    h.className = "fb-half";
-    h.textContent = g.title;
-    const list = document.createElement("ol");
-    list.className = "kb-moments";
-    for (const e of g.events) {
-      const li = document.createElement("li");
-      if (e.card) {
-        const c = document.createElement("span");
-        c.className = "fb-card " + e.card;
-        c.setAttribute("aria-hidden", "true");
-        li.appendChild(c);
-      }
-      li.appendChild(document.createTextNode(e.text));   // text only: names typed by the scorer never become HTML
-      list.appendChild(li);
-    }
-    box.appendChild(h);
-    box.appendChild(list);
-  }
+  showCards($("fbEvents"), lines.eventGroups);
   $("fbEventsTitle").hidden = lines.eventGroups.length === 0;
 }
 

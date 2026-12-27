@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - Match page: football match events as easy cards (look only)
+
+- **What:** `match.css`, `match.js`, `match-logic.js`: every goal, penalty and card is a card like the kabaddi ones: icon (or a real yellow / red card
+  shape), title, team, one easy sentence ("#7 Ravi · from a free kick", "#4 of CSE put it in their own goal"), and the score after a goal. The penalty
+  shootout has its own soft box with bigger marks. No change to the engine, scoring, server, database or scorer page.
+- **Why:** the owner: the events were small crowded lines, hard to understand for viewers.
+- **Checked:** `node test.js` passes. Full browser suite in 4 parts at the same time: 162 of 163 pass. The one failure is `doubles.spec.js` (badminton
+  card on the home page): run 6 times each, it fails 2 of 6 with this change AND 2 of 6 on the old code `4c50039`, so it is not from this change; its
+  cause is not known yet. Pictures at 320 to 430 px, light and dark. Not tested on a real phone. Not deployed.
+- **Undo:** `git revert` this commit. After a deploy, open phones can keep the old files for up to 10 minutes.
+
+---
+
 ## 2026-12-27 - Match page: kabaddi big moments as easy cards (look only)
 
 - **What:** `match.html`, `match.css`, `match.js`, `match-logic.js`: each big moment is a card (icon, title, team, one easy sentence such as

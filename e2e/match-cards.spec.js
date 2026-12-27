@@ -1,4 +1,4 @@
-// Kabaddi big moments as cards (2026-12-27): easy words, and they fit every phone.
+// Kabaddi big moments and football match events as cards (2026-12-27): easy words, and they fit every phone.
 // Uses real engine states with long names on the narrowest phones, in light and dark mode.
 // SHOTS=<folder> also saves a picture of each size (to look at by hand).
 const { test, expect } = require("@playwright/test");
@@ -58,4 +58,30 @@ test("kabaddi: long names fit 320 to 430 px phones, light and dark", async ({ pa
   test.setTimeout(60000);
   await openFixturePage(page, "fx-cards");
   await checkFits(page, "kabaddi", kabaddi(LONG));
+});
+
+const fb = (type, data) => ({ type, data });
+const football = (names) => stateFor("football", [
+  fb("period_start", { period: 1 }), fb("goal", { team: "A", kind: "normal", shirt: 9, name: "Param" }),
+  fb("penalty", { team: "A", outcome: "saved", shirt: 3, name: "Archit" }), fb("card", { team: "B", color: "yellow", shirt: 14, name: "Venkatanarasimharaju" }),
+  fb("end_period", { period: 1 }), fb("period_start", { period: 2 }), fb("goal", { team: "B", kind: "own_goal", shirt: 4 }),
+  fb("card", { team: "B", color: "red", shirt: 999, name: "Amit" }), fb("end_period", { period: 2 }),
+  fb("shootout_start", { kicks: 5, first: "B" }), fb("kick", { team: "B", outcome: "scored" }), fb("kick", { team: "A", outcome: "saved" }),
+], { config: { halfMinutes: 15, players: 6, knockout: true }, id: "fx-cards", ...names });
+
+test("football: each goal, penalty and card is a card a new viewer understands", async ({ page }) => {
+  await openFixturePage(page, "fx-cards");
+  await showState(page, football({ teamA: "CSE", teamB: "ECE" }));
+  await expect(page.locator("#fbEvents .ev-half")).toHaveText(["2nd half", "1st half"]);
+  await expect(page.locator("#fbEvents .ev-title")).toHaveText(["RED CARD", "OWN GOAL", "Yellow card", "Penalty saved", "GOAL"]);
+  await expect(page.locator("#fbEvents .ev-text")).toHaveText(["#999 Amit · sent off", "#4 of CSE put it in their own goal",
+    "#14 Venkatanarasimharaju · warning", "#3 Archit · the goalkeeper stopped it", "#9 Param"]);
+  await expect(page.locator("#fbEvents .ev-score"), "a score only on goals").toHaveText(["1 - 1", "1 - 0"]);
+  await expect(page.locator("#fbEvents .ev-icon .fb-card")).toHaveCount(2);
+});
+
+test("football: long names fit 320 to 430 px phones, light and dark", async ({ page }) => {
+  test.setTimeout(60000);
+  await openFixturePage(page, "fx-cards");
+  await checkFits(page, "football", football(LONG));
 });

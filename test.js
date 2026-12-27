@@ -1867,8 +1867,23 @@ const { createQueue } = require("./public/queue");
     { type: "card", data: { team: "B", color: "red", shirt: 4, name: "Amit" } }, ENDH(1)]);
   const l2 = footballLines(f2);
   assert.deepStrictEqual([l2.period, l2.banner, l2.history], ["2nd half", "HALF TIME", "HT 1-0"]);
-  assert.deepStrictEqual(l2.eventGroups, [{ title: "1st half", events: [{ text: "Red card · ECE · #4 Amit", card: "red" },
+  assert.deepStrictEqual(l2.eventGroups.map((g) => ({ title: g.title, events: g.events })), [{ title: "1st half", events: [{ text: "Red card · ECE · #4 Amit", card: "red" },
     { text: "Penalty saved · ECE", card: null }, { text: "GOAL · CSE · #9 · 1-0", card: null }] }]);
+  // the same events as cards in easy words: [kind, strong, title, team, text, side, scoreA, scoreB]
+  const fbCards = (l) => l.eventGroups[0].cards.map((c) => [c.kind, c.strong, c.title, c.team, c.text, c.side, c.scoreA, c.scoreB]);
+  assert.deepStrictEqual(fbCards(l1), [
+    ["goal", true, "OWN GOAL", "CSE", "#4 of ECE put it in their own goal", "A", 2, 1],
+    ["goal", true, "GOAL", "ECE", "#7 · from a free kick", "B", 1, 1],
+    ["goal", true, "GOAL", "CSE", "#9 Rahul", "A", 1, 0]]);
+  assert.deepStrictEqual(fbCards(l2), [
+    ["red_card", false, "RED CARD", "ECE", "#4 Amit · sent off", "B", undefined, undefined],
+    ["penalty_saved", false, "Penalty saved", "ECE", "the goalkeeper stopped it", "B", undefined, undefined],
+    ["goal", true, "GOAL", "CSE", "#9", "A", 1, 0]]);
+  assert.deepStrictEqual(fbCards(footballLines(fbSt([KOF(1), { type: "penalty", data: { team: "A", outcome: "scored", shirt: 5 } },
+    { type: "penalty", data: { team: "B", outcome: "missed", shirt: 3, name: "Archit" } }, { type: "card", data: { team: "A", color: "yellow", shirt: 8 } }]))), [
+    ["yellow_card", false, "Yellow card", "CSE", "#8 · warning", "A", undefined, undefined],
+    ["penalty_missed", false, "Penalty missed", "ECE", "#3 Archit · the shot missed", "B", undefined, undefined],
+    ["goal", true, "PENALTY GOAL", "CSE", "#5", "A", 1, 0]]);
   // full time level in a knockout, extra time, AET history
   const lvl = [KOF(1), GL("A", 9), ENDH(1), KOF(2), GL("B", 3), ENDH(2)];
   assert.deepStrictEqual([footballLines(fbSt(lvl, fbK)).banner, footballLines(fbSt(lvl, fbK)).period],

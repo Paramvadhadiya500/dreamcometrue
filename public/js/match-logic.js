@@ -359,6 +359,30 @@
     return "";
   }
 
+  // One goal / penalty / card of the match as a CARD in easy words (the same shape as kabaddiCard above).
+  // strong = goals and red cards stand out. A card / a saved or missed penalty has no score on it.
+  function footballCard(s, what, d) {
+    var who = fbWho(d), other = teamName(s, d.team === "A" ? "B" : "A");
+    var c = { kind: "goal", strong: true, title: "GOAL", team: teamName(s, d.team), text: who, points: "", side: d.team };
+    if (what === "goal") {
+      if (d.kind === "own_goal") { c.title = "OWN GOAL"; c.text = (who ? who + " of " : "") + other + " put it in their own goal"; }
+      else if (d.kind === "penalty") c.title = "PENALTY GOAL";
+      else if (d.kind === "free_kick") c.text = (who ? who + " · " : "") + "from a free kick";
+      c.scoreA = d.scoreA; c.scoreB = d.scoreB;
+    } else if (what === "penalty") {
+      c.kind = "penalty_" + d.outcome;
+      c.strong = false;
+      c.title = "Penalty " + d.outcome;
+      c.text = (who ? who + " · " : "") + (d.outcome === "saved" ? "the goalkeeper stopped it" : "the shot missed");
+    } else {
+      c.kind = d.color === "red" ? "red_card" : "yellow_card";
+      c.strong = false;
+      c.title = d.color === "red" ? "RED CARD" : "Yellow card";
+      c.text = (who ? who + " · " : "") + (d.color === "red" ? "sent off" : "warning");
+    }
+    return c;
+  }
+
   // Football board: the half now ("1st half"; nothing before kick-off), the score at each break (HT 0-1 · FT 1-1 ·
   // AET 2-1), the banner, the live penalty, every goal / penalty / card under a heading per half (newest half first,
   // newest moment first), and the shootout.
@@ -373,19 +397,21 @@
     var who = function (d) { return fbWho(d) ? " · " + fbWho(d) : ""; };
     (s.goals || []).forEach(function (g) {
       var head = g.kind === "own_goal" ? "OWN GOAL" : g.kind === "penalty" ? "PENALTY GOAL" : g.kind === "free_kick" ? "GOAL (free kick)" : "GOAL";
-      events.push({ seq: g.seq, period: g.period, text: head + " · " + teamName(s, g.team) + who(g) + " · " + g.scoreA + "-" + g.scoreB });
+      events.push({ seq: g.seq, period: g.period, text: head + " · " + teamName(s, g.team) + who(g) + " · " + g.scoreA + "-" + g.scoreB, view: footballCard(s, "goal", g) });
     });
     (s.penalties || []).forEach(function (p) {
-      events.push({ seq: p.seq, period: p.period, text: "Penalty " + p.outcome + " · " + teamName(s, p.team) + who(p) });
+      events.push({ seq: p.seq, period: p.period, text: "Penalty " + p.outcome + " · " + teamName(s, p.team) + who(p), view: footballCard(s, "penalty", p) });
     });
     (s.cards || []).forEach(function (c) {
-      events.push({ seq: c.seq, period: c.period, text: (c.color === "red" ? "Red card" : "Yellow card") + " · " + teamName(s, c.team) + who(c), card: c.color });
+      events.push({ seq: c.seq, period: c.period, text: (c.color === "red" ? "Red card" : "Yellow card") + " · " + teamName(s, c.team) + who(c), card: c.color, view: footballCard(s, "card", c) });
     });
     events.sort(function (x, y) { return y.seq - x.seq; });
     var eventGroups = [];
     for (var p = FB_PERIODS.length; p >= 1; p--) {
       var list = events.filter(function (e) { return e.period === p; });
-      if (list.length) eventGroups.push({ title: FB_PERIODS[p - 1], events: list.map(function (e) { return { text: e.text, card: e.card || null }; }) });
+      if (list.length) eventGroups.push({ title: FB_PERIODS[p - 1],
+        cards: list.map(function (e) { return e.view; }),                                             // the cards on the page
+        events: list.map(function (e) { return { text: e.text, card: e.card || null }; }) });         // short lines, for an older match.js
     }
 
     var shoot = null;
