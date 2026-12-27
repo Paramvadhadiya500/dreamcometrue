@@ -82,7 +82,7 @@ test("football scorer on a 360 px phone: kick-off, goal, penalty, card, remove, 
     await expect(student.locator("#kbPop")).toHaveText("FREE-KICK GOAL! " + B + " #7 Ravi · 0-1");
     await expect(student.locator("#sB")).toHaveText("1");
     await expect(student.locator("#fbEvents .ev-half")).toHaveText(["1st half"]);
-    await expect(student.locator("#fbEvents li")).toHaveText(["GOAL" + B + "#7 Ravi · from a free kickScore0 - 1"]);
+    await expect(student.locator("#fbEvents li")).toHaveText(["Free-kick goal #7 Ravi" + B + "0 - 1"]);
 
     // a second goal for A (shirt 9), to remove later
     await page.locator("#fbGoalA").click();
@@ -111,7 +111,7 @@ test("football scorer on a 360 px phone: kick-off, goal, penalty, card, remove, 
     await page.locator("#fbSave").click();
     await expect(page.locator("#fbForm")).toBeHidden();
     await expect(student.locator("#kbPop")).toHaveText("RED CARD! " + B + " #4");
-    await expect(student.locator("#fbEvents li").first()).toHaveText("RED CARD" + B + "#4 · sent off");
+    await expect(student.locator("#fbEvents li").first()).toHaveText("Red card #4" + B);
     await expect(student.locator("#fbEvents li .fb-card.red")).toHaveCount(1);
 
     // Fix a mistake: remove A's goal (the list comes from the server)
@@ -122,7 +122,7 @@ test("football scorer on a 360 px phone: kick-off, goal, penalty, card, remove, 
     expect(dialogs.at(-1)).toBe("REMOVE: GOAL " + A + " #9 (1st half, 1-1)? Use this only for a wrong entry. You can still press UNDO afterwards.");
     await expect(page.locator("#fbA")).toHaveText("0");
     await expect(student.locator("#sA")).toHaveText("0");
-    await expect(student.locator("#fbEvents li", { hasText: "GOAL" + A }), "the removed goal is gone for the students too").toHaveCount(0);
+    await expect(student.locator("#fbEvents li", { hasText: "Goal #9" + A }), "the removed goal is gone for the students too").toHaveCount(0);
 
     const stored = await pool.query("SELECT type, data FROM events WHERE match_id = $1 ORDER BY seq", [id]);
     expect(stored.rows.map((r) => r.type)).toEqual(["period_start", "goal", "goal", "penalty_start", "penalty", "card", "remove"]);

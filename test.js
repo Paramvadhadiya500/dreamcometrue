@@ -1672,8 +1672,7 @@ const { createQueue } = require("./public/queue");
     raiding: null,
     table: [["Raid", 3, 0], ["Tackle", 1, 0], ["All out", 0, 0], ["Technical", 0, 0]],
     moments: ["SUPER RAID · CSE +3 (3 out) · H1 · 3-0"],
-    momentGroups: [{ title: "1st half", cards: [{ kind: "super_raid", strong: true, title: "SUPER RAID", team: "CSE", text: "3 players out",
-      points: "+3", side: "A", scoreA: 3, scoreB: 0 }] }] });
+    momentGroups: [{ title: "1st half", rows: [{ title: "Super raid", points: "+3", team: "CSE", text: "3 out", side: "A", scoreA: 3, scoreB: 0 }] }] });
   const kbHT = st("kabaddi", [raid("A", 3), H(1)], kbCfg);
   assert.strictEqual(scoreSentence(kbHT), "CSE 3, ECE 0. HALF TIME.");
   assert.deepStrictEqual([kabaddiLines(kbHT).current, kabaddiLines(kbHT).history, kabaddiLines(kbHT).banner], ["Half 2 (15 min)", "1st half 3-0", "HALF TIME"]);
@@ -1710,26 +1709,20 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual(kabaddiLines(st("kabaddi", [], kbCfg)).table, []);
   assert.deepStrictEqual(kabaddiLines({ ...kb1, pointsBy: undefined }).table, []);
 
-  // the moment cards: easy sentences, points, the side that scored, a heading per half (newest half first)
-  const kbCards = (list) => kabaddiLines(st("kabaddi", list, kbCfg)).momentGroups;
-  const short = (c) => [c.title, c.team, c.text, c.points, c.side, c.scoreA, c.scoreB];
-  assert.deepStrictEqual(kabaddiLines(kbBig).momentGroups[0].cards.map(short), [
-    ["ALL OUT", "CSE", "Every ECE player was out", "+2", "A", 10, 0],
-    ["SUPER RAID", "CSE", "5 players out", "+5", "A", 10, 0],
-    ["SUPER RAID", "CSE", "2 players out + 1 bonus point", "+3", "A", 3, 0]]);
-  assert.deepStrictEqual(short(kabaddiLines(kbST).momentGroups[0].cards[0]),
-    ["SUPER TACKLE", "ECE", "3 or fewer defenders stopped the raider", "+2", "B", 4, 2]);
+  // the moment rows: a heading per half (newest half first), points, the side that scored
+  const kbRows = (list) => kabaddiLines(st("kabaddi", list, kbCfg)).momentGroups;
+  const short = (r) => [r.title, r.points, r.team, r.text, r.side, r.scoreA, r.scoreB];
+  assert.deepStrictEqual(kabaddiLines(kbBig).momentGroups[0].rows.map(short), [
+    ["All out", "+2", "CSE", "", "A", 10, 0], ["Super raid", "+5", "CSE", "5 out", "A", 10, 0], ["Super raid", "+3", "CSE", "2 out + bonus", "A", 3, 0]]);
+  assert.deepStrictEqual(short(kabaddiLines(kbST).momentGroups[0].rows[0]), ["Super tackle", "+2", "ECE", "", "B", 4, 2]);
   const kbEmpty4 = ["A", "B", "A", "B"].map((x) => raid(x, 0));
-  assert.deepStrictEqual(short(kbCards([...kbEmpty4, raid("A", 0)])[0].cards[0]),
-    ["DO-OR-DIE OUT", "ECE", "CSE had to score in this raid, but did not", "+1", "B", 0, 1]);
-  assert.deepStrictEqual(short(kbCards([...kbEmpty4, raid("A", 2)])[0].cards[0]),
-    ["DO-OR-DIE SUCCESS", "CSE", "Had to score in this raid, and did", "+2", "A", 2, 0]);
-  const kb2 = kbCards([raid("A", 3), H(1), p("B", 1)]);
-  assert.deepStrictEqual(kb2.map((g) => [g.title, g.cards.length]), [["2nd half", 1], ["1st half", 1]]);
-  assert.deepStrictEqual([kb2[0].cards[0].strong, kb2[0].cards[0].text], [false, "Extra point from the referee"]);
-  assert.strictEqual(kbCards(Array(8).fill(p("A", 1)))[0].cards.length, 6, "at most 6 cards");
+  assert.deepStrictEqual(short(kbRows([...kbEmpty4, raid("A", 0)])[0].rows[0]), ["Do-or-die out", "+1", "ECE", "", "B", 0, 1]);
+  assert.deepStrictEqual(short(kbRows([...kbEmpty4, raid("A", 2)])[0].rows[0]), ["Do-or-die success", "+2", "CSE", "", "A", 2, 0]);
+  const kb2 = kbRows([raid("A", 3), H(1), p("B", 1)]);
+  assert.deepStrictEqual(kb2.map((g) => [g.title, g.rows.map((r) => r.title)]), [["2nd half", ["Technical point"]], ["1st half", ["Super raid"]]]);
+  assert.strictEqual(kbRows(Array(8).fill(p("A", 1)))[0].rows.length, 6, "at most 6 rows");
   assert.deepStrictEqual(kabaddiLines({ ...kb1, highlights: undefined }).momentGroups, [], "an old state without moments");
-  assert.strictEqual(kabaddiLines({ ...kb1, highlights: [{ kind: "super_raid", team: "A", half: 1, scoreA: 9, scoreB: 4 }] }).momentGroups[0].cards[0].points, "",
+  assert.strictEqual(kabaddiLines({ ...kb1, highlights: [{ kind: "super_raid", team: "A", half: 1, scoreA: 9, scoreB: 4 }] }).momentGroups[0].rows[0].points, "",
     "an old saved state without points still shows");
 
   // the big pop-up: only for moments that are NEW since the last state (not on opening, not resent, not after UNDO)
@@ -1869,21 +1862,16 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual([l2.period, l2.banner, l2.history], ["2nd half", "HALF TIME", "HT 1-0"]);
   assert.deepStrictEqual(l2.eventGroups.map((g) => ({ title: g.title, events: g.events })), [{ title: "1st half", events: [{ text: "Red card · ECE · #4 Amit", card: "red" },
     { text: "Penalty saved · ECE", card: null }, { text: "GOAL · CSE · #9 · 1-0", card: null }] }]);
-  // the same events as cards in easy words: [kind, strong, title, team, text, side, scoreA, scoreB]
-  const fbCards = (l) => l.eventGroups[0].cards.map((c) => [c.kind, c.strong, c.title, c.team, c.text, c.side, c.scoreA, c.scoreB]);
-  assert.deepStrictEqual(fbCards(l1), [
-    ["goal", true, "OWN GOAL", "CSE", "#4 of ECE put it in their own goal", "A", 2, 1],
-    ["goal", true, "GOAL", "ECE", "#7 · from a free kick", "B", 1, 1],
-    ["goal", true, "GOAL", "CSE", "#9 Rahul", "A", 1, 0]]);
-  assert.deepStrictEqual(fbCards(l2), [
-    ["red_card", false, "RED CARD", "ECE", "#4 Amit · sent off", "B", undefined, undefined],
-    ["penalty_saved", false, "Penalty saved", "ECE", "the goalkeeper stopped it", "B", undefined, undefined],
-    ["goal", true, "GOAL", "CSE", "#9", "A", 1, 0]]);
-  assert.deepStrictEqual(fbCards(footballLines(fbSt([KOF(1), { type: "penalty", data: { team: "A", outcome: "scored", shirt: 5 } },
-    { type: "penalty", data: { team: "B", outcome: "missed", shirt: 3, name: "Archit" } }, { type: "card", data: { team: "A", color: "yellow", shirt: 8 } }]))), [
-    ["yellow_card", false, "Yellow card", "CSE", "#8 · warning", "A", undefined, undefined],
-    ["penalty_missed", false, "Penalty missed", "ECE", "#3 Archit · the shot missed", "B", undefined, undefined],
-    ["goal", true, "PENALTY GOAL", "CSE", "#5", "A", 1, 0]]);
+  // the same events as plain rows: [title, team, text, side, scoreA, scoreB, card]
+  const fbRows = (l) => l.eventGroups[0].rows.map((r) => [r.title, r.team, r.text, r.side, r.scoreA, r.scoreB, r.card]);
+  const no = undefined;
+  assert.deepStrictEqual(fbRows(l1), [["Own goal", "Goal for CSE", "#4", "A", 2, 1, no], ["Free-kick goal", "ECE", "#7", "B", 1, 1, no],
+    ["Goal", "CSE", "#9 Rahul", "A", 1, 0, no]]);
+  assert.deepStrictEqual(fbRows(l2), [["Red card", "ECE", "#4 Amit", "B", no, no, "red"], ["Penalty saved", "ECE", "", "B", no, no, no],
+    ["Goal", "CSE", "#9", "A", 1, 0, no]]);
+  assert.deepStrictEqual(fbRows(footballLines(fbSt([KOF(1), { type: "penalty", data: { team: "A", outcome: "scored", shirt: 5 } },
+    { type: "penalty", data: { team: "B", outcome: "missed", shirt: 3, name: "Archit" } }, { type: "card", data: { team: "A", color: "yellow", shirt: 8 } }]))),
+    [["Yellow card", "CSE", "#8", "A", no, no, "yellow"], ["Penalty missed", "ECE", "#3 Archit", "B", no, no, no], ["Penalty goal", "CSE", "#5", "A", 1, 0, no]]);
   // full time level in a knockout, extra time, AET history
   const lvl = [KOF(1), GL("A", 9), ENDH(1), KOF(2), GL("B", 3), ENDH(2)];
   assert.deepStrictEqual([footballLines(fbSt(lvl, fbK)).banner, footballLines(fbSt(lvl, fbK)).period],
@@ -1968,6 +1956,9 @@ const { createQueue } = require("./public/queue");
     ["3rd 2 minutes = Red card (disqualified) · ECE #8 · 1st half", "red"], ["2 minutes · ECE #8 · 1st half", "two_min"],
     ["2 minutes · ECE #8 · 1st half", "two_min"], ["Warning = 2 minutes (warning limit) · CSE #5 · 1st half", "two_min"],
     ["Warning · CSE #5 · 1st half", "yellow"]]);
+  assert.deepStrictEqual(handballLines(h3, T0 + 5000).eventGroups.map((g) => [g.title, g.rows.map((r) => [r.title, r.team, r.text, r.card])]), [["1st half", [
+    ["Red card", "ECE", "#8 (3rd 2 minutes)", "red"], ["2 minutes", "ECE", "#8", "two_min"], ["2 minutes", "ECE", "#8", "two_min"],
+    ["2 minutes", "CSE", "#5 (warning limit)", "two_min"], ["Warning", "CSE", "#5", "yellow"]]]], "the same cards as rows");
   // the same player twice: the 2nd waits, the team is one short (not hbTwo)
   hl = handballLines(h3, T0 + 5000);
   assert.deepStrictEqual(hl.short, ["CSE plays short: 6 on court", "ECE plays short: 6 on court"]);

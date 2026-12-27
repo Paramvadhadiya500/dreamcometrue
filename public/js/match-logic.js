@@ -268,41 +268,33 @@
     return { title: teamName(s, r.team) + " RAIDING NOW", badges: badges };
   }
 
-  // One big moment as a CARD, in words a new viewer understands. strong = stands out (all but technical points).
-  //   { kind: "super_raid", strong: true, title: "SUPER RAID", team: "CSE", text: "5 players out + 1 bonus point",
-  //     points: "+6", side: "B", scoreA: 1, scoreB: 7 }      side = the team that got the points (its number is bold)
-  function kabaddiCard(s, h) {
-    var other = teamName(s, h.team === "A" ? "B" : "A");
-    var text = "";
-    if (h.kind === "super_raid") {
-      var how = [];
-      if (h.out > 0) how.push(h.out + (h.out === 1 ? " player out" : " players out"));
-      if (h.bonus) how.push("1 bonus point");
-      text = how.join(" + ") || "3 or more points in one raid";
-    } else if (h.kind === "super_tackle") text = "3 or fewer defenders stopped the raider";
-    else if (h.kind === "all_out") text = "Every " + other + " player was out";
-    else if (h.kind === "technical") text = "Extra point from the referee";
-    else if (h.kind === "do_or_die") text = "Had to score in this raid, and did";
-    else if (h.kind === "do_or_die_out") text = other + " had to score in this raid, but did not";
-    return { kind: h.kind, strong: h.kind !== "technical", title: KB_MOMENTS[h.kind] || h.kind, team: teamName(s, h.team), text: text,
-      points: typeof h.points === "number" ? "+" + h.points : "", side: h.team, scoreA: h.scoreA, scoreB: h.scoreB };
+  // One big moment as a plain row: { title: "Super raid", points: "+6", team: "CSE", text: "5 out + bonus", side: "B",
+  // scoreA: 1, scoreB: 7 }. side = the team that got the points (its number is bold on the page).
+  var KB_ROWS = { super_raid: "Super raid", super_tackle: "Super tackle", all_out: "All out", technical: "Technical point",
+    do_or_die: "Do-or-die success", do_or_die_out: "Do-or-die out" };
+  function kabaddiRow(s, h) {
+    var how = [];
+    if (h.kind === "super_raid" && h.out > 0) how.push(h.out + " out");
+    if (h.kind === "super_raid" && h.bonus) how.push("bonus");
+    return { title: KB_ROWS[h.kind] || h.kind, points: typeof h.points === "number" ? "+" + h.points : "", team: teamName(s, h.team),
+      text: how.join(" + "), side: h.team, scoreA: h.scoreA, scoreB: h.scoreB };
   }
 
-  // the cards under a heading per half: [{ title: "2nd half", cards }, { title: "1st half", cards }], newest first
+  // the rows under a heading per half: [{ title: "2nd half", rows }, { title: "1st half", rows }], newest first
   function kabaddiGroups(s, list) {
     var groups = [];
     list.forEach(function (h) {
       var title = h.half === 1 ? "1st half" : "2nd half";
       var last = groups[groups.length - 1];
-      if (!last || last.title !== title) { last = { title: title, cards: [] }; groups.push(last); }
-      last.cards.push(kabaddiCard(s, h));
+      if (!last || last.title !== title) { last = { title: title, rows: [] }; groups.push(last); }
+      last.rows.push(kabaddiRow(s, h));
     });
     return groups;
   }
 
   // Kabaddi board: the half now ("Half 1 (15 min)", null when finished or at the tie-break), finished halves
   // ("1st half 12-9"), the banner, players on court (number + dots), the danger line, points by type,
-  // the big moments (newest first, at most 6): momentGroups = the cards on the page; moments = the same as short lines
+  // the big moments (newest first, at most 6): momentGroups = the rows on the page; moments = the same as short lines
   // (a phone that still has the older match.js for 10 minutes after a deploy uses them).
   function kabaddiLines(s) {
     var max = s.players || 7;
@@ -359,28 +351,21 @@
     return "";
   }
 
-  // One goal / penalty / card of the match as a CARD in easy words (the same shape as kabaddiCard above).
-  // strong = goals and red cards stand out. A card / a saved or missed penalty has no score on it.
-  function footballCard(s, what, d) {
-    var who = fbWho(d), other = teamName(s, d.team === "A" ? "B" : "A");
-    var c = { kind: "goal", strong: true, title: "GOAL", team: teamName(s, d.team), text: who, points: "", side: d.team };
-    if (what === "goal") {
-      if (d.kind === "own_goal") { c.title = "OWN GOAL"; c.text = (who ? who + " of " : "") + other + " put it in their own goal"; }
-      else if (d.kind === "penalty") c.title = "PENALTY GOAL";
-      else if (d.kind === "free_kick") c.text = (who ? who + " · " : "") + "from a free kick";
-      c.scoreA = d.scoreA; c.scoreB = d.scoreB;
-    } else if (what === "penalty") {
-      c.kind = "penalty_" + d.outcome;
-      c.strong = false;
-      c.title = "Penalty " + d.outcome;
-      c.text = (who ? who + " · " : "") + (d.outcome === "saved" ? "the goalkeeper stopped it" : "the shot missed");
-    } else {
-      c.kind = d.color === "red" ? "red_card" : "yellow_card";
-      c.strong = false;
-      c.title = d.color === "red" ? "RED CARD" : "Yellow card";
-      c.text = (who ? who + " · " : "") + (d.color === "red" ? "sent off" : "warning");
+  // One goal / penalty / card as a plain row (the same shape as kabaddiRow above; card = its colour).
+  // Only a goal has the score after it.
+  function footballRow(s, what, d) {
+    var r = { title: "Goal", points: "", team: teamName(s, d.team), text: fbWho(d), side: d.team };
+    if (what === "penalty") r.title = "Penalty " + d.outcome;
+    else if (what === "card") { r.title = d.color === "red" ? "Red card" : "Yellow card"; r.card = d.color; }
+    else {
+      if (d.kind === "own_goal") {
+        r.title = "Own goal";
+        r.team = "Goal for " + r.team;               // the player is from the OTHER team: say who got the goal
+      } else if (d.kind === "penalty") r.title = "Penalty goal";
+      else if (d.kind === "free_kick") r.title = "Free-kick goal";
+      r.scoreA = d.scoreA; r.scoreB = d.scoreB;
     }
-    return c;
+    return r;
   }
 
   // Football board: the half now ("1st half"; nothing before kick-off), the score at each break (HT 0-1 · FT 1-1 ·
@@ -397,20 +382,20 @@
     var who = function (d) { return fbWho(d) ? " · " + fbWho(d) : ""; };
     (s.goals || []).forEach(function (g) {
       var head = g.kind === "own_goal" ? "OWN GOAL" : g.kind === "penalty" ? "PENALTY GOAL" : g.kind === "free_kick" ? "GOAL (free kick)" : "GOAL";
-      events.push({ seq: g.seq, period: g.period, text: head + " · " + teamName(s, g.team) + who(g) + " · " + g.scoreA + "-" + g.scoreB, view: footballCard(s, "goal", g) });
+      events.push({ seq: g.seq, period: g.period, text: head + " · " + teamName(s, g.team) + who(g) + " · " + g.scoreA + "-" + g.scoreB, view: footballRow(s, "goal", g) });
     });
     (s.penalties || []).forEach(function (p) {
-      events.push({ seq: p.seq, period: p.period, text: "Penalty " + p.outcome + " · " + teamName(s, p.team) + who(p), view: footballCard(s, "penalty", p) });
+      events.push({ seq: p.seq, period: p.period, text: "Penalty " + p.outcome + " · " + teamName(s, p.team) + who(p), view: footballRow(s, "penalty", p) });
     });
     (s.cards || []).forEach(function (c) {
-      events.push({ seq: c.seq, period: c.period, text: (c.color === "red" ? "Red card" : "Yellow card") + " · " + teamName(s, c.team) + who(c), card: c.color, view: footballCard(s, "card", c) });
+      events.push({ seq: c.seq, period: c.period, text: (c.color === "red" ? "Red card" : "Yellow card") + " · " + teamName(s, c.team) + who(c), card: c.color, view: footballRow(s, "card", c) });
     });
     events.sort(function (x, y) { return y.seq - x.seq; });
     var eventGroups = [];
     for (var p = FB_PERIODS.length; p >= 1; p--) {
       var list = events.filter(function (e) { return e.period === p; });
       if (list.length) eventGroups.push({ title: FB_PERIODS[p - 1],
-        cards: list.map(function (e) { return e.view; }),                                             // the cards on the page
+        rows: list.map(function (e) { return e.view; }),                                              // the rows on the page
         events: list.map(function (e) { return { text: e.text, card: e.card || null }; }) });         // short lines, for an older match.js
     }
 
@@ -558,8 +543,17 @@
         : c.auto === "third_suspension" ? "3rd 2 minutes = Red card (disqualified)" : KIND[c.kind] || c.kind;
       return { text: label + " · " + teamName(s, c.team) + " " + hbWho(c) + " · " + HB_PERIODS[c.period - 1], card: c.kind };
     });
+    // the same cards as plain rows under a heading per half (the page); events = short lines, for an older match.js
+    var ROW = { yellow: "Warning", two_min: "2 minutes", red: "Red card" };
+    var eventGroups = [];
+    (s.cards || []).slice().sort(function (x, y) { return y.seq - x.seq; }).slice(0, 20).forEach(function (c) {
+      var title = HB_PERIODS[c.period - 1], last = eventGroups[eventGroups.length - 1];
+      if (!last || last.title !== title) { last = { title: title, rows: [] }; eventGroups.push(last); }
+      var why = c.auto === "warning_limit" ? " (warning limit)" : c.auto === "third_suspension" ? " (3rd 2 minutes)" : "";
+      last.rows.push({ title: ROW[c.kind] || c.kind, points: "", team: teamName(s, c.team), text: hbWho(c) + why, side: c.team, card: c.kind });
+    });
     return {
-      period: period, banner: handballBanner(s), history: history, suspensions: suspensions, short: short, events: events,
+      period: period, banner: handballBanner(s), history: history, suspensions: suspensions, short: short, events: events, eventGroups: eventGroups,
       ticking: !finished && !!s.clockRunning && suspensions.length > 0,
     };
   }

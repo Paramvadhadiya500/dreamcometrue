@@ -9,6 +9,24 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - Match page: simple plain rows for kabaddi, football and handball, shirt numbers in a small shirt (look only)
+
+- **What:** `match.html`, `match.css`, `match.js`, `match-logic.js`. The cards of the two entries below are replaced by plain rows with a thin line between them.
+  - Kabaddi: "Points by type" first, then "Big moments" ("Super raid +6", team, "5 out + bonus", score after it). Players on court = one number per team, no circles.
+  - Football: "Goal (shirt 9) Param", the team under it, the score on the right. Own goal says "Goal for ECE". Shootout: a tick or cross per kick and the goals
+    as a number, no circles; "PENALTY SHOOTOUT" is not written twice.
+  - Handball: the cards in the same rows.
+  - A shirt number is drawn inside a small shirt, no "#" on the screen (rows, the big pop-up, the 2-minute countdown). The scorer page still shows "#".
+  - Fix (older bug): on a phone with "reduce motion", long team names could lie over the big score, on every sport with names beside the score. `base.css` gives every
+    element a 0.01 ms transition there, so `fitNames()` measured the old size. No transition on that row now.
+  - No change to the engines, scoring, server, database or scorer page.
+- **Why:** the owner found the cards childish and wants it simple; circles and "#" were not clear for viewers.
+- **Checked:** `node test.js`; full browser suite 165 of 165 (in 4 parts at the same time); pictures at 320 to 430 px, light and dark, long names, shirt 999.
+  Not tested on a real phone. Not deployed.
+- **Undo:** `git revert` this commit (the cards come back; revert the two commits below too for the old text lines).
+
+---
+
 ## 2026-12-27 - Match page: football match events as easy cards (look only)
 
 - **What:** `match.css`, `match.js`, `match-logic.js`: every goal, penalty and card is a card like the kabaddi ones: icon (or a real yellow / red card

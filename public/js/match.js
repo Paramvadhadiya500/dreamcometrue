@@ -311,7 +311,7 @@ let lastKabaddi = null;                  // the state shown before, to find mome
 let popTimer = null;
 function showPop(text) {
   const e = $("kbPop");
-  e.textContent = text;
+  setShirtText(e, text);
   e.hidden = false;
   e.classList.remove("kb-pop-in");
   void e.offsetWidth;                    // play the animation again for the next moment
@@ -320,63 +320,55 @@ function showPop(text) {
   popTimer = setTimeout(() => { e.hidden = true; }, 6000);
 }
 
-// "●●●○○○○" -> 7 round marks drawn by CSS (the two text symbols have different sizes in many phone fonts)
-function showDots(box, text) {
-  box.textContent = "";
-  for (const ch of text) {
-    const d = document.createElement("span");
-    d.className = "kb-dot" + (ch === "●" ? " on" : "");
-    box.appendChild(d);
-  }
+// Writes a text where "#9" is a shirt number: the number is drawn inside a small shirt, so it is clear what is the number
+// and what is the name (user 2026-12-27). The "#" stays for screen readers ("number 9"). Text only: never HTML from a typed name.
+const SHIRT_SVG = '<svg viewBox="0 0 38 28" aria-hidden="true"><path d="M13 2L3 6.5l3.5 7L9 12.4V26h20V12.4l2.5 1.1 3.5-7L25 2c-2 3.5-10 3.5-12 0z"/></svg>';
+function setShirtText(e, text) {
+  e.textContent = "";
+  text.split(/#(\d{1,3})(?!\d)/).forEach((part, i) => {
+    if (i % 2 === 0) { e.append(part); return; }      // the text between the numbers
+    const shirt = document.createElement("span");
+    shirt.className = "jersey" + (part.length > 2 ? " long" : "");
+    shirt.innerHTML = SHIRT_SVG + '<span class="sr-only">#</span>';
+    const n = document.createElement("span");
+    n.className = "jersey-no";
+    n.textContent = part;
+    shirt.appendChild(n);
+    e.appendChild(shirt);
+  });
 }
 
-// The icon of each card (24 x 24 line drawings, fixed text of ours: safe as HTML). No icon known = a plain dot.
-const CARD_ICONS = {
-  super_raid: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>',                                              // lightning
-  super_tackle: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.5 12l2.5 2.5 4.5-4.8"/>',   // shield
-  all_out: '<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',                // X in a circle
-  technical: '<path d="M12 5v14M5 12h14"/>',                                                             // plus
-  do_or_die: '<circle cx="12" cy="13" r="8"/><path d="M12 8.5V13l3 2M9.5 2.5h5"/>',                  // stopwatch
-  do_or_die_out: '<circle cx="12" cy="13" r="8"/><path d="M12 8.5V13l3 2M9.5 2.5h5"/>',
-  goal: '<circle cx="12" cy="12" r="9"/><path d="M12 8l3.8 2.8-1.5 4.4h-4.6l-1.5-4.4zM12 8V3.2M15.8 10.8l4.6-1.5M14.3 15.2l2.8 3.9M9.7 15.2l-2.8 3.9M8.2 10.8L3.6 9.3"/>',   // ball
-  penalty_saved: '<path d="M7 21v-4.5L4.5 12a1.5 1.5 0 0 1 2.6-1.5L8.5 12V5.5a1.4 1.4 0 0 1 2.8 0V10 4.3a1.4 1.4 0 0 1 2.8 0V10 5.3a1.4 1.4 0 0 1 2.8 0V15c0 2.5-1 4-1.9 6z"/>',   // goalkeeper's hand
-  penalty_missed: '<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',        // X in a circle
-};
-
-// Big moments (kabaddi) and match events (football) as cards, a heading per half: icon | title, team, one easy sentence | points, score after it.
-// groups = [{ title, cards: [{ kind, strong, title, team, text, points, side, scoreA, scoreB }] }]
-function showCards(box, groups) {
+// Kabaddi big moments, football match events, handball cards: plain rows under a heading per half.
+// Left: "Super raid +6" and under it "CSE  5 out + bonus". Right: the score after it, the team that scored in bold.
+// groups = [{ title, rows: [{ title, points, team, text, side, scoreA, scoreB, card }] }]
+// playerOnTop (football): the player is beside the title ("Goal (9) Param") and only the team is under it: always two short lines.
+function showRows(box, groups, playerOnTop) {
   box.textContent = "";
   const add = (parent, tag, cls, text) => {
     const e = document.createElement(tag);
-    e.className = cls;
+    if (cls) e.className = cls;
     if (text !== undefined) e.textContent = text;     // text only: typed names can never become HTML
     parent.appendChild(e);
     return e;
   };
-  for (const g of groups) {
+  for (const g of groups || []) {
     add(box, "h3", "ev-half", g.title);
     const list = add(box, "ol", "ev-list");
-    for (const c of g.cards) {
-      const li = add(list, "li", "ev" + (c.strong ? " strong" : ""));
-      const icon = add(li, "span", "ev-icon");
-      icon.setAttribute("aria-hidden", "true");
-      if (c.kind === "red_card" || c.kind === "yellow_card") {
-        icon.className = "ev-icon plain";             // a real card shape in its colour, no circle
-        add(icon, "span", "fb-card " + (c.kind === "red_card" ? "red" : "yellow"));
-      } else icon.innerHTML = '<svg viewBox="0 0 24 24">' + (CARD_ICONS[c.kind] || '<circle cx="12" cy="12" r="4"/>') + "</svg>";
+    for (const r of g.rows) {
+      const li = add(list, "li", "ev");
       const main = add(li, "div", "ev-main");
-      add(main, "p", "ev-title", c.title);
-      add(main, "p", "ev-team", c.team);
-      if (c.text) add(main, "p", "ev-text", c.text);
-      if (typeof c.scoreA !== "number") continue;     // no score on this card
-      const side = add(li, "div", "ev-side");
-      if (c.points) add(side, "p", "ev-points", c.points);
-      add(side, "p", "ev-label", "Score");
-      const score = add(side, "p", "ev-score");
-      add(score, "span", c.side === "A" ? "got" : "", c.scoreA);
+      const title = add(main, "p", "ev-title");
+      if (r.card) add(title, "span", "fb-card " + r.card).setAttribute("aria-hidden", "true");
+      title.append(r.title + (r.points ? " " + r.points : ""));
+      if (playerOnTop && r.text) { title.append(" "); setShirtText(add(title, "span", "ev-player"), r.text); }
+      const text = add(main, "p", "ev-text");
+      add(text, "span", "", r.team);
+      if (!playerOnTop && r.text) { text.append(" "); setShirtText(add(text, "span", "ev-detail"), r.text); }   // goes to the next line as a whole when both do not fit
+      if (typeof r.scoreA !== "number") continue;     // a card or a saved penalty: no score
+      const score = add(li, "p", "ev-score");
+      add(score, "span", r.side === "A" ? "got" : "", r.scoreA);
       score.append(" - ");
-      add(score, "span", c.side === "B" ? "got" : "", c.scoreB);
+      add(score, "span", r.side === "B" ? "got" : "", r.scoreB);
     }
   }
 }
@@ -400,12 +392,8 @@ function showKabaddi(s) {
   $("kbBanner").hidden = !lines.banner;
   $("kbCourtA").textContent = lines.courtA;
   $("kbCourtB").textContent = lines.courtB;
-  showDots($("kbDotsA"), lines.dotsA);
-  showDots($("kbDotsB"), lines.dotsB);
-  $("kbCourtNameA").textContent = teamName(s, "A");
-  $("kbCourtNameB").textContent = teamName(s, "B");
   const groups = lines.momentGroups || [];
-  showCards($("kbMoments"), groups);
+  showRows($("kbMoments"), groups);
   $("kbMomentsTitle").hidden = groups.length === 0;
 
   const raiding = lines.raiding;
@@ -455,7 +443,7 @@ function fillList(box, items) {
   box.textContent = "";
   for (const t of items) {
     const li = document.createElement("li");
-    li.textContent = t;                  // text only: names typed by the scorer can never become HTML
+    setShirtText(li, t);                 // text only: names typed by the scorer can never become HTML
     box.appendChild(li);
   }
 }
@@ -474,7 +462,7 @@ function showFootball(s) {
   $("fbPeriod").textContent = lines.period || "";
   $("fbPeriod").hidden = !lines.period;
   $("fbBanner").textContent = lines.banner;
-  $("fbBanner").hidden = !lines.banner;
+  $("fbBanner").hidden = !lines.banner || !!lines.shootout;     // the shootout has its own heading: not the same words twice
   $("fbPenaltyTitle").textContent = lines.penalty;
   $("fbPenalty").hidden = !lines.penalty;
 
@@ -495,18 +483,24 @@ function showFootball(s) {
       marks.className = "fb-marks";
       marks.setAttribute("role", "img");
       marks.setAttribute("aria-label", r.label);
+      // one mark per kick already taken: a tick or a cross (no circles, user 2026-12-27), then the goals as a number
       for (const m of r.marks) {
+        if (m === "todo") continue;
         const d = document.createElement("span");
-        d.className = "fb-mark " + (m === "scored" ? "scored" : m === "todo" ? "todo" : "missed");
+        d.className = "fb-mark " + (m === "scored" ? "scored" : "missed");
+        d.textContent = m === "scored" ? "✓" : "✗";
         marks.appendChild(d);
       }
-      row.appendChild(name);
-      row.appendChild(marks);
+      const goals = document.createElement("b");
+      goals.className = "fb-shoot-goals";
+      goals.setAttribute("aria-hidden", "true");      // the marks' label already says it
+      goals.textContent = r.marks.filter((m) => m === "scored").length;
+      row.append(name, marks, goals);
       rows.appendChild(row);
     }
   }
 
-  showCards($("fbEvents"), lines.eventGroups);
+  showRows($("fbEvents"), lines.eventGroups, true);
   $("fbEventsTitle").hidden = lines.eventGroups.length === 0;
 }
 
@@ -544,17 +538,7 @@ function showHandball(s) {
   $("hbPeriod").hidden = !lines.period;
   $("hbBanner").textContent = lines.banner;
   $("hbBanner").hidden = !lines.banner;
-  const list = $("hbEvents");
-  list.textContent = "";
-  for (const e of lines.events) {
-    const li = document.createElement("li");
-    const c = document.createElement("span");
-    c.className = "fb-card " + e.card;
-    c.setAttribute("aria-hidden", "true");
-    li.appendChild(c);
-    li.appendChild(document.createTextNode(e.text));
-    list.appendChild(li);
-  }
+  showRows($("hbEvents"), lines.eventGroups);
   $("hbEventsTitle").hidden = lines.events.length === 0;
   // tick every second while a suspension runs down; stop when nothing does
   clearInterval(hbTimer);

@@ -108,7 +108,8 @@ test("handball: admin creates it; scorer on a 360 px phone: goals, warning limit
     await expect(page.locator("#hbSummary")).toHaveText("Will send: Warning " + B + " #5 Riya");
     await page.locator("#hbSave").click();
     await expect(page.locator("#hbWarn")).toHaveText("Warnings: " + A + " 0 of 3 · " + B + " 1 of 3");
-    await expect(student.locator("#hbEvents li")).toHaveText(["Warning · " + B + " #5 Riya · 1st half"]);
+    await expect(student.locator("#hbEvents li")).toHaveText(["Warning" + B + " #5 Riya"]);
+    await expect(student.locator("#hbEvents .ev-half")).toHaveText(["1st half"]);
 
     // a 2nd warning for the same player: the form says it counts as 2 MIN, the students see the countdown
     await page.locator("#hbCardB").click();

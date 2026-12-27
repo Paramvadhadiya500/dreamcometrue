@@ -67,20 +67,22 @@
   <!-- kabaddi: a break banner, the players on court of each team, the big moments (not every raid) -->
   <div id="kabaddi" hidden>
     <p id="kbBanner" class="kb-banner" hidden></p>
+    <!-- same order as the score above: team A left, team B right. kbDotsA/B are not used any more (user: no circles), but a phone
+         with the older match.js (10 minutes after a deploy) still looks for them -->
     <div class="kb-court">
-      <h2 class="kb-title">Players on court</h2>
-      <div class="kb-side"><span id="kbCourtNameA" class="kb-court-name"></span><b id="kbCourtA"></b><span id="kbDotsA" class="kb-dots" aria-hidden="true"></span></div>
-      <div class="kb-side"><span id="kbCourtNameB" class="kb-court-name"></span><b id="kbCourtB"></b><span id="kbDotsB" class="kb-dots" aria-hidden="true"></span></div>
+      <div class="kb-side"><b id="kbCourtA"></b><span id="kbDotsA" hidden></span></div>
+      <span class="kb-label">Players on court</span>
+      <div class="kb-side"><b id="kbCourtB"></b><span id="kbDotsB" hidden></span></div>
     </div>
     <div id="kbDanger" class="kb-danger"></div>
-    <!-- one card per big moment, a heading per half (match.js showCards) -->
-    <h2 id="kbMomentsTitle" class="kb-title" hidden>Big moments</h2>
-    <div id="kbMoments"></div>
     <table id="kbTable" class="kb-table" hidden>
       <caption>Points by type</caption>
       <thead><tr><th scope="col">Type</th><th scope="col" id="kbTableA"></th><th scope="col" id="kbTableB"></th></tr></thead>
       <tbody id="kbTableBody"></tbody>
     </table>
+    <!-- one plain row per big moment, a heading per half (match.js showRows) -->
+    <h2 id="kbMomentsTitle" class="kb-title" hidden>Big moments</h2>
+    <div id="kbMoments"></div>
   </div>
 
   <!-- football: the half, a banner, the shootout, every goal / penalty / card under a heading per half -->
@@ -89,7 +91,7 @@
     <p id="fbBanner" class="kb-banner" hidden></p>
     <div id="fbShootout" class="fb-shootout" hidden>
       <h2 class="kb-title">Penalty shootout</h2>
-      <p id="fbShootScore" class="fb-shoot-score"></p>
+      <p id="fbShootScore" class="sr-only"></p>
       <div id="fbShootRows"></div>
       <p id="fbShootNote" class="small"></p>
     </div>
@@ -104,7 +106,7 @@
     <div id="hbShort" class="kb-danger"></div>
     <ul id="hbSusp" class="hb-susp" aria-label="Suspensions now"></ul>
     <h2 id="hbEventsTitle" class="kb-title" hidden>Cards</h2>
-    <ol id="hbEvents" class="kb-moments"></ol>
+    <div id="hbEvents"></div>
   </div>
 
   <!-- frisbee: the half and target, a banner (HALF TIME / TIME UP), the timeout countdown.
