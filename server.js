@@ -88,6 +88,10 @@ app.use(express.static(path.join(__dirname, "public"), {
     if (STUDENT_FILES.has(filePath)) res.set("Cache-Control", "public, max-age=600");
   },
 }));
+// The live connection library for the match page. Socket.IO also serves it (/socket.io/socket.io.min.js), but phones must
+// ask for that one again on every page. Same file, same version as the server.
+const SOCKET_IO_CLIENT = path.join(path.dirname(require.resolve("socket.io/package.json")), "client-dist", "socket.io.min.js");
+app.get("/js/socket.io.min.js", (req, res) => res.sendFile(SOCKET_IO_CLIENT, { maxAge: "10m" }));
 const httpServer = createServer(app);
 const io = new Server(httpServer, { maxHttpBufferSize: 10000 });   // no message from a phone needs more than 10 KB
 

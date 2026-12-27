@@ -9,6 +9,36 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - Match page: live connection directly with WebSocket, and its library is kept 10 minutes
+
+- **What:** `public/js/match.js` opens the live connection with WebSocket directly (before: web requests first, then a switch). After a failed try the
+  next try starts the other way, so a network that blocks WebSocket still gets the score (if it blocks without an answer: after about 20 s).
+  `match.html` loads the library from the new address `/js/socket.io.min.js` (`server.js`, same file, kept 10 minutes by phones).
+  `loadtest-event.js` connects the same way. The scorer page is not changed. No migration.
+- **Why:** 8,000 and 10,000 students: the CPU is full when thousands open the final together. Measured on the laptop: ~3.3 ms app CPU per phone before,
+  ~0.9 ms with WebSocket directly.
+- **Checked:** the owner saw WebSocket working (101) on mobile data and on the college Wi-Fi. `node test.js` and `node test-integration.js` pass. Browser tests
+  158 of 159, with 3 new ones (`e2e/match-websocket.spec.js`); `home-tabs.spec.js:15` failed because the tests were split over empty databases (it needs
+  a match made by an earlier test; it also fails alone on an empty database, and passes 5 of 5 on a filled one). Load tool: leader + `--join` pass on the laptop.
+  Tested and NOT used: the library's own `tryAllTransports`: it never connects when WebSocket is blocked without an answer.
+  NOT checked: the server, real phones, and if this is enough for the rush.
+- **Undo:** `git revert <this commit>`, build, `up -d`.
+
+---
+
+## 2026-12-27 - 8,000 student load test: calm part good, the rush to the final still fills the CPU (by hand)
+
+- **What:** by hand, by the owner: `loadtest-event.js` with 2,600 + 2,700 + 2,700 students, 22 live matches (code `cb3ebf7`). No change on the server.
+- **Why:** 10,000 failed at the final on 2026-12-26; check if 8,000 fits.
+- **Checked (owner's output, read by Claude):** all 8,000 on the site, before the final: CPU ~48-54%. The final began about 05:17 UTC: 53% to 99% in
+  about 15 s, then full until 05:23:12. Load 3 was stopped at about 05:21; the CPU was normal again (59%, then 44%) at 05:23:20 with about 5,300 students.
+  Not known: if it would recover by itself with all 8,000. Highest: Caddy 192%, app 94% (100% = one core). Memory fine (4.3 GB or more free), swap 0.
+  Pages p95 5-6 s, some 502 answers, drops ~4-8%, scores p95 3.7 s (slowest 12 s). 0 of 2,596 taps refused (45 had no answer and were sent again).
+  219 test matches deleted, 0 left. Result: FAIL.
+- **Undo:** nothing to undo.
+
+---
+
 ## 2026-12-26 - DEPLOYED cb3ebf7 and third 10,000 load test: database errors gone, the final rush still fills the CPU (by hand)
 
 - **What:** by hand, by the owner: deployed `cb3ebf7`, then `loadtest-event.js` again: 3,000 at 17:54 UTC, +3,500 at 18:02, +3,500 at 18:07.

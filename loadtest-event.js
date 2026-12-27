@@ -162,7 +162,7 @@ function nextTap(sport, s, count) {
 // ================================================================ WORKER: the fake students (and the scorers)
 const SHARED_FILES = ["/css/base.css", "/js/theme.js", "/js/home-logic.js", "/js/analytics.js"];
 const HOME_FILES = [...SHARED_FILES, "/css/home.css", "/js/home.js"];
-const MATCH_FILES = [...SHARED_FILES, "/css/match.css", "/socket.io/socket.io.min.js", "/js/match-logic.js", "/js/match.js"];
+const MATCH_FILES = [...SHARED_FILES, "/css/match.css", "/js/socket.io.min.js", "/js/match-logic.js", "/js/match.js"];
 
 const COUNTERS = ["reqs", "errs", "updates", "drops", "blips", "connectErrors", "connects", "arrivals", "leaves", "missed", "expected",
   "taps", "rejected", "tapErrors", "finals", "matchesOpened", "finishedSeen"];
@@ -184,6 +184,8 @@ function runWorker() {
   // new HTTPS connection for every polling request: 5 instead of 2, much more work for Caddy than real phones).
   // 2 and not 1: a polling GET waits open while a POST must be sent.
   const studentAgentOpts = { ...agentOpts, maxSockets: 2 };
+  // The WebSocket always gets its own new HTTPS connection, like in a browser (it cannot use the page's connection).
+  const wsAgentOpts = { keepAlive: false, rejectUnauthorized: !cfg.insecure };
   const { io } = require("socket.io-client");
 
   const S = freshStats();
@@ -364,7 +366,7 @@ function runWorker() {
   }
 
   function connect(u) {
-    const socket = io(cfg.url, { forceNew: true, reconnectionDelay: 1000, reconnectionDelayMax: 5000, transports: ["polling", "websocket"], agent: u.agent, rejectUnauthorized: !cfg.insecure });
+    const socket = io(cfg.url, { forceNew: true, reconnectionDelay: 1000, reconnectionDelayMax: 5000, transports: ["websocket", "polling"], agent: u.agent, transportOptions: { websocket: { agent: u.wsAgent } }, rejectUnauthorized: !cfg.insecure });
     u.socket = socket;
     u.joinAt = Infinity;
     const mine = () => u.socket === socket;
@@ -394,7 +396,10 @@ function runWorker() {
       if (u.blip) { u.blip = false; return; }
       if (!stopping) S.drops++;
     });
-    socket.on("connect_error", () => { if (mine() && !stopping) S.connectErrors++; });
+    socket.on("connect_error", () => {
+      if (mine() && !stopping) S.connectErrors++;
+      socket.io.opts.transports = socket.io.opts.transports.slice().reverse();   // the same as public/js/match.js
+    });
   }
 
   function leave(u) {
@@ -402,12 +407,13 @@ function runWorker() {
     newPage(u, "gone");
     u.left = true;
     u.agent.destroy();
+    u.wsAgent.destroy();
     users.delete(u);
     S.leaves++;
   }
   function arrive(probe) {
     if (stopping) return;
-    const u = { probe, left: false, visit: 0, timers: new Set(), agent: new lib.Agent(studentAgentOpts), tags: {}, socket: null, matchId: null, where: "home", tab: "live", sport: null };
+    const u = { probe, left: false, visit: 0, timers: new Set(), agent: new lib.Agent(studentAgentOpts), wsAgent: new lib.Agent(wsAgentOpts), tags: {}, socket: null, matchId: null, where: "home", tab: "live", sport: null };
     users.add(u);
     S.arrivals++;
     if (probe) return openMatch(u, probe.id);

@@ -2,7 +2,8 @@ const $ = (id) => document.getElementById(id);
 const matchId = new URLSearchParams(location.search).get("id");
 if (!matchId) location.replace("/");
 
-const socket = io();
+// WebSocket first: much less work for the server than starting with "polling" when thousands open one match together.
+const socket = io({ transports: ["websocket", "polling"] });
 let latest = 0;                          // newest version seen for this match
 
 const teamName = (s, t) => (t === "A" ? s.teamA : s.teamB) || "Team " + t;
@@ -28,7 +29,11 @@ socket.on("connect", () => {
 socket.on("disconnect", () => { problem = true; showConn(); });
 // The server cannot be reached. This also happens when the page OPENS while the server is down:
 // without this the page said "Loading..." forever. Socket.IO keeps trying again by itself.
-socket.on("connect_error", () => { problem = true; showConn(); });
+// Some networks block WebSocket: after a failed try, the next try starts the other way.
+socket.on("connect_error", () => {
+  problem = true; showConn();
+  socket.io.opts.transports = socket.io.opts.transports.slice().reverse();
+});
 
 // Reconnect at once when it can work again, instead of waiting for Socket.IO's next try (up to ~5 s), and
 // also when Socket.IO gave up on its own (a connection closed while the phone slept). connect() does

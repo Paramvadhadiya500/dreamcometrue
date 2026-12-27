@@ -190,7 +190,7 @@ test("1b. browser cache: student CSS/JS 10 minutes; pages, scorer and admin file
     const html = require("fs").readFileSync(require("path").join(__dirname, "public", page), "utf8");
     for (const m of html.matchAll(/(?:src|href)="(\/(?:css|js)\/[^"]+)"/g)) files.add(m[1]);
   }
-  assert.strictEqual(files.size, 9, [...files].join(" "));
+  assert.strictEqual(files.size, 10, [...files].join(" "));
   for (const f of files) {
     const [status, cache, etag] = await cacheOf(f);
     assert.deepStrictEqual([status, cache], [200, "public, max-age=600"], f);
