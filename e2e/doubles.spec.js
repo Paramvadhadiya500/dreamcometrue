@@ -3,7 +3,7 @@
 //  - the student match page says "· Doubles ·" in the title line and shows the 2 names under Teams;
 //  - the home card says "Doubles"; the score is the same as singles (best of 3 to 15).
 const { test, expect } = require("@playwright/test");
-const { RUN, SCORER, PASSWORD, openDb } = require("./helpers");
+const { BASE_URL, RUN, SCORER, PASSWORD, openDb, waitUntilOnHome } = require("./helpers");
 
 test.use({ viewport: { width: 360, height: 740 } });
 
@@ -44,6 +44,7 @@ test("badminton doubles: scorer types the 2 players, student sees Doubles and th
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
 
     // ---- home card: "Doubles" next to the competition (the home list is cached for 3 s: allow time) ----
+    await waitUntilOnHome(BASE_URL, id);     // or the page can open with the 3 s old list and ask again only after 60 s (nothing live)
     await student.goto("/#badminton/live");
     const card = student.locator("#list a", { hasText: "CSE" }).filter({ hasText: comp });
     await expect(card.locator(".meta")).toHaveText(comp + " (Mix) · Doubles · Semi Final", { timeout: 20000 });

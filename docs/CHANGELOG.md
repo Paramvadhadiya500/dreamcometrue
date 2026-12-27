@@ -9,6 +9,16 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - Test fix: badminton doubles test waits for the match on the home list
+
+- **What:** only `e2e/doubles.spec.js`: it waits until `/api/home` has the new match before it opens the home page. No website code.
+- **Why:** it failed about 1 time in 3, also on old code. The server keeps the home list for 3 s; a page opened inside those 3 s with nothing live asks again
+  only after about 60 s (by design), but the test waited 20 s.
+- **Checked:** 12 of 12 runs pass.
+- **Undo:** `git revert` this commit.
+
+---
+
 ## 2026-12-27 - Match page: simple plain rows for kabaddi, football and handball, shirt numbers in a small shirt (look only)
 
 - **What:** `match.html`, `match.css`, `match.js`, `match-logic.js`. The cards of the two entries below are replaced by plain rows with a thin line between them.
