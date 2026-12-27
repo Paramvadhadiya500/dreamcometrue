@@ -9,6 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - Test fix: football edge-case test waits until every tap is sent; its clean-up no longer hides the real error
+
+- **What:** only `e2e/football-edge-cases.spec.js`: before END HALF it waits for "All entries sent" (3 places). The clean-up closes the scorer page first,
+  deletes again when a last entry came in between, and only prints a clean-up problem. No website code.
+- **Why:** CI for `9975917` failed (164 of 165). The recording from GitHub shows: the test tapped END 2ND HALF while the last goal was still being sent. The scorer
+  page correctly warned "1 entries are still waiting to be sent", but the test expected the "level match" text. Then the clean-up error (foreign key) hid this.
+- **Checked:** with every message of the scorer page 0.4 s late: old test 0 of 3 pass (same message as on GitHub), new version 12 of 12. Normal speed: 18 of 18.
+- **Undo:** `git revert` this commit.
+
+---
+
 ## 2026-12-27 - Test fix: badminton doubles test waits for the match on the home list
 
 - **What:** only `e2e/doubles.spec.js`: it waits until `/api/home` has the new match before it opens the home page. No website code.

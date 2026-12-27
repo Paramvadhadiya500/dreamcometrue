@@ -30,12 +30,28 @@ async function setup(page, browser, { category = "boys", stage = "group", knocko
   const student = await browser.newPage({ viewport: { width: 360, height: 740 } });
   await student.goto("/match.html?id=" + id);
   await expect(student.locator("#football")).toBeVisible();
+  // Runs also when the test stopped early, so an entry can still be on its way: close the scorer page first, and when the
+  // server saves a last entry between the DELETEs (error 23503), delete again. A clean-up problem is only printed: thrown
+  // from "finally" it would HIDE the real error of the test (that happened on GitHub, 2026-12-27).
   const cleanup = async () => {
-    await student.close();
-    await pool.query("DELETE FROM events WHERE match_id = $1", [id]);
-    await pool.query("DELETE FROM match_scorers WHERE match_id = $1", [id]);
-    await pool.query("DELETE FROM matches WHERE id = $1", [id]);
-    await pool.end();
+    try {
+      await student.close();
+      await page.close();
+      for (let i = 1; ; i++) {
+        try {
+          await pool.query("DELETE FROM events WHERE match_id = $1", [id]);
+          await pool.query("DELETE FROM match_scorers WHERE match_id = $1", [id]);
+          await pool.query("DELETE FROM matches WHERE id = $1", [id]);
+          break;
+        } catch (e) {
+          if (e.code !== "23503" || i === 10) throw e;
+          await new Promise((ok) => setTimeout(ok, 200));
+        }
+      }
+      await pool.end();
+    } catch (e) {
+      console.warn("clean-up of " + id + " failed: " + e.message);
+    }
   };
   return { id, pool, student, dialogs, cleanup };
 }
@@ -53,6 +69,8 @@ async function kick(page, outcome) {
   await expect(page.locator("#fbKick_" + outcome)).toBeEnabled();      // the 1.5 s lock after the last kick
   await page.locator("#fbKick_" + outcome).click();
 }
+// END HALF warns "entries are still waiting" while a tap is on its way (right for a scorer): wait before checking its other text
+const allSent = (page) => expect(page.locator("#pending")).toHaveText("All entries sent");
 const score = async (page, a, b) => {
   await expect(page.locator("#fbA")).toHaveText(String(a));
   await expect(page.locator("#fbB")).toHaveText(String(b));
@@ -132,6 +150,7 @@ test("1-8: group match: kick-off first, goal, own goal, penalty saved, red card,
     await expect(st.locator("#fbEvents .ev-half")).toHaveText(["2nd half", "1st half"]);
     // (the card given at half time counts in the 2nd half: the engine is already in period 2 then)
     await expect(st.locator("#fbEvents ol").first().locator("li")).toHaveText(["Goal #10CSE1 - 1", "Yellow card #3CSE"]);
+    await allSent(page);
     await page.locator("#fbEnd").click();
     expect(m.dialogs.at(-1)).toContain("The score is level: the match ends as a DRAW.");
     await expect(page.locator("#status")).toHaveText("FINISHED. Draw 1-1");
@@ -150,6 +169,7 @@ test("9-12, 17: knockout: extra time, remove only extra-time goals, still level 
     await page.locator("#fbEnd").click();
     await page.locator("#fbKickoff").click();
     await goal(page, "B", 7);
+    await allSent(page);
     await page.locator("#fbEnd").click();
     expect(m.dialogs.at(-1)).toContain("next you choose EXTRA TIME or the PENALTY SHOOTOUT");
     // 9. the choice screen; EXTRA TIME kicks off at once
@@ -171,6 +191,7 @@ test("9-12, 17: knockout: extra time, remove only extra-time goals, still level 
     await page.locator("#fbEnd").click();
     await expect(st.locator("#fbBanner")).toHaveText("EXTRA TIME · HALF TIME");
     await page.locator("#fbKickoff").click();
+    await allSent(page);
     await page.locator("#fbEnd").click();
     expect(m.dialogs.at(-1)).toContain("next comes the PENALTY SHOOTOUT");
     await expect(page.locator("#fbDecide")).toBeVisible();
