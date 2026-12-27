@@ -21,10 +21,16 @@ for (const url of ["/", "/match.html?id=no-such-match"]) {
     expect(brand.trim(), "the --brand token from base.css").not.toBe("");
   });
 
-  // without an icon in the page, browsers ask for /favicon.ico on every visit and get 404
-  test("tab icon and browser-bar color are set on " + url, async ({ page }) => {
+  // the icons must be real image files (not data: text), or Google cannot show the logo in search results
+  test("tab icon and browser-bar color are set on " + url, async ({ page, request }) => {
     await page.goto(url);
-    await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", /^data:image\/svg\+xml,/);
+    const icons = await page.locator('link[rel="icon"], link[rel="apple-touch-icon"]').evaluateAll((all) => all.map((l) => l.getAttribute("href")));
+    expect(icons).toEqual(["/favicon.ico", "/icon-192.png", "/apple-touch-icon.png"]);
+    for (const icon of icons) {
+      const answer = await request.get(icon);
+      expect(answer.status(), icon).toBe(200);
+      expect(answer.headers()["content-type"], icon).toMatch(/^image\//);
+    }
     await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);   // one tag; js/theme.js changes its color in dark mode
   });
 }

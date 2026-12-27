@@ -9,6 +9,20 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - New site icon (orange S) that Google can show in search results
+
+- **What:** new icon, an orange S on blue, as real files: `public/favicon.ico` (16, 32, 48), `public/icon-192.png`, `public/apple-touch-icon.png` (180, iPhone
+  home screen). `index.html` and `match.html` point to them; the old icon written inside the HTML is gone. Phones keep the icons 10 minutes, like the
+  student CSS and JS (`server.js`). Tests changed: `e2e/smoke.spec.js`, `test-integration.js`. No new migration.
+- **Why:** the owner wants a logo next to the site in Google search. Google needs an image file with its own address; `/favicon.ico` gave 404.
+- **After deploy:** open https://spoural.in/favicon.ico, then Search Console: URL Inspection of the home page, Request indexing. Google can take days or weeks
+  and does not promise to show the icon.
+- **Checked:** `node test.js` and all integration tests passed; browser tests `smoke` and `csp` passed (18). The other browser tests were NOT run on the laptop.
+  NOT tested yet: a real phone, the live server, Google.
+- **Undo:** `git revert` this commit.
+
+---
+
 ## 2026-12-27 - DEPLOYED 64f68e1: football draw or penalties in a level group match (by hand)
 
 - **What:** by hand, by the owner: `git pull` to `64f68e1`, `docker compose build`, `migrate.js` ("Database is up to date"), `docker compose up -d`.

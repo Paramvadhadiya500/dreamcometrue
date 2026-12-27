@@ -179,7 +179,7 @@ test("1. duplicate id: second send is answered duplicate, stored once, broadcast
   assert.strictEqual(v.updates[0].scoreA, 1);
 });
 
-test("1b. browser cache: student CSS/JS 10 minutes; pages, scorer and admin files are always checked", async () => {
+test("1b. browser cache: student CSS/JS/icons 10 minutes; pages, scorer and admin files are always checked", async () => {
   // http.get and not fetch: Node's fetch adds "Cache-Control: no-cache" to If-None-Match, and then the server must send the whole file
   const cacheOf = (p, headers = {}) => new Promise((resolve, reject) => {
     require("http").get(baseUrl + p, { headers }, (r) => { r.resume(); r.on("end", () => resolve([r.statusCode, r.headers["cache-control"], r.headers.etag])); }).on("error", reject);
@@ -188,9 +188,9 @@ test("1b. browser cache: student CSS/JS 10 minutes; pages, scorer and admin file
   const files = new Set();
   for (const page of ["index.html", "match.html"]) {
     const html = require("fs").readFileSync(require("path").join(__dirname, "public", page), "utf8");
-    for (const m of html.matchAll(/(?:src|href)="(\/(?:css|js)\/[^"]+)"/g)) files.add(m[1]);
+    for (const m of html.matchAll(/(?:src|href)="(\/(?:(?:css|js)\/[^"]+|[^"\/]+\.(?:ico|png)))"/g)) files.add(m[1]);
   }
-  assert.strictEqual(files.size, 10, [...files].join(" "));
+  assert.strictEqual(files.size, 13, [...files].join(" "));
   for (const f of files) {
     const [status, cache, etag] = await cacheOf(f);
     assert.deepStrictEqual([status, cache], [200, "public, max-age=600"], f);
