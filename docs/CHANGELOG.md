@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - DEPLOYED 8dd9709: new site icon (by hand)
+
+- **What:** by hand, by the owner: `git pull` to `8dd9709`, `docker compose build`, `migrate.js` ("Database is up to date"), `docker compose up -d`.
+  The first try did not start the new code (the app container was still the old one); the build and `up -d` were run again.
+- **Why:** Google needs the icon as a real file to show it in search results.
+- **Checked:** CI green for `8dd9709`. Owner's output: all four containers up, db and redis healthy, `/ready` = ok. From outside: the three icon files on
+  https://spoural.in are the same as in the repo, and the home and match pages point to them. `security-check.sh` 29 passed, 0 failed, but that run was BEFORE
+  the new code started. NOT checked: a real phone, Google, the backup before the deploy (not in the output).
+- **Lesson:** `security-check.sh` and `/ready` do not show which version runs. Check that `docker compose ps` shows the app as just created.
+- **Undo:** on the server: `git checkout 64f68e1`, `docker compose build`, `docker compose up -d`. Later `git checkout main` for the new version.
+
+---
+
 ## 2026-12-27 - New site icon (orange S) that Google can show in search results
 
 - **What:** new icon, an orange S on blue, as real files: `public/favicon.ico` (16, 32, 48), `public/icon-192.png`, `public/apple-touch-icon.png` (180, iPhone
