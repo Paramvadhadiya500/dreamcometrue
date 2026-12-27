@@ -10,7 +10,8 @@ test.afterAll(() => pool.end());
 async function openAndScore(page) {
   const m = await addMatch(pool);
   await page.goto("/match.html?id=" + m.id);
-  await expect(page.locator("#sA")).toHaveText("0", { timeout: 10000 });
+  // the page shows "0" also before it is connected, so wait for the connection itself
+  await expect.poll(() => page.evaluate(() => socket.connected), { timeout: 10000 }).toBe(true);
   const scorer = await scorerSocket(BASE_URL);
   try {
     await sendPoint(scorer, m.id, "A");

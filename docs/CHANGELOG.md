@@ -9,6 +9,17 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - Test fix: "network blocks WebSocket" waits for the connection first
+
+- **What:** only `e2e/match-websocket.spec.js`: the test waits until the page is connected (up to 10 s), then the point must arrive within 3 s. No website code.
+- **Why:** CI for `75d36f5` failed on this one test (158 of 159 passed). The page shows "0" also before it is connected, so the test did not wait for
+  the connection; the wait plus the random pause before the next try can take about 3 s, the same as the limit.
+- **Checked:** the 3 tests of this file 12 times each on the laptop: 36 of 36 pass. With the fallback taken out of the page, the 2 blocked-network tests
+  fail, as they must. `node test.js` passes. The CI failure itself could not be repeated on the laptop.
+- **Undo:** `git revert <this commit>` (nothing to deploy).
+
+---
+
 ## 2026-12-27 - Match page: live connection directly with WebSocket, and its library is kept 10 minutes
 
 - **What:** `public/js/match.js` opens the live connection with WebSocket directly (before: web requests first, then a switch). After a failed try the
