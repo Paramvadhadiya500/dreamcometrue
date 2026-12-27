@@ -268,9 +268,42 @@
     return { title: teamName(s, r.team) + " RAIDING NOW", badges: badges };
   }
 
+  // One big moment as a CARD, in words a new viewer understands. strong = stands out (all but technical points).
+  //   { kind: "super_raid", strong: true, title: "SUPER RAID", team: "CSE", text: "5 players out + 1 bonus point",
+  //     points: "+6", side: "B", scoreA: 1, scoreB: 7 }      side = the team that got the points (its number is bold)
+  function kabaddiCard(s, h) {
+    var other = teamName(s, h.team === "A" ? "B" : "A");
+    var text = "";
+    if (h.kind === "super_raid") {
+      var how = [];
+      if (h.out > 0) how.push(h.out + (h.out === 1 ? " player out" : " players out"));
+      if (h.bonus) how.push("1 bonus point");
+      text = how.join(" + ") || "3 or more points in one raid";
+    } else if (h.kind === "super_tackle") text = "3 or fewer defenders stopped the raider";
+    else if (h.kind === "all_out") text = "Every " + other + " player was out";
+    else if (h.kind === "technical") text = "Extra point from the referee";
+    else if (h.kind === "do_or_die") text = "Had to score in this raid, and did";
+    else if (h.kind === "do_or_die_out") text = other + " had to score in this raid, but did not";
+    return { kind: h.kind, strong: h.kind !== "technical", title: KB_MOMENTS[h.kind] || h.kind, team: teamName(s, h.team), text: text,
+      points: typeof h.points === "number" ? "+" + h.points : "", side: h.team, scoreA: h.scoreA, scoreB: h.scoreB };
+  }
+
+  // the cards under a heading per half: [{ title: "2nd half", cards }, { title: "1st half", cards }], newest first
+  function kabaddiGroups(s, list) {
+    var groups = [];
+    list.forEach(function (h) {
+      var title = h.half === 1 ? "1st half" : "2nd half";
+      var last = groups[groups.length - 1];
+      if (!last || last.title !== title) { last = { title: title, cards: [] }; groups.push(last); }
+      last.cards.push(kabaddiCard(s, h));
+    });
+    return groups;
+  }
+
   // Kabaddi board: the half now ("Half 1 (15 min)", null when finished or at the tie-break), finished halves
-  // ("H1 12-9"), the banner, players on court (number + dots), the danger line, points by type,
-  // the big moments with their points (newest first, at most 6).
+  // ("1st half 12-9"), the banner, players on court (number + dots), the danger line, points by type,
+  // the big moments (newest first, at most 6): momentGroups = the cards on the page; moments = the same as short lines
+  // (a phone that still has the older match.js for 10 minutes after a deploy uses them).
   function kabaddiLines(s) {
     var max = s.players || 7;
     var moments = (s.highlights || []).slice(0, 6).map(function (h) {
@@ -278,7 +311,7 @@
     });
     return {
       current: s.status === "finished" || s.needsTiebreak ? null : s.halfName + " (" + s.halfMinutes + " min)",
-      history: (s.halves || []).map(function (h, i) { return "H" + (i + 1) + " " + h[0] + "-" + h[1]; }).join(", "),
+      history: (s.halves || []).map(function (h, i) { return (i ? "2nd" : "1st") + " half " + h[0] + "-" + h[1]; }).join(", "),
       banner: kabaddiBanner(s),
       courtA: s.onCourtA, courtB: s.onCourtB,
       dotsA: dots(s.onCourtA, max), dotsB: dots(s.onCourtB, max),
@@ -286,6 +319,7 @@
       raiding: raidingBox(s),
       table: pointsTable(s),
       moments: moments,
+      momentGroups: kabaddiGroups(s, (s.highlights || []).slice(0, 6)),
     };
   }
 

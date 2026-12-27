@@ -1671,17 +1671,19 @@ const { createQueue } = require("./public/queue");
     danger: ["ECE: 3 on court - SUPER TACKLE on!"],
     raiding: null,
     table: [["Raid", 3, 0], ["Tackle", 1, 0], ["All out", 0, 0], ["Technical", 0, 0]],
-    moments: ["SUPER RAID · CSE +3 (3 out) · H1 · 3-0"] });
+    moments: ["SUPER RAID · CSE +3 (3 out) · H1 · 3-0"],
+    momentGroups: [{ title: "1st half", cards: [{ kind: "super_raid", strong: true, title: "SUPER RAID", team: "CSE", text: "3 players out",
+      points: "+3", side: "A", scoreA: 3, scoreB: 0 }] }] });
   const kbHT = st("kabaddi", [raid("A", 3), H(1)], kbCfg);
   assert.strictEqual(scoreSentence(kbHT), "CSE 3, ECE 0. HALF TIME.");
-  assert.deepStrictEqual([kabaddiLines(kbHT).current, kabaddiLines(kbHT).history, kabaddiLines(kbHT).banner], ["Half 2 (15 min)", "H1 3-0", "HALF TIME"]);
+  assert.deepStrictEqual([kabaddiLines(kbHT).current, kabaddiLines(kbHT).history, kabaddiLines(kbHT).banner], ["Half 2 (15 min)", "1st half 3-0", "HALF TIME"]);
   assert.strictEqual(kabaddiLines(st("kabaddi", [{ type: "break", data: { kind: "timeout", team: "B" } }], kbCfg)).banner, "TIMEOUT: ECE");
   assert.strictEqual(kabaddiLines(st("kabaddi", [{ type: "break", data: { kind: "other", text: "Rain delay" } }], kbCfg)).banner, "BREAK: Rain delay");
   const kbLevel = [raid("A", 1), raid("B", 1), H(1), H(2)];
   const kbTie = st("kabaddi", kbLevel, kbKO);
   assert.strictEqual(scoreSentence(kbTie), "CSE 1, ECE 1. Level after 2 halves: tie-break.");
   assert.deepStrictEqual([kabaddiLines(kbTie).current, kabaddiLines(kbTie).history, kabaddiLines(kbTie).banner],
-    [null, "H1 1-1, H2 0-0", "Level after 2 halves: tie-break"]);
+    [null, "1st half 1-1, 2nd half 0-0", "Level after 2 halves: tie-break"]);
   const kbDraw = st("kabaddi", kbLevel, kbCfg);
   assert.strictEqual(scoreSentence(kbDraw), "Match finished. Draw 1-1. CSE 1, ECE 1.");
   assert.deepStrictEqual([kabaddiLines(kbDraw).current, kabaddiLines(kbDraw).banner], [null, ""]);
@@ -1707,6 +1709,28 @@ const { createQueue } = require("./public/queue");
     [["Raid", 0, 7], ["Tackle", 0, 0], ["All out", 0, 2], ["Technical", 1, 0], ["Corrections", -1, 0]]);
   assert.deepStrictEqual(kabaddiLines(st("kabaddi", [], kbCfg)).table, []);
   assert.deepStrictEqual(kabaddiLines({ ...kb1, pointsBy: undefined }).table, []);
+
+  // the moment cards: easy sentences, points, the side that scored, a heading per half (newest half first)
+  const kbCards = (list) => kabaddiLines(st("kabaddi", list, kbCfg)).momentGroups;
+  const short = (c) => [c.title, c.team, c.text, c.points, c.side, c.scoreA, c.scoreB];
+  assert.deepStrictEqual(kabaddiLines(kbBig).momentGroups[0].cards.map(short), [
+    ["ALL OUT", "CSE", "Every ECE player was out", "+2", "A", 10, 0],
+    ["SUPER RAID", "CSE", "5 players out", "+5", "A", 10, 0],
+    ["SUPER RAID", "CSE", "2 players out + 1 bonus point", "+3", "A", 3, 0]]);
+  assert.deepStrictEqual(short(kabaddiLines(kbST).momentGroups[0].cards[0]),
+    ["SUPER TACKLE", "ECE", "3 or fewer defenders stopped the raider", "+2", "B", 4, 2]);
+  const kbEmpty4 = ["A", "B", "A", "B"].map((x) => raid(x, 0));
+  assert.deepStrictEqual(short(kbCards([...kbEmpty4, raid("A", 0)])[0].cards[0]),
+    ["DO-OR-DIE OUT", "ECE", "CSE had to score in this raid, but did not", "+1", "B", 0, 1]);
+  assert.deepStrictEqual(short(kbCards([...kbEmpty4, raid("A", 2)])[0].cards[0]),
+    ["DO-OR-DIE SUCCESS", "CSE", "Had to score in this raid, and did", "+2", "A", 2, 0]);
+  const kb2 = kbCards([raid("A", 3), H(1), p("B", 1)]);
+  assert.deepStrictEqual(kb2.map((g) => [g.title, g.cards.length]), [["2nd half", 1], ["1st half", 1]]);
+  assert.deepStrictEqual([kb2[0].cards[0].strong, kb2[0].cards[0].text], [false, "Extra point from the referee"]);
+  assert.strictEqual(kbCards(Array(8).fill(p("A", 1)))[0].cards.length, 6, "at most 6 cards");
+  assert.deepStrictEqual(kabaddiLines({ ...kb1, highlights: undefined }).momentGroups, [], "an old state without moments");
+  assert.strictEqual(kabaddiLines({ ...kb1, highlights: [{ kind: "super_raid", team: "A", half: 1, scoreA: 9, scoreB: 4 }] }).momentGroups[0].cards[0].points, "",
+    "an old saved state without points still shows");
 
   // the big pop-up: only for moments that are NEW since the last state (not on opening, not resent, not after UNDO)
   const { kabaddiPop } = require("./public/js/match-logic");

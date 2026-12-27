@@ -68,18 +68,19 @@
   <div id="kabaddi" hidden>
     <p id="kbBanner" class="kb-banner" hidden></p>
     <div class="kb-court">
-      <span class="kb-side a"><span id="kbDotsA" class="kb-dots" aria-hidden="true"></span> <b id="kbCourtA"></b></span>
-      <span class="kb-label">on court</span>
-      <span class="kb-side b"><b id="kbCourtB"></b> <span id="kbDotsB" class="kb-dots" aria-hidden="true"></span></span>
+      <h2 class="kb-title">Players on court</h2>
+      <div class="kb-side"><span id="kbCourtNameA" class="kb-court-name"></span><b id="kbCourtA"></b><span id="kbDotsA" class="kb-dots" aria-hidden="true"></span></div>
+      <div class="kb-side"><span id="kbCourtNameB" class="kb-court-name"></span><b id="kbCourtB"></b><span id="kbDotsB" class="kb-dots" aria-hidden="true"></span></div>
     </div>
     <div id="kbDanger" class="kb-danger"></div>
+    <!-- one card per big moment, a heading per half (match.js showCards) -->
+    <h2 id="kbMomentsTitle" class="kb-title" hidden>Big moments</h2>
+    <div id="kbMoments"></div>
     <table id="kbTable" class="kb-table" hidden>
       <caption>Points by type</caption>
       <thead><tr><th scope="col">Type</th><th scope="col" id="kbTableA"></th><th scope="col" id="kbTableB"></th></tr></thead>
       <tbody id="kbTableBody"></tbody>
     </table>
-    <h2 id="kbMomentsTitle" class="kb-title" hidden>Big moments</h2>
-    <ol id="kbMoments" class="kb-moments"></ol>
   </div>
 
   <!-- football: the half, a banner, the shootout, every goal / penalty / card under a heading per half -->

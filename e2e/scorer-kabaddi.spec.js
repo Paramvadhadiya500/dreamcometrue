@@ -106,10 +106,11 @@ test("kabaddi scorer on a 360 px phone: raid form, limits, END HALF once, timeou
       await expect(student.locator("#kabaddi")).toBeVisible();
       await expect(student.locator("#kbBanner")).toHaveText("TIMEOUT: " + B);
       await expect(student.locator("#curLabel")).toHaveText("Half 2 (15 min)");
-      await expect(student.locator("#history")).toHaveText("H1 3-1");
+      await expect(student.locator("#history")).toHaveText("1st half 3-1");
       await expect(student.locator("#kbCourtA")).toHaveText("6");
       await expect(student.locator("#kbCourtB")).toHaveText("6");
-      await expect(student.locator("#kbMoments li")).toHaveText(["SUPER RAID · " + A + " +3 (2 out + bonus) · H1 · 3-0"]);
+      await expect(student.locator("#kbMoments li")).toHaveText(["SUPER RAID" + A + "2 players out + 1 bonus point+3Score3 - 0"]);
+      await expect(student.locator("#kbMoments .ev-half")).toHaveText(["1st half"]);
       await expect(student.locator("#kbPop"), "no pop-up for a moment that happened before the page opened").toBeHidden();
       await expect(student.locator("#kbDanger p"), "6 on court each: no danger line").toHaveCount(0);
       await expect(student.locator("#kbTable")).toBeVisible();
@@ -128,7 +129,8 @@ test("kabaddi scorer on a 360 px phone: raid form, limits, END HALF once, timeou
       await expect(student.locator("#kbPop")).toBeVisible();
       await expect(student.locator("#kbPop")).toHaveText("TECHNICAL POINT! " + A + " +1");
       await expect(student.locator("#kbTableBody tr").nth(3)).toHaveText(/^Technicals*1s*0$/);
-      await expect(student.locator("#kbMoments li").first()).toHaveText("Technical point · " + A + " +1 · H2 · 4-1");
+      await expect(student.locator("#kbMoments li").first()).toHaveText("Technical point" + A + "Extra point from the referee+1Score4 - 1");
+      await expect(student.locator("#kbMoments .ev-half")).toHaveText(["2nd half", "1st half"]);
       expect(await student.evaluate(() => document.documentElement.scrollWidth), "pop-up and table: no sideways scrolling").toBeLessThanOrEqual(360);
       // UNDO on the phone: the moment goes away, and no new pop-up comes for the undo
       await student.locator("#kbPop").evaluate((e) => { e.hidden = true; });
@@ -157,7 +159,7 @@ test("kabaddi scorer on a 360 px phone: raid form, limits, END HALF once, timeou
       await expect(student.locator("#kbPop")).toHaveText("DO-OR-DIE OUT! " + A + " +1");
       await expect(student.locator("#sA")).toHaveText("4");
       await expect(student.locator("#kbRaiding")).toBeHidden();
-      await expect(student.locator("#kbMoments li").first()).toHaveText("DO-OR-DIE OUT · " + A + " +1 · H2 · 4-1");
+      await expect(student.locator("#kbMoments li").first()).toHaveText("DO-OR-DIE OUT" + A + B + " had to score in this raid, but did not+1Score4 - 1");
       expect(await student.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
     } finally {
       await student.close();

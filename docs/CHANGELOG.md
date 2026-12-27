@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - Match page: kabaddi big moments as easy cards (look only)
+
+- **What:** `match.html`, `match.css`, `match.js`, `match-logic.js`: each big moment is a card (icon, title, team, one easy sentence such as
+  "5 players out + 1 bonus point", points, score after it) under "2nd half" / "1st half". "Players on court" is its own box. "Points by type" is below the
+  moments, with more space. "H1 3-1" is now "1st half 3-1". No change to the engine, scoring, server, database or scorer page.
+- **Why:** the owner: one crowded line ("SUPER RAID · IT-CSPIT +6 (5 out + bonus) · H1 · 1-7") was hard to understand for viewers. The owner
+  agreed to change the look after the UI freeze (21 Dec).
+- **Checked:** `node test.js`; `e2e/scorer-kabaddi.spec.js`; new `e2e/match-cards.spec.js` (long names, 320 / 360 / 390 / 430 px, light and dark);
+  pictures looked at. Not tested on a real phone. Not deployed.
+- **Undo:** `git revert` this commit. After a deploy, open phones can keep the old files for up to 10 minutes.
+
+---
+
 ## 2026-12-27 - Test fix: "network blocks WebSocket" waits for the connection first
 
 - **What:** only `e2e/match-websocket.spec.js`: the test waits until the page is connected (up to 10 s), then the point must arrive within 3 s. No website code.

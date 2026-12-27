@@ -330,6 +330,51 @@ function showDots(box, text) {
   }
 }
 
+// The icon of each card (24 x 24 line drawings, fixed text of ours: safe as HTML). No icon known = a plain dot.
+const CARD_ICONS = {
+  super_raid: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>',                                              // lightning
+  super_tackle: '<path d="M12 3l7.5 2.8v5.4c0 4.6-3 8-7.5 9.8-4.5-1.8-7.5-5.2-7.5-9.8V5.8z"/><path d="M8.5 12l2.5 2.5 4.5-4.8"/>',   // shield
+  all_out: '<circle cx="12" cy="12" r="9"/><path d="M8.5 8.5l7 7M15.5 8.5l-7 7"/>',                // X in a circle
+  technical: '<path d="M12 5v14M5 12h14"/>',                                                             // plus
+  do_or_die: '<circle cx="12" cy="13" r="8"/><path d="M12 8.5V13l3 2M9.5 2.5h5"/>',                  // stopwatch
+  do_or_die_out: '<circle cx="12" cy="13" r="8"/><path d="M12 8.5V13l3 2M9.5 2.5h5"/>',
+};
+
+// Big moments (kabaddi) as cards, a heading per half: icon | title, team, one easy sentence | points, score after it.
+// groups = [{ title, cards: [{ kind, strong, title, team, text, points, side, scoreA, scoreB }] }]
+function showCards(box, groups) {
+  box.textContent = "";
+  const add = (parent, tag, cls, text) => {
+    const e = document.createElement(tag);
+    e.className = cls;
+    if (text !== undefined) e.textContent = text;     // text only: typed names can never become HTML
+    parent.appendChild(e);
+    return e;
+  };
+  for (const g of groups) {
+    add(box, "h3", "ev-half", g.title);
+    const list = add(box, "ol", "ev-list");
+    for (const c of g.cards) {
+      const li = add(list, "li", "ev" + (c.strong ? " strong" : ""));
+      const icon = add(li, "span", "ev-icon");
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = '<svg viewBox="0 0 24 24">' + (CARD_ICONS[c.kind] || '<circle cx="12" cy="12" r="4"/>') + "</svg>";
+      const main = add(li, "div", "ev-main");
+      add(main, "p", "ev-title", c.title);
+      add(main, "p", "ev-team", c.team);
+      if (c.text) add(main, "p", "ev-text", c.text);
+      if (typeof c.scoreA !== "number") continue;     // no score on this card
+      const side = add(li, "div", "ev-side");
+      if (c.points) add(side, "p", "ev-points", c.points);
+      add(side, "p", "ev-label", "Score");
+      const score = add(side, "p", "ev-score");
+      add(score, "span", c.side === "A" ? "got" : "", c.scoreA);
+      score.append(" - ");
+      add(score, "span", c.side === "B" ? "got" : "", c.scoreB);
+    }
+  }
+}
+
 function showKabaddi(s) {
   // no pop-up for moments that were already there when the page opened
   const pop = firstScore ? null : MatchLogic.kabaddiPop(lastKabaddi, s);
@@ -351,14 +396,11 @@ function showKabaddi(s) {
   $("kbCourtB").textContent = lines.courtB;
   showDots($("kbDotsA"), lines.dotsA);
   showDots($("kbDotsB"), lines.dotsB);
-  const list = $("kbMoments");
-  list.textContent = "";
-  for (const m of lines.moments) {
-    const li = document.createElement("li");
-    li.textContent = m;                    // text only: names typed by the admin can never become HTML
-    list.appendChild(li);
-  }
-  $("kbMomentsTitle").hidden = lines.moments.length === 0;
+  $("kbCourtNameA").textContent = teamName(s, "A");
+  $("kbCourtNameB").textContent = teamName(s, "B");
+  const groups = lines.momentGroups || [];
+  showCards($("kbMoments"), groups);
+  $("kbMomentsTitle").hidden = groups.length === 0;
 
   const raiding = lines.raiding;
   $("kbRaiding").hidden = !raiding;
