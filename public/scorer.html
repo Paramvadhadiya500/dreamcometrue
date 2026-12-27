@@ -438,12 +438,13 @@
   </div>
 
   <!-- football: KICK-OFF, then GOAL / PENALTY / CARD under each team (shirt number + optional name), END HALF.
-       Level knockout: EXTRA TIME or PENALTY SHOOTOUT; then the shootout kick by kick. -->
+       Level: EXTRA TIME (knockout) or DRAW (group), or PENALTY SHOOTOUT; then the shootout kick by kick. -->
   <div id="fbControls" style="display:none">
     <div id="fbWait" style="display:none"></div>
     <div id="fbDecide" style="display:none">
       <div class="kbQ">Level at full time. What did the referee decide?</div>
       <button id="fbEtBtn" class="fbWide" onclick="fbExtraTime()">EXTRA TIME</button>
+      <button id="fbDrawBtn" class="fbWide" onclick="fbDraw()">DRAW: no penalties, 1 point each</button>
       <div class="kbQ">or PENALTY SHOOTOUT: kicks for each team (then sudden death)</div>
       <div class="kbTwo"><button id="fbKicks3" onclick="fbPickShoot('kicks',3)">3 kicks</button><button id="fbKicks5" onclick="fbPickShoot('kicks',5)">5 kicks</button></div>
       <div class="kbQ">Who kicks first?</div>
@@ -1304,7 +1305,7 @@
   // unknown = an entry is waiting whose result only the server knows (the end of the match, full time):
   // then the buttons wait for the server.
   function fbPhase(s) {
-    const ph = { period: s.period, playing: s.playing, decide: s.needsDecision, canET: s.canExtraTime, unknown: false,
+    const ph = { period: s.period, playing: s.playing, decide: s.needsDecision, canET: s.canExtraTime, canDraw: !!s.canDraw, unknown: false,
       so: s.shootout ? { kicks: s.shootout.kicks, first: s.shootout.first, A: s.shootout.A.slice(), B: s.shootout.B.slice() } : null,
       waiting: 0, penalty: s.penaltyNow ? s.penaltyNow.team : null };
     for (const x of waitingItems(s.matchId)) {
@@ -1452,9 +1453,18 @@
         (p === 4 ? " after extra time." : ".");
     } else if (p === 4) text += " The score is level: next comes the PENALTY SHOOTOUT.";
     else if (s.knockout) text += " The score is level: next you choose EXTRA TIME or the PENALTY SHOOTOUT.";
-    else text += " The score is level: the match ends as a DRAW.";
+    else text += " The score is level: next you choose DRAW or the PENALTY SHOOTOUT.";
     if (ph.waiting) text += " (" + ph.waiting + " entries are still waiting to be sent: the score on this phone may be old.)";
     if (confirm(text + " You can still press UNDO afterwards.")) act("end_period", null, null, { period: p });
+  }
+
+  // a level group match without penalties
+  function fbDraw() {
+    const s = lastState;
+    if (!s || !fbPhase(s).canDraw) return;
+    if (confirm("End the match as a DRAW " + s.scoreA + "-" + s.scoreB + "? Each team gets 1 point. You can still press UNDO afterwards.")) {
+      act("finish", null, null, { winner: "draw" });
+    }
   }
 
   function fbExtraTime() {
@@ -1526,6 +1536,7 @@
 
     // level at full time
     $("fbEtBtn").style.display = ph.canET ? "inline-block" : "none";
+    $("fbDrawBtn").style.display = ph.canDraw ? "inline-block" : "none";
     $("fbKicks3").className = fbShootPick.kicks === 3 ? "on" : "";
     $("fbKicks5").className = fbShootPick.kicks === 5 ? "on" : "";
     $("fbFirstA").className = "teamA" + (fbShootPick.first === "A" ? " on" : "");
@@ -2087,6 +2098,7 @@
       else if (x.type === "break" && x.data) t = x.data.kind === "timeout" ? "Break: timeout team " + x.data.team : x.data.kind === "other" ? "Break: " + x.data.text : "Break over";
       else if (x.type === "undo") t = "UNDO";
       else if (x.type === "start") t = "START MATCH";
+      else if (x.type === "finish" && d.winner === "draw") t = "Finish match (draw)";
       else if (x.type === "finish") t = "Finish match" + (x.data && x.data.winner ? " (team " + x.data.winner + " wins)" : "");
       else if (x.type === "end_innings") t = "End innings";
       else if (x.type === "end_period") t = "End quarter / overtime";

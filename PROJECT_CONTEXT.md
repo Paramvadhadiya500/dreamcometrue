@@ -182,7 +182,9 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   `extra_time` (level knockout at full time; kicks off at once = period 3), `shootout_start{data:{kicks 3|5, first A|B}}`, `kick{data:{team, outcome}}`
   (must be the next kicker; ends by itself: early when one side cannot catch up, then sudden death), `remove{data:{seq}}` (a wrong goal / penalty of the
   same phase (normal time or extra time), or any card; never at a level full time or in the shootout; state.removable), `finish{data:{winner}}` (walkover), `undo`.
-  Level after half 2: group = draw; knockout = needsDecision (scorer: EXTRA TIME or SHOOTOUT); level after extra time = shootout only.
+  Level after half 2 = needsDecision, the scorer chooses. Group (2026-12-27): DRAW (`finish{data:{winner:"draw"}}`, state.canDraw) or SHOOTOUT, no extra
+  time. Knockout: EXTRA TIME or SHOOTOUT; level after extra time = shootout only. The server stores `ask: true` in end_period of half 2; a group match
+  whose end_period has no `ask` (ended before that change) stays an automatic draw.
   State: scoreA/B, currentA/B, period, periodName, isExtraTime, kickedOff, playing, halves, goals (seq, team, kind, shirt, name, period, score after),
   cards, penalties (saved/missed), highlights (newest 10, by seq: goal, penalty_saved, penalty_missed, yellow_card, red_card, kick), penaltyNow, breakNow
   (half_time | extra_time_half_time | full_time), needsDecision, canExtraTime, shootout {kicks, first, A, B, scoreA, scoreB, next, suddenDeath}, removable,

@@ -598,6 +598,36 @@ test("9e. football: every new type is stored (migration 010), remove uses the re
   assert.strictEqual(a.state.resultText, "Team B won 2-0 on penalties (1-1)");
 });
 
+test("9e2. football group match level: DRAW or shootout; a match that ended before 2026-12-27 stays a draw", async () => {
+  const match = "it-" + RUN + "-fbg", old = "it-" + RUN + "-fbold";
+  for (const id of [match, old]) {
+    await pool.query("INSERT INTO matches (id, name, sport, config) VALUES ($1, 'Integration fb group', 'football', $2)",
+      [id, JSON.stringify({ halfMinutes: 15, players: 6, knockout: false })]);
+  }
+  await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ('it_scorer1', $1)", [match]);
+  const s1 = await scorer("it_scorer1");
+  const send = (type, data) => act(s1, match, { id: newId(), type, ...(data ? { data } : {}) });
+  let a = await send("period_start", { period: 1 });
+  a = await send("finish", { winner: "draw" });
+  assert.deepStrictEqual([a.ok, a.error], [false, "a draw is only possible in a level group match at full time"]);
+  for (const [type, period] of [["end_period", 1], ["period_start", 2], ["end_period", 2]]) a = await send(type, { period });
+  assert.deepStrictEqual([a.ok, a.state.status, a.state.canDraw, a.state.canExtraTime], [true, "live", true, false]);
+  a = await send("finish", { winner: "draw" });
+  assert.deepStrictEqual([a.ok, a.state.status, a.state.resultText], [true, "finished", "Draw 0-0"]);
+  a = await send("undo");
+  assert.deepStrictEqual([a.ok, a.state.canDraw], [true, true], "UNDO: choose again");
+  a = await send("shootout_start", { kicks: 3, first: "A" });
+  for (const [team, outcome] of [["A", "scored"], ["B", "saved"], ["A", "scored"], ["B", "missed"]]) a = await send("kick", { team, outcome });
+  assert.deepStrictEqual([a.ok, a.state.status, a.state.resultText], [true, "finished", "Team A won 2-0 on penalties (0-0)"]);
+
+  // rows as the old code stored them (no "ask")
+  for (const [i, [type, period]] of [["period_start", 1], ["end_period", 1], ["period_start", 2], ["end_period", 2]].entries()) {
+    await pool.query("INSERT INTO events (id, match_id, type, data, by_user) VALUES ($1, $2, $3, $4, 'it_scorer1')", [old + "-" + i, old, type, JSON.stringify({ period })]);
+  }
+  const st = (await viewer(old)).state;
+  assert.deepStrictEqual([st.status, st.resultText, st.needsDecision], ["finished", "Draw 0-0", false]);
+});
+
 test("10. SIGTERM (what Docker sends on stop/restart): the server closes cleanly and exits 0 within 3 s", async () => {
   if (process.platform === "win32") {
     console.log("     (skipped on Windows: it has no SIGTERM; GitHub and the Linux container run this case)");

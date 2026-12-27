@@ -209,7 +209,7 @@ function parseMatch(body) {
     config = { halfMinutes: kabaddi.collegeHalfMinutes(category, stage), knockout: kabaddi.isKnockoutStage(stage) };
   } else if (sport === "football") {
     // college rule, not editable: Boys 6-a-side 2 x 15, Girls 5-a-side 2 x 7 (display only, no clock);
-    // knockout from the stage: a level knockout match goes to extra time or penalties, a level group match is a draw.
+    // knockout from the stage: a level knockout match goes to extra time or penalties; in a level group match the scorer chooses a draw or penalties.
     config = { halfMinutes: football.collegeHalfMinutes(category), players: football.collegePlayers(category),
       knockout: football.isKnockoutStage(stage) };
   } else if (sport === "handball") {
@@ -449,7 +449,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
             (m.sport !== "pickleball" || JSON.stringify(pickleball.normalizeConfig(old.config)) === JSON.stringify(m.config)) &&
             // kabaddi: the minutes may change (shown only), but group <-> knockout may not: it decides draw or tie-break
             (m.sport !== "kabaddi" || kabaddi.normalizeConfig(old.config).knockout === m.config.knockout) &&
-            // football: same rule (group = draw allowed, knockout = extra time / penalties)
+            // football: same rule (group = draw or penalties, knockout = extra time / penalties)
             (m.sport !== "football" || football.normalizeConfig(old.config).knockout === m.config.knockout) &&
             // handball: same rule (group = draw allowed, knockout = tie-break winner)
             (m.sport !== "handball" || handball.normalizeConfig(old.config).knockout === m.config.knockout) &&

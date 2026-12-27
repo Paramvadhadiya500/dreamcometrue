@@ -80,6 +80,8 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **Link sports** (owner, 2026-12-26): Cricket, Box Cricket, Chess, Valorant and BGMI show students ONLY a link (CricHeroes / chess site /
   YouTube): no tabs, no matches, no LIVE badge. Admin sets them in the Links tab. Cricket scoring code stays, but its matches are hidden from the sport page.
 - Cricket: a tie goes to a Super Over (repeat until a winner); abandoned knockout = scorer picks winner + reason.
+- Football (owner, 2026-12-27): a level group match waits for the scorer: DRAW (1 point each) or PENALTY SHOOTOUT (winner 2, loser 0). No extra time in a
+  group match. Girls' halves stay 7 minutes on the site (the client's paper says 10; shown only). Second yellow: the scorer enters the red card by hand.
 - Volleyball: best of 3; 3rd set to 25 (group/QF) or 15 (SF/final). Faculty and Shooting Volleyball: every set to 15, win by 2.
 - Pickleball: singles, Boys/Girls/Male Faculty/Female Faculty, knockout only, one game to 11, win by 2, no maximum; only the server scores.
 - Badminton: best of 3 to 15, win by 2, cap 21. Frisbee point cap 11. Kabaddi super tackle = 2 points.

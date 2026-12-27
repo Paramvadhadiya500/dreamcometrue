@@ -15,8 +15,10 @@
 //                 scored = a goal of kind "penalty".
 //   card          data = { team, color: yellow|red, shirt, name? }: shown only (nothing automatic).
 //   end_period    data = { period: 1..4 }: the scorer ends that half; refused if it already ended (double press).
+//                 The server adds ask: true to the end of half 2 (clean() below, since 2026-12-27): a level GROUP match then
+//                 waits for the scorer (DRAW or SHOOTOUT). An older entry has no "ask": that match stays the draw it was.
 //   extra_time    (no data): level knockout at full time, the scorer chooses extra time; it kicks off at once (period 3).
-//   shootout_start data = { kicks: 3|5, first: A|B }: level knockout (full time or after extra time) -> penalty shootout.
+//   shootout_start data = { kicks: 3|5, first: A|B }: level at full time or after extra time -> penalty shootout.
 //   kick          data = { team, outcome: scored|saved|missed }: one shootout kick; the team must be the one whose turn it is.
 //                 The shootout ends by itself: early when one team cannot catch up, after "kicks" each if different,
 //                 then sudden death (one kick each until one scores more from the same number of kicks).
@@ -24,9 +26,10 @@
 //                 normal time can be removed only during normal time, one of extra time only during extra time,
 //                 never at a level full time or in the shootout (that decision was made on that score). Cards always.
 //   finish        data = { winner: A|B }: walkover (the score stays).
+//                 data = { winner: "draw" }: only a level GROUP match at full time: it ends as a draw.
 //
-// After half 2: the higher score wins. Level: a group match is a draw; a knockout match waits for the scorer to choose
-// EXTRA TIME or the SHOOTOUT. After extra time: the higher score wins, level = shootout only.
+// After half 2: the higher score wins. Level: the scorer chooses. Group match (user 2026-12-27): DRAW or the SHOOTOUT, no extra
+// time. Knockout match: EXTRA TIME or the SHOOTOUT, never a draw. After extra time: the higher score wins, level = shootout only.
 
 const HALVES = 2;                     // normal time
 const ET_HALVES = 2;                  // extra time
@@ -134,6 +137,8 @@ function shootoutStartOf(d) {
 }
 
 const periodOf = (d) => (isObject(d) && Number.isInteger(d.period) && d.period >= 1 && d.period <= HALVES + ET_HALVES ? d.period : null);
+// what is stored for END HALF: ask = "a level group match waits for the scorer" (see the top)
+const endOf = (d) => { const p = periodOf(d); return p ? (p === HALVES ? { period: p, ask: true } : { period: p }) : null; };
 const removeOf = (d) => (isObject(d) && Number.isInteger(d.seq) && d.seq >= 1 ? { seq: d.seq } : null);
 
 // ---------- the shootout ----------
@@ -197,10 +202,10 @@ function compute(events, match) {
     mark("goal", team, seq, { goalKind: kind, ...player });
   };
 
-  // after the last half of normal time or of extra time
-  const fullTime = () => {
+  // after the last half of normal time or of extra time (ask: see end_period at the top)
+  const fullTime = (ask) => {
     if (score.A !== score.B) { winner = score.A > score.B ? "A" : "B"; ended = extraTime ? "extra_time" : "normal"; }
-    else if (cfg.knockout) needsDecision = true;
+    else if (cfg.knockout || ask) needsDecision = true;
     else { winner = "draw"; ended = "draw"; }
   };
 
@@ -224,7 +229,7 @@ function compute(events, match) {
     }
 
     if (needsDecision) {
-      if (e.type === "extra_time" && !extraTime) {
+      if (e.type === "extra_time" && !extraTime && cfg.knockout) {
         extraTime = true; needsDecision = false; started = period();     // extra time kicks off at once
       } else if (e.type === "shootout_start") {
         const s = shootoutStartOf(d);
@@ -238,6 +243,8 @@ function compute(events, match) {
         }
       } else if (e.type === "finish" && isObject(d) && isTeam(d.winner)) {
         winner = d.winner; ended = "walkover";
+      } else if (e.type === "finish" && isObject(d) && d.winner === "draw" && !cfg.knockout) {
+        winner = "draw"; ended = "draw";
       }
       continue;
     }
@@ -294,7 +301,7 @@ function compute(events, match) {
       halves.push([current.A, current.B]);
       current.A = 0; current.B = 0;
       penaltyNow = null;
-      if (halves.length === HALVES || halves.length === HALVES + ET_HALVES) fullTime();
+      if (halves.length === HALVES || halves.length === HALVES + ET_HALVES) fullTime(d.ask === true);
     } else if (e.type === "finish") {
       if (isObject(d) && isTeam(d.winner)) { winner = d.winner; ended = "walkover"; }
     }
@@ -360,7 +367,8 @@ function compute(events, match) {
     penaltyNow: isPlaying ? penaltyNow : null,
     breakNow,
     needsDecision: !winner && needsDecision,
-    canExtraTime: !winner && needsDecision && !extraTime,
+    canExtraTime: !winner && needsDecision && !extraTime && cfg.knockout,
+    canDraw: !winner && needsDecision && !cfg.knockout,
     shootout: so,
     removable,
     status: winner ? "finished" : "live",
@@ -377,7 +385,10 @@ function validate(action, state) {
   const d = isObject(action.data) ? action.data : null;
   const t = action.type;
 
-  if (t === "finish") return d && isTeam(d.winner) ? null : "choose the winner";
+  if (t === "finish") {
+    if (d && d.winner === "draw") return state.canDraw ? null : "a draw is only possible in a level group match at full time";
+    return d && isTeam(d.winner) ? null : "choose the winner";
+  }
 
   if (state.shootout) {
     if (t !== "kick") return "the penalty shootout is on: enter the kicks";
@@ -401,15 +412,15 @@ function validate(action, state) {
   }
 
   if (state.needsDecision) {
-    if (t === "extra_time") return state.canExtraTime ? null : "extra time was already played: start the penalty shootout";
+    if (t === "extra_time") return state.canExtraTime ? null : state.canDraw ? "no extra time in a group match: choose a draw or the penalty shootout" : "extra time was already played: start the penalty shootout";
     if (t === "shootout_start") {
       if (!d || (d.kicks !== 3 && d.kicks !== 5)) return "choose 3 or 5 kicks";
       if (!isTeam(d.first)) return "choose who kicks first";
       return null;
     }
-    return "the match is level: choose extra time or the penalty shootout";
+    return "the match is level: choose " + (state.canDraw ? "a draw" : "extra time") + " or the penalty shootout";
   }
-  if (t === "extra_time" || t === "shootout_start") return "only when a knockout match is level at full time";
+  if (t === "extra_time" || t === "shootout_start") return "only when the match is level at full time";
   if (t === "kick") return "no penalty shootout is on";
 
   if (t === "period_start") {
@@ -460,8 +471,9 @@ function clean(action) {
   if (t === "kick") return kickOf(d);
   if (t === "shootout_start") return shootoutStartOf(d);
   if (t === "remove") return removeOf(d);
-  if (t === "period_start" || t === "end_period") { const p = periodOf(d); return p ? { period: p } : null; }
-  if (t === "finish") return isObject(d) && isTeam(d.winner) ? { winner: d.winner } : null;
+  if (t === "end_period") return endOf(d);
+  if (t === "period_start") { const p = periodOf(d); return p ? { period: p } : null; }
+  if (t === "finish") return isObject(d) && (isTeam(d.winner) || d.winner === "draw") ? { winner: d.winner } : null;
   return null;                                      // extra_time: no details
 }
 

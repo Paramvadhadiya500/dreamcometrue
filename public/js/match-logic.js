@@ -343,7 +343,7 @@
   function footballBanner(s) {
     if (s.status === "finished") return "";
     if (s.shootout) return "PENALTY SHOOTOUT";
-    if (s.needsDecision) return s.canExtraTime ? "FULL TIME · level: extra time or penalties next" : "Level after extra time: penalty shootout next";
+    if (s.needsDecision) return s.canDraw ? "FULL TIME · level: draw or penalties next" : s.canExtraTime ? "FULL TIME · level: extra time or penalties next" : "Level after extra time: penalty shootout next";
     var b = s.breakNow;
     if (b && b.kind === "half_time") return "HALF TIME";
     if (b && b.kind === "extra_time_half_time") return "EXTRA TIME · HALF TIME";

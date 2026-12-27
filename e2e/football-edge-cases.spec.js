@@ -143,7 +143,7 @@ test("1-8: group match: kick-off first, goal, own goal, penalty saved, red card,
     await page.locator("#fbSave").click();
     await expect(st.locator("#kbPop")).toHaveText("Yellow card: CSE #3");
 
-    // 8. 2nd half: CSE scores, END 2ND HALF -> draw 1-1
+    // 8. 2nd half: CSE scores, END 2ND HALF -> level 1-1 -> the scorer taps DRAW
     await page.locator("#fbKickoff").click();
     await goal(page, "A", 10);
     // the student's events: a heading per half, the newest half on top
@@ -152,7 +152,10 @@ test("1-8: group match: kick-off first, goal, own goal, penalty saved, red card,
     await expect(st.locator("#fbEvents ol").first().locator("li")).toHaveText(["Goal #10CSE1 - 1", "Yellow card #3CSE"]);
     await allSent(page);
     await page.locator("#fbEnd").click();
-    expect(m.dialogs.at(-1)).toContain("The score is level: the match ends as a DRAW.");
+    expect(m.dialogs.at(-1)).toContain("The score is level: next you choose DRAW or the PENALTY SHOOTOUT.");
+    await expect(st.locator("#fbBanner")).toHaveText("FULL TIME · level: draw or penalties next");
+    await expect(page.locator("#fbEtBtn")).toBeHidden();
+    await page.locator("#fbDrawBtn").click();
     await expect(page.locator("#status")).toHaveText("FINISHED. Draw 1-1");
     await expect(st.locator("#result")).toHaveText("Draw 1-1");
     await expect(st.locator("#history")).toHaveText("HT 0-1 · FT 1-1");
@@ -217,6 +220,32 @@ test("9-12, 17: knockout: extra time, remove only extra-time goals, still level 
     await expect(st.locator("#kbPop")).toHaveText("SAVED! CSE (penalty 2) · ECE WIN ON PENALTIES!");
     const kicks = (await m.pool.query("SELECT data FROM events WHERE match_id = $1 AND type = 'kick' ORDER BY seq", [m.id])).rows.map((r) => r.data);
     expect(kicks).toEqual([{ team: "B", outcome: "scored" }, { team: "A", outcome: "missed" }, { team: "B", outcome: "scored" }, { team: "A", outcome: "saved" }]);
+  } finally { await m.cleanup(); }
+});
+
+test("8b: group match level -> DRAW, UNDO, then 3 penalties: the winner is shown", async ({ page, browser }) => {
+  test.setTimeout(60000);
+  const m = await setup(page, browser);
+  const st = m.student;
+  try {
+    for (let half = 0; half < 2; half++) {
+      await page.locator("#fbKickoff").click();
+      await page.locator("#fbEnd").click();
+    }
+    await expect(page.locator("#fbDrawBtn")).toBeVisible();
+    await page.screenshot({ path: test.info().outputPath("group-level.png"), fullPage: true });
+    await page.locator("#fbDrawBtn").click();
+    await expect(page.locator("#status")).toHaveText("FINISHED. Draw 0-0");
+    await page.locator("#undo").click();
+    await expect(page.locator("#fbDrawBtn")).toBeVisible();
+    await page.locator("#fbKicks3").click();
+    await page.locator("#fbFirstB").click();
+    await page.locator("#fbShootBtn").click();
+    await kick(page, "scored"); await kick(page, "saved");
+    await expect(st.locator("#fbBanner")).toHaveText("PENALTY SHOOTOUT");
+    await kick(page, "scored"); await kick(page, "missed");
+    await expect(page.locator("#status")).toHaveText("FINISHED. ECE won 2-0 on penalties (0-0)");
+    await expect(st.locator("#result")).toHaveText("ECE won 2-0 on penalties (0-0)");
   } finally { await m.cleanup(); }
 });
 

@@ -1877,6 +1877,8 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual([footballLines(fbSt(lvl, fbK)).banner, footballLines(fbSt(lvl, fbK)).period],
     ["FULL TIME · level: extra time or penalties next", null]);
   const lvlET = [...lvl, { type: "extra_time" }, ENDH(3), KOF(4), ENDH(4)];
+  assert.strictEqual(footballLines(fbSt([...lvl.slice(0, -1), { type: "end_period", data: { period: 2, ask: true } }], fbG)).banner,
+    "FULL TIME · level: draw or penalties next", "a group match has no extra time");
   assert.deepStrictEqual([footballLines(fbSt(lvlET, fbK)).banner, footballLines(fbSt(lvlET, fbK)).history],
     ["Level after extra time: penalty shootout next", "HT 1-0 · FT 1-1 · ET HT 1-1 · AET 1-1"]);
   assert.strictEqual(footballLines(fbSt([...lvl, { type: "extra_time" }], fbK)).period, "Extra time 1st half");

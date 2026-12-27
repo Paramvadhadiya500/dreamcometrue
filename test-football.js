@@ -125,7 +125,7 @@ module.exports = function testFootball() {
   assert.strictEqual(check(level, SO(5, "X"), KNOCK), "choose who kicks first");
   assert.strictEqual(check(level, ET, KNOCK), null);
   assert.strictEqual(check(level, CARD("A", "red"), KNOCK), null, "a card at full time is still allowed");
-  assert.strictEqual(check([KO(1)], ET, KNOCK), "only when a knockout match is level at full time");
+  assert.strictEqual(check([KO(1)], ET, KNOCK), "only when the match is level at full time");
   assert.strictEqual(check([KO(1)], K("A", "scored"), KNOCK), "no penalty shootout is on");
 
   // extra time kicks off at once; extra time half time; a winner after extra time
@@ -145,6 +145,44 @@ module.exports = function testFootball() {
   assert.strictEqual(check(levelET, SO(5, "B"), KNOCK), null);
   // extra_time stored twice (a broken old row) does nothing the second time
   assert.strictEqual(run([...levelET, ET], KNOCK).needsDecision, true);
+
+  // ---- group level (user 2026-12-27): the scorer chooses DRAW or the SHOOTOUT; no extra time ----
+  // END is an entry stored BEFORE that day (no "ask"): that match stays the draw it was (tested above). ENDQ is stored now.
+  const ENDQ = { type: "end_period", data: fb.clean(END(2)) };
+  const DRAW = { type: "finish", data: { winner: "draw" } };
+  const levelG = [...level.slice(0, -1), ENDQ];
+  s = run(levelG);
+  assert.deepStrictEqual([s.status, s.winner, s.needsDecision, s.canDraw, s.canExtraTime, s.breakNow], ["live", null, true, true, false, { kind: "full_time" }]);
+  assert.deepStrictEqual(fb.result(s).finished, false, "no points before the scorer chooses");
+  assert.strictEqual(check(levelG, DRAW), null);
+  assert.strictEqual(check(levelG, SO(3, "A")), null);
+  assert.strictEqual(check(levelG, ET), "no extra time in a group match: choose a draw or the penalty shootout");
+  assert.strictEqual(check(levelG, G("A")), "the match is level: choose a draw or the penalty shootout");
+  assert.strictEqual(run([...levelG, ET]).isExtraTime, false, "a stored extra time (broken row) is ignored in a group match");
+  s = run([...levelG, DRAW]);
+  assert.deepStrictEqual([s.status, s.winner, s.ended, s.resultText, s.canDraw], ["finished", "draw", "draw", "Draw 1-1", false]);
+  assert.deepStrictEqual(fb.result(s), { finished: true, winner: "draw", forA: 1, forB: 1 });
+  assert.strictEqual(run([...levelG, DRAW, undo]).canDraw, true, "UNDO of DRAW: choose again");
+  const groupSO = [...levelG, SO(3, "A"), K("A", "scored"), K("B", "saved"), K("A", "scored"), K("B", "missed")];
+  s = run(groupSO);
+  assert.deepStrictEqual([s.winner, s.ended, s.resultText], ["A", "shootout", "Team A won 2-0 on penalties (1-1)"]);
+  assert.strictEqual(run([...levelG, SO(3, "A"), undo]).canDraw, true, "UNDO of the shootout start: choose again");
+  // a draw is refused everywhere else: while playing, in the shootout, in a knockout match
+  const noDraw = "a draw is only possible in a level group match at full time";
+  assert.strictEqual(check([KO(1)], DRAW), noDraw);
+  assert.strictEqual(check([...levelG, SO(3, "A")], DRAW), noDraw);
+  assert.strictEqual(check([...level.slice(0, -1), ENDQ], DRAW, KNOCK), noDraw);
+  assert.strictEqual(run([...level, DRAW], KNOCK).status, "live", "stored anyway in a knockout match (broken row): ignored");
+  // not level: the new entry changes nothing
+  assert.deepStrictEqual([run([KO(1), G("A"), END(1), KO(2), ENDQ]).winner, run([KO(1), G("A"), END(1), KO(2), ENDQ]).ended], ["A", "normal"]);
+  // the points table: DRAW = 1 point each, shootout = 2 for the winner and 0 for the loser
+  const { buildPointsTables } = require("./pointsTables");
+  const points = (evs) => {
+    const { tables } = buildPointsTables([{ id: "x", name: "x", sport: "football", competition: "", category: "boys", teamA: "IIIM", teamB: "ARIP", practice: false, result: fb.result(run(evs)) }]);
+    const t = tables.find((x) => x.name === "Football (Boys)");
+    return ["IIIM", "ARIP"].map((n) => t.rows.find((r) => r.team === n).points);
+  };
+  assert.deepStrictEqual([points(levelG), points([...levelG, DRAW]), points(groupSO)], [[0, 0], [1, 1], [2, 0]]);
 
   // ---- the penalty shootout ----
   const shoot = (kicks, first, list) => run([...level, SO(kicks, first), ...list], KNOCK);
@@ -305,7 +343,8 @@ module.exports = function testFootball() {
   assert.deepStrictEqual(fb.clean(SO(3, "B")), { kicks: 3, first: "B" });
   assert.deepStrictEqual(fb.clean(K("A", "saved")), { team: "A", outcome: "saved" });
   assert.deepStrictEqual(fb.clean(RM(5)), { seq: 5 });
-  assert.deepStrictEqual(fb.clean(END(2)), { period: 2 });
+  assert.deepStrictEqual([1, 2, 3, 4].map((p) => fb.clean(END(p))), [{ period: 1 }, { period: 2, ask: true }, { period: 3 }, { period: 4 }]);
+  assert.deepStrictEqual(fb.clean(DRAW), { winner: "draw" });
   assert.deepStrictEqual(fb.clean(PEN("A", "missed")), { team: "A", outcome: "missed" });
   assert.deepStrictEqual(fb.clean(PCANCEL), { cancel: true });
 
@@ -327,6 +366,7 @@ module.exports = function testFootball() {
   // ---- random matches: the score always equals the goals, a knockout always ends with a winner ----
   const rand = rng(20261128);
   const pick = (list) => list[Math.floor(rand() * list.length)];
+  let draws = 0, groupShootouts = 0;
   let shootouts = 0, extraTimes = 0, removes = 0, refused = 0, undos = 0;
   for (let game = 0; game < 400; game++) {
     const config = game % 2 ? KNOCK : GROUP;
@@ -337,7 +377,7 @@ module.exports = function testFootball() {
       let action;
       const r = rand();
       if (st.shootout) action = K(rand() < 0.1 ? (st.shootout.next === "A" ? "B" : "A") : st.shootout.next, pick(["scored", "scored", "saved", "missed"]));
-      else if (st.needsDecision) action = rand() < 0.5 && st.canExtraTime ? ET : SO(pick([3, 5]), pick(["A", "B"]));
+      else if (st.needsDecision) action = rand() < 0.5 && st.canExtraTime ? ET : rand() < 0.5 && st.canDraw ? DRAW : SO(pick([3, 5]), pick(["A", "B"]));
       else if (!st.playing) action = rand() < 0.1 ? G("A") : KO(rand() < 0.1 ? st.period + 1 : st.period);
       else if (r < 0.25) action = G(pick(["A", "B"]), 1 + Math.floor(rand() * 99), pick(["normal", "free_kick", "own_goal"]));
       else if (r < 0.32) action = PEN(pick(["A", "B"]), pick(["scored", "saved", "missed"]), 7);
@@ -355,7 +395,8 @@ module.exports = function testFootball() {
       }
       const problem = fb.validate(action, st);
       if (problem) { refused++; continue; }
-      if (action.type === "shootout_start") shootouts++;
+      if (action.type === "shootout_start") { shootouts++; if (!config.knockout) groupShootouts++; }
+      if (action === DRAW) draws++;
       if (action.type === "extra_time") extraTimes++;
       if (action.type === "remove") removes++;
       log.push({ ...action, data: fb.clean(action) });
@@ -376,6 +417,7 @@ module.exports = function testFootball() {
       assert.ok(typeof end.resultText === "string" && end.resultText.length > 0);
     }
   }
+  assert.ok(draws > 5 && groupShootouts > 5, "group: both choices were used (" + draws + ", " + groupShootouts + ")");
   assert.ok(shootouts > 10 && extraTimes > 10 && removes > 100 && refused > 100 && undos > 100,
     "the random test really used every path (" + [shootouts, extraTimes, removes, refused, undos].join(", ") + ")");
 };

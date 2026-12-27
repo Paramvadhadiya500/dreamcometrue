@@ -1092,7 +1092,19 @@ const blockedTest = (async () => {
   const h2 = [...h1, END(1), KO(2)];
   w.ctx.showState(fbState(h2));
   w.ctx.fbEndHalf();
-  assert.ok(w.confirms.at(-1).includes("The score is level: the match ends as a DRAW."), w.confirms.at(-1));
+  assert.ok(w.confirms.at(-1).includes("The score is level: next you choose DRAW or the PENALTY SHOOTOUT."), w.confirms.at(-1));
+  w.ack({ ok: true });
+
+  // a group match level at full time: DRAW or SHOOTOUT, no extra time
+  const levelG = [...h2, { type: "end_period", data: { period: 2, ask: true } }];
+  w.ctx.showState(fbState(levelG));
+  assert.ok(shown(w, "fbDecide") && !shown(w, "fbPlay"));
+  assert.deepStrictEqual([visible(w, "fbDrawBtn"), visible(w, "fbEtBtn"), text(w, "fbBreakNow")], [true, false, "FULL TIME: LEVEL"]);
+  w.ctx.fbDraw();
+  assert.ok(w.confirms.at(-1).startsWith("End the match as a DRAW 1-1? Each team gets 1 point."));
+  assert.strictEqual(last(w), JSON.stringify(["finish", { winner: "draw" }]));
+  assert.ok(shown(w, "fbWait") && !shown(w, "fbDecide"), "a second tap is not possible while it is sent");
+  assert.strictEqual(w.ctx.entryText({ matchId: "m1", type: "finish", data: { winner: "draw" } }), "Match 1: Finish match (draw)");
   w.ack({ ok: true });
 
   // a knockout match level at full time: EXTRA TIME or SHOOTOUT
@@ -1104,6 +1116,7 @@ const blockedTest = (async () => {
   w.ctx.showState(fbState(level, KNOCK));
   assert.ok(shown(w, "fbDecide") && !shown(w, "fbPlay") && !shown(w, "fbShoot"));
   assert.deepStrictEqual([w.el("fbEtBtn").style.display, w.el("fbShootBtn").disabled, text(w, "fbBreakNow")], ["inline-block", true, "FULL TIME: LEVEL"]);
+  assert.ok(!visible(w, "fbDrawBtn"), "no draw in a knockout match");
   w.ctx.fbExtraTime();
   assert.strictEqual(last(w), JSON.stringify(["extra_time", null]));
   assert.ok(shown(w, "fbPlay") && visible(w, "fbGoalA"), "extra time kicks off at once");

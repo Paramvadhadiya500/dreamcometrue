@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - Football: a level group match can go to penalties
+
+- **What:** when a football GROUP match is level at full time, the scorer now chooses DRAW (1 point each) or PENALTY SHOOTOUT (winner 2 points, loser 0). Before, it
+  ended as a draw by itself. UNDO takes the choice back. No extra time in a group match. Quarter final, semi final and final did not change. Files:
+  `engines/football.js`, `public/scorer.html`, `public/js/match-logic.js`, `audit.js`. No new migration: matches already planned get it too.
+- **Why:** the client's rules say a level match is decided by 3 penalties each, then sudden death. The owner wants both choices.
+- **Old matches:** a group match that already ended level stays a draw (tested).
+- **Scorers must know:** a level group match stays LIVE, with no points, until they tap DRAW or finish the shootout.
+- **Checked:** `node test.js` passed, all integration tests passed, all 166 browser tests passed (laptop, real server and test database). NOT tested yet: a real phone, the live server.
+- **Undo:** `git revert` this commit. Careful: with the old code a group match that was decided by penalties shows as a draw again.
+
+---
+
 ## 2026-12-27 - DEPLOYED 410b7e6: new look of the kabaddi, football and handball match page (by hand)
 
 - **What:** by hand, by the owner: deployed `410b7e6` (the 5 commits `5996ea9` to `410b7e6`: simple rows, shirt numbers in a small shirt, the fix for long
@@ -81,6 +94,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 - **Checked:** `node test.js`; `e2e/scorer-kabaddi.spec.js`; new `e2e/match-cards.spec.js` (long names, 320 / 360 / 390 / 430 px, light and dark);
   pictures looked at. Not tested on a real phone. Not deployed.
 - **Undo:** `git revert` this commit. After a deploy, open phones can keep the old files for up to 10 minutes.
+
+---
+
+## 2026-12-27 - DEPLOYED 4c50039 and second 8,000 student test: the site passes with a 90 second rush (by hand)
+
+- **What:** by hand, by the owner: deployed `4c50039` (CI green), checked on phones, then `loadtest-event.js` with 2,600 + 2,700 + 2,700 students from about
+  09:12 UTC. On the load machines only, `finalSeconds` was 90 (not 20): the owner expects a slower rush at the real event.
+- **Why:** the first 8,000 test today failed at the final (about 4,500 students in 20 s, old code).
+- **Checked (owner's output, read by Claude):** 3,861 students ran to the final in 90 s. CPU never reached 95% (0 "CPU FULL" lines). Highest: Caddy 98%, app 87%
+  (100% = one of the 2 cores). Pages p95 9 ms, 5 errors in about 946,000 requests, 0 failed connects, 0 unexpected drops, scores p95 19 ms (slowest 229 ms),
+  0 of 2,729 taps refused, 0 missed updates, 0 test matches left. Two load machines say FAIL only because they were busy themselves for a moment (518 and 618 ms).
+  NOT known: how much came from the new code and how much from the slower rush. NOT tested with the new code: a 20 second rush, 10,000 students, many hours.
+- **Undo:** deploy: check out `cb3ebf7`, build, `up -d`.
 
 ---
 

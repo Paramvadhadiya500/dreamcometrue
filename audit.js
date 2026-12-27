@@ -60,6 +60,7 @@ function footballText(e, names) {
   if (e.type === "card") return (d.color === "red" ? "Red" : "Yellow") + " card " + n(d.team) + who;
   if (e.type === "extra_time") return "Extra time";
   if (e.type === "shootout_start") return "Penalty shootout: " + d.kicks + " kicks each, " + n(d.first) + " first";
+  if (e.type === "finish" && d.winner === "draw") return "Finish match (draw)";
   if (e.type === "kick") return "Shootout kick " + n(d.team) + ": " + d.outcome;
   if (e.type === "remove") return "Remove entry #" + d.seq;
   return null;                      // the same words as the other sports
