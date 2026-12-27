@@ -9,6 +9,16 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-27 - DEPLOYED 64f68e1: football draw or penalties in a level group match (by hand)
+
+- **What:** by hand, by the owner: `git pull` to `64f68e1`, `docker compose build`, `migrate.js` ("Database is up to date"), `docker compose up -d`.
+- **Why:** the client's rules decide a level football match by penalties; the event starts on 29 December.
+- **Checked (owner's output, read by Claude):** all four containers up, db and redis healthy, `/ready` = ok. CI green for `64f68e1`. From outside, the live
+  site serves the new scorer page and match page. NOT checked: a practice match on a real phone; the backup before the deploy (not in the output).
+- **Undo:** on the server: `git checkout 410b7e6`, `docker compose build`, `docker compose up -d`. Later `git checkout main` for the new version.
+
+---
+
 ## 2026-12-27 - Football: a level group match can go to penalties
 
 - **What:** when a football GROUP match is level at full time, the scorer now chooses DRAW (1 point each) or PENALTY SHOOTOUT (winner 2 points, loser 0). Before, it
