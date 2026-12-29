@@ -101,10 +101,16 @@
     <div id="fbEvents"></div>
   </div>
 
-  <!-- handball: the half, a banner, who plays short (2-minute countdown), every card newest first -->
+  <!-- handball: the half, a banner, the shootout, who plays short (2-minute countdown), every card newest first -->
   <div id="handball" hidden>
     <p id="hbPeriod" class="current"></p>
     <p id="hbBanner" class="kb-banner" hidden></p>
+    <div id="hbShootout" class="fb-shootout" hidden>
+      <h2 class="kb-title">Penalty shootout</h2>
+      <p id="hbShootScore" class="sr-only"></p>
+      <div id="hbShootRows"></div>
+      <p id="hbShootNote" class="small"></p>
+    </div>
     <div id="hbShort" class="kb-danger"></div>
     <ul id="hbSusp" class="hb-susp" aria-label="Suspensions now"></ul>
     <h2 id="hbEventsTitle" class="kb-title" hidden>Cards</h2>

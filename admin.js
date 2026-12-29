@@ -451,7 +451,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
             (m.sport !== "kabaddi" || kabaddi.normalizeConfig(old.config).knockout === m.config.knockout) &&
             // football: same rule (group = draw or penalties, knockout = extra time / penalties)
             (m.sport !== "football" || football.normalizeConfig(old.config).knockout === m.config.knockout) &&
-            // handball: same rule (group = draw allowed, knockout = tie-break winner)
+            // handball: same rule (level group match = draw allowed, knockout = extra time / shootout)
             (m.sport !== "handball" || handball.normalizeConfig(old.config).knockout === m.config.knockout) &&
             // frisbee: the point cap decides who wins, so it must never change under a started match
             (m.sport !== "frisbee" || JSON.stringify(frisbee.normalizeConfig(old.config)) === JSON.stringify(m.config));

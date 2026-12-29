@@ -77,11 +77,16 @@ const SPORTS = {
     else detail = s.periodName;
     return { scoreA: String(s.scoreA), scoreB: String(s.scoreB), detail };
   },
-  handball: (s) => ({
-    scoreA: String(s.scoreA), scoreB: String(s.scoreB),
-    detail: s.status === "finished" ? "" : s.needsTiebreak ? "Full time" : !s.thrownOff ? ""
-      : s.breakNow && s.breakNow.kind === "half_time" ? "Half time" : s.periodName,
-  }),
+  handball: (s) => {
+    const so = s.shootout, brk = s.breakNow && s.breakNow.kind;
+    let detail;
+    if (s.status === "finished") detail = s.ended === "shootout" ? "Penalties " + pair(so.scoreA, so.scoreB) : s.ended === "extra_time" ? "After extra time" : "";
+    else if (so) detail = "Penalties " + pair(so.scoreA, so.scoreB);
+    else if (brk === "full_time" || brk === "extra_time_over") detail = "Full time";
+    else if (!s.thrownOff) detail = "";
+    else detail = brk === "half_time" ? "Half time" : s.periodName;
+    return { scoreA: String(s.scoreA), scoreB: String(s.scoreB), detail };
+  },
   frisbee: (s) => ({
     scoreA: String(s.scoreA), scoreB: String(s.scoreB),
     detail: s.status === "finished" ? "" : !s.begun ? "" : s.breakNow ? "Half time"

@@ -203,7 +203,7 @@ socket.on("score:update", (s) => {
   $("duel").hidden = isCR;
   $("current").hidden = !((isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
   const isGames = isTT || isVB || isBD;              // the points of the game now big (2026-12-05)
-  $("history").classList.toggle("games", isGames);
+  $("history").classList.toggle("games", isGames || isHB);     // one line per game / per break
   if (!isGames) { $("gameNow").hidden = true; $("gameLead").hidden = true; }
   $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW || isHB || isFR);
   $("cricket").hidden = !isCR;
@@ -466,13 +466,19 @@ function showFootball(s) {
   $("fbPenaltyTitle").textContent = lines.penalty;
   $("fbPenalty").hidden = !lines.penalty;
 
-  const so = lines.shootout;
-  $("fbShootout").hidden = !so;
-  const rows = $("fbShootRows");
+  showShootout("fb", lines.shootout);
+  showRows($("fbEvents"), lines.eventGroups, true);
+  $("fbEventsTitle").hidden = lines.eventGroups.length === 0;
+}
+
+// the penalty shootout rows of football ("fb") and handball ("hb"); so = MatchLogic's lines, null = no shootout
+function showShootout(prefix, so) {
+  $(prefix + "Shootout").hidden = !so;
+  const rows = $(prefix + "ShootRows");
   rows.textContent = "";
   if (so) {
-    $("fbShootScore").textContent = so.score;
-    $("fbShootNote").textContent = so.note;
+    $(prefix + "ShootScore").textContent = so.score;
+    $(prefix + "ShootNote").textContent = so.note;
     for (const r of so.rows) {
       const row = document.createElement("div");
       row.className = "fb-shoot-row";
@@ -499,9 +505,6 @@ function showFootball(s) {
       rows.appendChild(row);
     }
   }
-
-  showRows($("fbEvents"), lines.eventGroups, true);
-  $("fbEventsTitle").hidden = lines.eventGroups.length === 0;
 }
 
 // handball: total goals big, the half, a banner, who plays short with the 2-minute countdown, every card (newest first),
@@ -537,7 +540,8 @@ function showHandball(s) {
   $("hbPeriod").textContent = lines.period || "";
   $("hbPeriod").hidden = !lines.period;
   $("hbBanner").textContent = lines.banner;
-  $("hbBanner").hidden = !lines.banner;
+  $("hbBanner").hidden = !lines.banner || !!lines.shootout;     // the shootout has its own heading
+  showShootout("hb", lines.shootout);
   showRows($("hbEvents"), lines.eventGroups);
   $("hbEventsTitle").hidden = lines.events.length === 0;
   // tick every second while a suspension runs down; stop when nothing does

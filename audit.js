@@ -67,7 +67,7 @@ function footballText(e, names) {
 }
 
 // handball actions in words (same wording as the scorer page)
-const HB_HALVES = ["1st half", "2nd half"];
+const HB_HALVES = ["1st half", "2nd half", "Extra time"];
 const HB_CARDS = { yellow: "Warning (yellow)", two_min: "2 min suspension", red: "Red card (disqualified)" };
 function handballText(e, names) {
   const d = e.data && typeof e.data === "object" ? e.data : {};
@@ -77,6 +77,9 @@ function handballText(e, names) {
   if (e.type === "end_period" && half) return "End " + half;
   if (e.type === "goal") return "GOAL " + n(d.team);
   if (e.type === "card") return (HB_CARDS[d.color] || "Card") + " " + n(d.team) + " #" + d.shirt + (d.name ? " " + d.name : "");
+  if (e.type === "shootout_start") return "Penalty shootout: " + d.kicks + " shots each, " + n(d.first) + " first";
+  if (e.type === "finish" && d.winner === "draw") return "Finish match (draw)";
+  if (e.type === "kick") return "Shootout shot " + n(d.team) + ": " + d.outcome;
   if (e.type === "remove") return "Remove entry #" + d.seq;
   return null;                      // the same words as the other sports
 }

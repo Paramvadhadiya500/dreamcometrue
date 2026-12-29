@@ -19,6 +19,8 @@ module.exports = function testHandball() {
   const C = (team, color, shirt = 4, name) => ({ type: "card", data: { team, color, shirt, ...(name ? { name } : {}) } });
   const RM = (seq) => ({ type: "remove", data: { seq } });
   const fin = (w) => ({ type: "finish", data: { winner: w } });
+  const SO = (first = "A") => ({ type: "shootout_start", data: { kicks: 3, first } });
+  const K = (team, outcome = "scored") => ({ type: "kick", data: { team, outcome } });
   const undo = { type: "undo" };
   // rows like the database: time = the "at" second, or 1 s after the entry before
   const rows = (events, timed = true) => {
@@ -69,21 +71,97 @@ module.exports = function testHandball() {
   assert.deepStrictEqual(hb.result(s), { finished: true, winner: "B", forA: 1, forB: 2 });
   assert.strictEqual(hb.headline(run([TO(1), G("A"), END(1), TO(2), G("A")]), { A: "CSE", B: "ECE" }), "CSE 2-0 ECE (H2)");
 
-  // level: group = draw, knockout = the scorer enters the tie-break winner
+  // level: group = draw, knockout = extra time next
   const level = [TO(1), G("A"), END(1), TO(2), G("B"), END(2)];
   s = run(level);
   assert.deepStrictEqual([s.status, s.winner, s.ended, s.resultText], ["finished", "draw", "draw", "Draw 1-1"]);
   s = run(level, KNOCK);
-  assert.deepStrictEqual([s.status, s.needsTiebreak, s.breakNow, s.playing], ["live", true, { kind: "full_time" }, false]);
+  assert.deepStrictEqual([s.status, s.needsShootout, s.breakNow, s.playing, s.period], ["live", false, { kind: "full_time" }, false, 3]);
   assert.strictEqual(hb.headline(s, { A: "CSE", B: "ECE" }), "CSE 1-1 ECE (full time)");
-  assert.strictEqual(check(level, G("A"), KNOCK), "the match is level: choose the winner (referee / Sports Committee)");
-  assert.strictEqual(check(level, TO(1), KNOCK), "the match is level: choose the winner (referee / Sports Committee)");
+  assert.strictEqual(check(level, G("A"), KNOCK), "tap THROW-OFF first");
+  assert.strictEqual(check(level, TO(1), KNOCK), "1st half has already started");
+  assert.strictEqual(check(level, TO(3), KNOCK), null);
+  assert.strictEqual(check(level, SO(), KNOCK), "only when the match is level after extra time", "no shootout before extra time");
   assert.strictEqual(check(level, fin("B"), KNOCK), null);
   s = run([...level, fin("B")], KNOCK);
   assert.deepStrictEqual([s.status, s.winner, s.ended, s.resultText], ["finished", "B", "tiebreak", "Team B won on tie-break (1-1)"]);
   assert.strictEqual(hb.headline(s, { A: "CSE", B: "ECE" }), "ECE won on tie-break, 1-1");
   s = run([...level, fin("B"), undo], KNOCK);
-  assert.strictEqual(s.needsTiebreak, true, "UNDO takes the tie-break winner back");
+  assert.deepStrictEqual([s.status, s.breakNow.kind], ["live", "full_time"], "UNDO takes the winner back");
+
+  // ---- level knockout (user 2026-12-29): extra time, then 3 shots each, then one each until one team leads ----
+  const names = { A: "CSE", B: "ECE" };
+  s = run([...level, TO(3), G("A")], KNOCK);
+  assert.deepStrictEqual([s.playing, s.isExtraTime, s.periodName, s.currentA, score(s)], [true, true, "Extra time", 1, [2, 1]]);
+  assert.strictEqual(hb.headline(s, names), "CSE 2-1 ECE (extra time)");
+  assert.deepStrictEqual(s.removable, [8], "in extra time only its own goals can be removed");
+  assert.strictEqual(check([...level, TO(3)], RM(2), KNOCK), "that entry can no longer be removed");
+  assert.strictEqual(check([...level, TO(3)], TO(4), KNOCK), "bad half number", "extra time is one period");
+  s = run([...level, TO(3), G("A"), END(3)], KNOCK);
+  assert.deepStrictEqual([s.winner, s.ended, s.resultText], ["A", "extra_time", "Team A won 2-1 after extra time"]);
+  assert.strictEqual(hb.headline(s, names), "CSE 2-1 ECE (after extra time)");
+  assert.strictEqual(check(level.slice(0, 5), TO(3)), "Extra time cannot start yet", "not before the end of half 2");
+  // a 2-minute suspension goes on in extra time
+  s = run([at(0, TO(1)), at(10, END(1)), at(20, TO(2)), at(30, C("A", "two_min", 4)), at(60, END(2)), at(300, TO(3)), at(310, G("B"))], KNOCK);
+  assert.deepStrictEqual([s.suspensions[0].leftMs, s.onCourtA], [80000, 6]);
+
+  const aet = [...level, TO(3), G("A"), G("B"), END(3)];          // 2-2 after extra time
+  s = run(aet, KNOCK);
+  assert.deepStrictEqual([s.status, s.needsShootout, s.breakNow, s.shootout], ["live", true, { kind: "extra_time_over" }, null]);
+  assert.strictEqual(check(aet, G("A"), KNOCK), "level after extra time: start the penalty shootout");
+  assert.strictEqual(check(aet, SO("C"), KNOCK), "choose who shoots first");
+  assert.strictEqual(check(aet, SO("B"), KNOCK), null);
+  assert.strictEqual(check(aet, K("A"), KNOCK), "level after extra time: start the penalty shootout");
+  assert.strictEqual(run([...aet, fin("A")], KNOCK).ended, "tiebreak", "the referee may still give the winner");
+  // level GROUP match: the scorer chooses DRAW or extra time (END half 2 as the server stores it: ask)
+  const glevel = [...level.slice(0, 5), { type: "end_period", data: hb.clean(END(2)) }];
+  s = run(glevel);
+  assert.deepStrictEqual([s.status, s.canDraw, s.breakNow, s.needsShootout], ["live", true, { kind: "full_time" }, false]);
+  assert.strictEqual(check(glevel, fin("draw")), null);
+  assert.strictEqual(check(glevel, TO(3)), null);
+  s = run([...glevel, fin("draw")]);
+  assert.deepStrictEqual([s.winner, s.ended, s.resultText, s.canDraw], ["draw", "draw", "Draw 1-1", false]);
+  assert.strictEqual(run([...glevel, fin("draw"), undo]).canDraw, true, "UNDO takes the draw back");
+  assert.strictEqual(check([...glevel, TO(3)], fin("draw")), "a draw is only possible in a level group match", "not while extra time is played");
+  s = run([...glevel, TO(3), G("A"), END(3)]);
+  assert.deepStrictEqual([s.winner, s.ended], ["A", "extra_time"]);
+  const gaet = [...glevel, TO(3), END(3)];
+  s = run(gaet);
+  assert.deepStrictEqual([s.needsShootout, s.canDraw], [true, true], "still level: draw or shootout");
+  assert.strictEqual(run([...gaet, fin("draw")]).winner, "draw");
+  assert.strictEqual(run([...gaet, SO("A"), K("A"), K("B", "saved"), K("A"), K("B", "saved")]).winner, "A");
+  assert.strictEqual(run([...gaet, SO("A")]).canDraw, false);
+  assert.strictEqual(check(level, fin("draw"), KNOCK), "a draw is only possible in a level group match", "never in a knockout match");
+  assert.strictEqual(run([...level, fin("draw")], KNOCK).status, "live");
+  assert.deepStrictEqual(hb.clean(END(1)), { period: 1 });
+  const pens = (...k) => run([...aet, SO("B"), ...k], KNOCK);
+  s = pens();
+  assert.deepStrictEqual([s.needsShootout, s.shootout.kicks, s.shootout.next, s.removable], [false, 3, "B", []]);
+  const inSo = [...aet, SO("B")];
+  assert.strictEqual(check(inSo, K("A"), KNOCK), "it is Team B's shot");
+  assert.strictEqual(check(inSo, K("B", "post"), KNOCK), "choose scored, saved or missed");
+  assert.strictEqual(check(inSo, G("B"), KNOCK), "the penalty shootout is on: enter the shots");
+  assert.strictEqual(check([TO(1)], K("A"), KNOCK), "no penalty shootout is on");
+  // decided within the 3 shots, also early (2-0 after 2 each: A has 1 shot left)
+  s = pens(K("B"), K("A", "saved"), K("B"), K("A", "missed"));
+  assert.deepStrictEqual([s.status, s.winner, s.ended, s.resultText], ["finished", "B", "shootout", "Team B won 2-0 on penalties (2-2)"]);
+  assert.strictEqual(hb.headline(s, names), "ECE won on penalties 2-0, 2-2");
+  assert.deepStrictEqual(hb.result(s), { finished: true, winner: "B", forA: 2, forB: 2 }, "shootout goals are not match goals");
+  // 3 each and level: one shot each until one team leads after the same number of shots
+  const three = [K("B"), K("A"), K("B", "saved"), K("A", "missed"), K("B"), K("A")];
+  s = pens(...three);
+  assert.deepStrictEqual([s.status, s.shootout.suddenDeath, s.shootout.scoreA, s.shootout.scoreB], ["live", true, 2, 2]);
+  assert.strictEqual(hb.headline(s, names), "CSE 2-2 ECE (penalties 2-2)");
+  s = pens(...three, K("B"));
+  assert.strictEqual(s.status, "live", "the other team still has its shot");
+  s = pens(...three, K("B"), K("A"), K("B", "saved"), K("A", "saved"));
+  assert.deepStrictEqual([s.status, s.shootout.next], ["live", "B"], "both the same: one more each");
+  s = pens(...three, K("B"), K("A"), K("B", "saved"), K("A"));
+  assert.deepStrictEqual([s.winner, s.resultText, s.shootout.suddenDeath], ["A", "Team A won 4-3 on penalties (2-2)", true]);
+  s = pens(...three, K("B"), K("A", "saved"), undo);
+  assert.deepStrictEqual([s.status, s.shootout.next], ["live", "A"], "UNDO takes the last shot back");
+  assert.deepStrictEqual(hb.clean({ type: "shootout_start", data: { kicks: 9, first: "A", x: 1 } }), { kicks: 3, first: "A" });
+  assert.deepStrictEqual(hb.clean({ type: "kick", data: { team: "A", outcome: "saved", x: 1 } }), { team: "A", outcome: "saved" });
   // walkover
   s = run([fin("A")]);
   assert.deepStrictEqual([s.winner, s.ended, s.resultText], ["A", "walkover", "Team A won (walkover)"]);
@@ -187,7 +265,7 @@ module.exports = function testHandball() {
   assert.deepStrictEqual(hb.clean({ type: "card", data: { team: "B", color: "red", shirt: 7, name: "  Ravi   K " } }), { team: "B", color: "red", shirt: 7, name: "Ravi K" });
   assert.deepStrictEqual(hb.clean({ type: "card", data: { team: "B", color: "yellow", shirt: 7, name: "" } }), { team: "B", color: "yellow", shirt: 7 });
   assert.deepStrictEqual(hb.clean({ type: "period_start", data: { period: 2, x: 1 } }), { period: 2 });
-  assert.strictEqual(hb.clean({ type: "period_start", data: { period: 3 } }), null);
+  assert.strictEqual(hb.clean({ type: "period_start", data: { period: 4 } }), null);
   assert.deepStrictEqual(hb.clean({ type: "finish", data: { winner: "A" } }), { winner: "A" });
 
   // ---- broken stored rows never crash compute ----

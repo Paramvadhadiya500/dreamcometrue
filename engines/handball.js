@@ -18,17 +18,30 @@
 // player who is still serving one starts when the first one ends. Without times (old rows, tests) there is no countdown.
 //
 // Events this engine understands (undo is handled by the server before events reach here). The team is inside data.
-//   period_start data = { period: 1|2 }: THROW-OFF of that half. Goals and END HALF need a half that has started.
+//   period_start data = { period: 1..3 }: THROW-OFF of that half (3 = extra time, one period without a half time). Goals and END HALF need a half that has started.
 //   goal         data = { team }: +1 goal.
 //   card         data = { team, color: yellow|two_min|red, shirt: 1-999, name? }
-//   end_period   data = { period: 1|2 }: the scorer ends that half; refused if it already ended (double press).
+//   end_period   data = { period: 1..3 }: the scorer ends that half; refused if it already ended (double press).
+//                The server adds ask: true to the end of half 2 (clean() below, since 2026-12-29): a level GROUP match then waits for
+//                the scorer (DRAW or extra time). An older entry has no "ask": that match stays the draw it was.
 //   remove       data = { seq }: take out a wrong goal or card (everything after it is counted again without it).
-//   finish       data = { winner: A|B }: walkover, or the tie-break winner of a level knockout match (rule 9: the committee decides).
+//                A goal of normal time only until the extra time throw-off, a goal of extra time only until the shootout.
+//   shootout_start data = { kicks: 3, first: A|B }: level after extra time -> penalty shootout, "first" shoots first.
+//   kick         data = { team, outcome: scored|saved|missed }: one shot; the team must be the one whose turn it is.
+//   finish       data = { winner: A|B }: walkover, or (level at full time / after extra time) the winner the referee gives.
+//                data = { winner: "draw" }: only a level GROUP match, at full time or after extra time.
 //
-// After half 2: the higher score wins. Level: a group match is a draw; a knockout match waits for the scorer to enter
-// the winner the referee / Sports Committee gives (the college's tie rule is not decided yet).
+// After half 2: the higher score wins. Level (user 2026-12-29): in a GROUP match the scorer may enter a DRAW; else extra time
+// (ONE period, no half time), then a shootout of 3 shots each, then one shot each until one team leads after the same number of shots.
+// The shootout ends by itself, also early when one team cannot catch up (the same rule as football).
 
-const HALVES = 2;
+const { nextKicker, shootoutWinner } = require("./football");
+
+const HALVES = 2;                       // normal time
+const ET_HALVES = 1;                    // extra time: one period, no half time (user 2026-12-29)
+const ALL_HALVES = HALVES + ET_HALVES;
+const SHOTS = 3;                        // shootout: shots for each team, then one each (sudden death)
+const OUTCOMES = ["scored", "saved", "missed"];
 const HIGHLIGHTS = 10;
 const NAME_MAX = 20;
 const SHIRT_MAX = 999;
@@ -39,7 +52,7 @@ const SUSPENSIONS_TO_RED = 3;           // IHF 16:6: the third 2-minute suspensi
 const DEFAULT_CONFIG = { halfMinutes: 15, players: 7, knockout: false };
 const KNOCKOUT_STAGES = ["quarter_final", "semi_final", "final", "knockout"];
 const COLORS = ["yellow", "two_min", "red"];
-const PERIOD_NAMES = ["1st half", "2nd half"];
+const PERIOD_NAMES = ["1st half", "2nd half", "Extra time"];
 
 const isTeam = (t) => t === "A" || t === "B";
 const other = (t) => (t === "A" ? "B" : "A");
@@ -91,7 +104,12 @@ function cardOf(d) {
 }
 
 const goalOf = (d) => (isObject(d) && isTeam(d.team) ? { team: d.team } : null);
-const periodOf = (d) => (isObject(d) && Number.isInteger(d.period) && d.period >= 1 && d.period <= HALVES ? d.period : null);
+const periodOf = (d) => (isObject(d) && Number.isInteger(d.period) && d.period >= 1 && d.period <= ALL_HALVES ? d.period : null);
+// what is stored for END HALF: ask = "a level group match waits for the scorer" (see the top)
+const endOf = (d) => { const p = periodOf(d); return p ? (p === HALVES ? { period: p, ask: true } : { period: p }) : null; };
+const kickOf = (d) => (isObject(d) && isTeam(d.team) && OUTCOMES.includes(d.outcome) ? { team: d.team, outcome: d.outcome } : null);
+const shootoutStartOf = (d) => (isObject(d) && isTeam(d.first) ? { kicks: SHOTS, first: d.first } : null);
+const goalsIn = (list) => list.filter((o) => o === "scored").length;
 const removeOf = (d) => (isObject(d) && Number.isInteger(d.seq) && d.seq >= 1 ? { seq: d.seq } : null);
 
 // the time the server saved the entry, in ms; NaN when unknown
@@ -137,7 +155,9 @@ function compute(events, match) {
   const suspCount = new Map();           // player -> 2-minute suspensions so far
   const disqualified = new Map();        // player -> { team, shirt, name?, seq }
   const susp = [];                       // every suspension: { seq, team, shirt, name?, kind, from, to } in playing ms
-  let needsTiebreak = false;
+  let extraTime = false;                 // level after half 2: extra time is next, or being played
+  let needsShootout = false;             // still level after extra time: the scorer starts the shootout
+  let shootout = null;                   // { kicks, first, A: [outcome], B: [outcome] }
   let winner = null;
   let ended = null;
 
@@ -148,8 +168,11 @@ function compute(events, match) {
   let clockAt = null;                    // time of the newest entry
   const playedAt = (t) => played + (runFrom !== null ? Math.max(0, t - runFrom) : 0);
 
-  const period = () => Math.min(halves.length + 1, HALVES);
-  const playing = () => started === halves.length + 1 && halves.length < HALVES && !needsTiebreak;
+  const lastHalf = () => (extraTime ? ALL_HALVES : HALVES);
+  const period = () => Math.min(halves.length + 1, lastHalf());
+  const playing = () => started === halves.length + 1 && halves.length < lastHalf();
+  // level after half 2, extra time not thrown off yet
+  const levelFullTime = () => extraTime && halves.length === HALVES && started === HALVES;
   const mark = (kind, team, seq, extra) => {
     highlights.unshift({ kind, team, seq, ...extra, period: period(), scoreA: score.A, scoreB: score.B });
     if (highlights.length > HIGHLIGHTS) highlights = highlights.slice(0, HIGHLIGHTS);
@@ -176,7 +199,16 @@ function compute(events, match) {
     const now = clockAt === null ? 0 : clockAt;
 
     if (e.type === "finish") {
-      if (isObject(d) && isTeam(d.winner)) { winner = d.winner; ended = needsTiebreak ? "tiebreak" : "walkover"; }
+      const level = levelFullTime() || needsShootout;
+      if (isObject(d) && d.winner === "draw" && level && !cfg.knockout) { winner = "draw"; ended = "draw"; }
+      else if (isObject(d) && isTeam(d.winner)) { winner = d.winner; ended = level ? "tiebreak" : "walkover"; }
+    } else if (shootout) {                                   // only shots (and a walkover) count now
+      const k = e.type === "kick" ? kickOf(d) : null;
+      if (!k || k.team !== nextKicker(shootout)) continue;
+      shootout[k.team].push(k.outcome);
+      mark("kick", k.team, seq, { outcome: k.outcome, kickNo: shootout[k.team].length });
+      const w = shootoutWinner(shootout);
+      if (w) { winner = w; ended = "shootout"; }
     } else if (e.type === "card") {
       const c = cardOf(d);
       if (!c) continue;
@@ -198,11 +230,12 @@ function compute(events, match) {
       if (auto) card.auto = auto;
       cards.push(card);
       mark(kind === "yellow" ? "yellow_card" : kind === "red" ? "red_card" : "two_min", c.team, seq, auto ? { ...player, auto } : player);
-    } else if (needsTiebreak) {
-      continue;                                              // level knockout: only a card or the winner now
+    } else if (needsShootout) {                              // level after extra time: only a card or the shootout now
+      const x = e.type === "shootout_start" ? shootoutStartOf(d) : null;
+      if (x) { shootout = { ...x, A: [], B: [] }; needsShootout = false; }
     } else if (e.type === "period_start") {
       const p = periodOf(d);
-      if (p === halves.length + 1 && started < p && p <= HALVES) { started = p; runFrom = now; }
+      if (p === halves.length + 1 && started < p && p <= lastHalf()) { started = p; runFrom = now; }
     } else if (e.type === "goal") {
       const g = goalOf(d);
       if (!g || !playing()) continue;
@@ -215,9 +248,10 @@ function compute(events, match) {
       if (runFrom !== null) { played += Math.max(0, now - runFrom); runFrom = null; }
       halves.push([current.A, current.B]);
       current.A = 0; current.B = 0;
-      if (halves.length === HALVES) {
-        if (score.A !== score.B) { winner = score.A > score.B ? "A" : "B"; ended = "normal"; }
-        else if (cfg.knockout) needsTiebreak = true;
+      if (halves.length === HALVES || halves.length === ALL_HALVES) {
+        if (score.A !== score.B) { winner = score.A > score.B ? "A" : "B"; ended = extraTime ? "extra_time" : "normal"; }
+        else if (extraTime) needsShootout = true;
+        else if (cfg.knockout || d.ask === true) extraTime = true;
         else { winner = "draw"; ended = "draw"; }
       }
     }
@@ -228,7 +262,7 @@ function compute(events, match) {
   const isPlaying = !winner && playing();
   const playedNow = clockAt === null ? 0 : playedAt(clockAt);
   const suspensions = [];
-  if (timed && !winner) {
+  if (timed && !winner && !needsShootout && !shootout) {     // nobody plays short in the shootout
     for (const x of susp) {
       if (x.to <= playedNow) continue;
       const s = { seq: x.seq, team: x.team, shirt: x.shirt, kind: x.kind, leftMs: x.to - playedNow };
@@ -243,18 +277,37 @@ function compute(events, match) {
   const p = period();
   let breakNow = null;
   if (!winner) {
-    if (needsTiebreak) breakNow = { kind: "full_time" };
+    if (needsShootout) breakNow = { kind: "extra_time_over" };
+    else if (levelFullTime()) breakNow = { kind: "full_time" };
     else if (halves.length === 1 && started < 2) breakNow = { kind: "half_time" };
   }
 
-  // what the scorer may still take out (goals and cards; nothing once the match is over)
-  const removable = winner ? [] : [...goals.map((g) => g.seq), ...cards.map((c) => c.seq)];
+  let so = null;
+  if (shootout) {
+    const least = Math.min(shootout.A.length, shootout.B.length), most = Math.max(shootout.A.length, shootout.B.length);
+    so = {
+      kicks: shootout.kicks, first: shootout.first, A: shootout.A, B: shootout.B,
+      scoreA: goalsIn(shootout.A), scoreB: goalsIn(shootout.B),
+      next: winner ? null : nextKicker(shootout),
+      // not finished: the next shot is sudden death; finished: it was decided in sudden death
+      suddenDeath: ended === "shootout" ? most > shootout.kicks : least >= shootout.kicks,
+    };
+  }
+
+  // what the scorer may still take out (nothing once the match is over or in the shootout). A goal of normal time not after
+  // the extra time throw-off: extra time was played because of that score.
+  const inExtra = started > HALVES;
+  const removable = winner || shootout ? []
+    : [...goals.filter((g) => (g.period > HALVES) === inExtra).map((g) => g.seq), ...cards.map((c) => c.seq)];
 
   let resultText = null;
   const line = (w) => score[w] + "-" + score[other(w)];
   if (ended === "walkover") resultText = "Team " + winner + " won (walkover)";
   else if (ended === "draw") resultText = "Draw " + score.A + "-" + score.B;
   else if (ended === "normal") resultText = "Team " + winner + " won " + line(winner);
+  else if (ended === "extra_time") resultText = "Team " + winner + " won " + line(winner) + " after extra time";
+  else if (ended === "shootout") resultText = "Team " + winner + " won " + Math.max(so.scoreA, so.scoreB) + "-" + Math.min(so.scoreA, so.scoreB) +
+    " on penalties (" + score.A + "-" + score.B + ")";
   else if (ended === "tiebreak") resultText = "Team " + winner + " won on tie-break (" + score.A + "-" + score.B + ")";
 
   return {
@@ -280,7 +333,10 @@ function compute(events, match) {
     highlights,
     removable,
     breakNow,
-    needsTiebreak: !winner && needsTiebreak,
+    isExtraTime: extraTime && inExtra,
+    needsShootout: !winner && needsShootout,
+    canDraw: !winner && !cfg.knockout && (levelFullTime() || needsShootout),
+    shootout: so,
     status: winner ? "finished" : "live",
     winner,
     ended,
@@ -295,7 +351,17 @@ function validate(action, state) {
   const d = isObject(action.data) ? action.data : null;
   const t = action.type;
 
-  if (t === "finish") return d && isTeam(d.winner) ? null : "choose the winner";
+  if (t === "finish") {
+    if (d && d.winner === "draw") return state.canDraw ? null : "a draw is only possible in a level group match";
+    return d && isTeam(d.winner) ? null : "choose the winner";
+  }
+
+  if (state.shootout) {
+    if (t !== "kick") return "the penalty shootout is on: enter the shots";
+    if (!d || !isTeam(d.team)) return "bad team";
+    if (!OUTCOMES.includes(d.outcome)) return "choose scored, saved or missed";
+    return d.team === state.shootout.next ? null : "it is Team " + state.shootout.next + "'s shot";
+  }
 
   if (t === "card") {
     if (!d || !isTeam(d.team)) return "bad team";
@@ -311,19 +377,24 @@ function validate(action, state) {
     return state.removable.includes(d.seq) ? null : "that entry can no longer be removed";
   }
 
-  if (state.needsTiebreak) return "the match is level: choose the winner (referee / Sports Committee)";
+  if (state.needsShootout) {
+    if (t !== "shootout_start") return "level after extra time: start the penalty shootout";
+    return d && isTeam(d.first) ? null : "choose who shoots first";
+  }
+  if (t === "shootout_start") return "only when the match is level after extra time";
+  if (t === "kick") return "no penalty shootout is on";
 
   if (t === "period_start") {
     const p = d ? d.period : undefined;
-    if (!Number.isInteger(p) || p < 1 || p > HALVES) return "bad half number";
-    if (state.playing || p < state.halves.length + 1) return PERIOD_NAMES[p - 1] + " has already started";
+    if (!Number.isInteger(p) || p < 1 || p > ALL_HALVES) return "bad half number";
+    if (p < state.halves.length + 1 || (state.playing && p === state.halves.length + 1)) return PERIOD_NAMES[p - 1] + " has already started";
     if (p > state.halves.length + 1) return PERIOD_NAMES[p - 1] + " cannot start yet";
     return null;
   }
 
   if (t === "end_period") {
     const p = d ? d.period : undefined;
-    if (!Number.isInteger(p) || p < 1 || p > HALVES) return "bad half number";
+    if (!Number.isInteger(p) || p < 1 || p > ALL_HALVES) return "bad half number";
     if (p < state.halves.length + 1) return PERIOD_NAMES[p - 1] + " has already ended";
     if (p > state.halves.length + 1) return PERIOD_NAMES[p - 1] + " has not started yet";
     if (!state.playing) return PERIOD_NAMES[p - 1] + " has not started: tap THROW-OFF first";
@@ -346,12 +417,15 @@ function clean(action) {
   if (t === "goal") return goalOf(d);
   if (t === "card") return cardOf(d);
   if (t === "remove") return removeOf(d);
-  if (t === "period_start" || t === "end_period") { const p = periodOf(d); return p ? { period: p } : null; }
-  if (t === "finish") return isObject(d) && isTeam(d.winner) ? { winner: d.winner } : null;
+  if (t === "kick") return kickOf(d);
+  if (t === "shootout_start") return shootoutStartOf(d);
+  if (t === "end_period") return endOf(d);
+  if (t === "period_start") { const p = periodOf(d); return p ? { period: p } : null; }
+  if (t === "finish") return isObject(d) && (isTeam(d.winner) || d.winner === "draw") ? { winner: d.winner } : null;
   return null;
 }
 
-// Facts for the points table: winner A, B or "draw", and goals of each side.
+// Facts for the points table: winner A, B or "draw", and goals of each side (shootout goals NOT counted).
 function result(state) {
   return { finished: state.status === "finished", winner: state.winner || null, forA: state.scoreA, forB: state.scoreB };
 }
@@ -360,13 +434,19 @@ function result(state) {
 function headline(state, names) {
   const score = state.scoreA + "-" + state.scoreB;
   const line = names.A + " " + score + " " + names.B;
+  const so = state.shootout;
   if (state.status === "finished") {
     if (state.ended === "walkover") return names[state.winner] + " won (walkover), " + score;
     if (state.ended === "tiebreak") return names[state.winner] + " won on tie-break, " + score;
+    if (state.ended === "shootout") return names[state.winner] + " won on penalties " + Math.max(so.scoreA, so.scoreB) + "-" +
+      Math.min(so.scoreA, so.scoreB) + ", " + score;
+    if (state.ended === "extra_time") return line + " (after extra time)";
     if (state.ended === "draw") return line + " (draw)";
     return line;
   }
-  if (state.needsTiebreak) return line + " (full time)";
+  if (so) return line + " (penalties " + so.scoreA + "-" + so.scoreB + ")";
+  if (state.needsShootout || (state.breakNow && state.breakNow.kind === "full_time")) return line + " (full time)";
+  if (state.isExtraTime) return line + " (extra time)";
   if (!state.thrownOff) return line;
   if (state.breakNow && state.breakNow.kind === "half_time") return line + " (half time)";
   return line + " (H" + state.period + ")";

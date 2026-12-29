@@ -225,26 +225,27 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   (always no point); 0.7 s double-tap lock; pkPhone() replays rallyLog + the entries waiting on the phone, so it is right offline too.
   Team A / B = a team or a player name; the player names go in the Team players box (user 2026-12-25), shown under "Teams".
   Match page: "Serving: X" (MatchLogic.serveLine). NOT supported: doubles, faults (the referee decides them).
-- handball (college rules 1-9 of 2026-12-01 + IHF; Boys and Girls only; no migration: uses period_start, goal, card, end_period, remove, finish;
+- handball (college rules 1-9 of 2026-12-01 + IHF; Boys and Girls only; no migration: uses period_start, goal, card, end_period, shootout_start, kick, remove, finish;
   settings in matches.config: halfMinutes 15, players 7, knockout, always set by admin.js (2 x 15 every stage, display only; knockout = stage is not group;
   group <-> knockout cannot change after scoring starts)). Team inside data:
-  `period_start{data:{period 1|2}}` (THROW-OFF; goals / END HALF need it), `goal{data:{team}}` (+1, no shirt), `card{data:{team, color yellow|two_min|red,
+  `period_start{data:{period 1-3}}` (3 = extra time; THROW-OFF; goals / END HALF need it), `goal{data:{team}}` (+1, no shirt), `card{data:{team, color yellow|two_min|red,
   shirt 1-999, name? (max 20)}}`, `end_period{data:{period}}` (refused if already ended), `remove{data:{seq}}` (a wrong goal or card; the engine leaves
   it out and counts everything after it again), `finish{data:{winner}}` (walkover, or the tie winner), `undo`. No START MATCH (THROW-OFF does it).
   Card rules: one warning per player, three per team; a warning beyond that COUNTS as 2 min (card.kind two_min, auto "warning_limit"); the 3rd 2 min of
   a player = red (auto "third_suspension", IHF 16:6); red = disqualified (no more cards), team short for 2 min. 2-min time runs only while a half is played
   (between THROW-OFF and END HALF), measured from events.created_at (server.js reads it since 2026-12-01; other engines ignore it); a 2nd suspension of a
-  player still serving one starts after it. Level after half 2: group = draw; knockout = needsTiebreak, the scorer enters the winner
-  ("Team B won on tie-break (9-9)"). The college tie rule is NOT decided yet (user: "remind me later"; memory handball-engine).
+  player still serving one starts after it. Level after half 2: group = the scorer chooses DRAW (`finish{winner:"draw"}`, state canDraw) or extra time; knockout (user 2026-12-29) = extra time
+  (ONE period = 3, no half time, starts with THROW-OFF), still level = needsShootout: `shootout_start{data:{kicks 3, first}}`, `kick{data:{team, outcome}}`: 3 shots each,
+  then one each until one team leads after the same number of shots (rule shared with engines/football.js). At a level full time "Finish" still works (ended tiebreak).
   State: scoreA/B, currentA/B, period, periodName, thrownOff, playing, halves, goals (seq, team, period, score after), cards (seq, team, color, kind, auto?,
   shirt, name, period), warningsA/B, disqualified, suspensions (seq, team, shirt, name, kind, leftMs, startsInMs?) = still running at the newest entry,
   onCourtA/B, clockAt (ms of the newest entry) + clockRunning (pages count down from it with the server's Date header), highlights (newest 10: goal,
-  yellow_card, two_min, red_card), removable, breakNow (half_time | full_time), needsTiebreak, knockout, ended (normal|draw|tiebreak|walkover), resultText.
+  yellow_card, two_min, red_card), removable, breakNow (half_time | full_time | extra_time_over), isExtraTime, needsShootout, shootout (like football), knockout, ended (normal|extra_time|shootout|draw|tiebreak|walkover), resultText.
   Points table: forA/forB = goals, win 2 / draw 1 / loss 0.
   Scorer page: THROW-OFF, GOAL +1 / CARD under each team, card form WARNING / 2 MIN / RED + shirt + name (says what it counts as, counting cards still
-  waiting on the phone), countdown + "On court", END HALF asks, tie winner buttons, Fix a mistake, walkover.
+  waiting on the phone), countdown + "On court", END HALF asks, shootout buttons, Fix a mistake, walkover.
   Match page: MatchLogic.handballLines (countdown every second while one runs, "... plays short: 6 on court", cards list) and handballPop
-  (only new 2 MINUTES / RED CARD; goals flash the score).
+  (only new 2 MINUTES / RED CARD / shootout shot; goals flash the score).
   NOT supported: game clock, team timeouts (the countdown does not stop for them), 7-metre throws, "exclusion" (removed by the IHF in 2016), player lists.
 - frisbee (Ultimate Frisbee, college rules of 2026-12-01 + WFDF; Boys, Girls and Mix only; no migration: uses period_start, goal, end_period, break, remove, finish).
   Settings in matches.config: cap (point cap, 1-25, default 11, typed in the admin form, locked once scoring started), players 7.

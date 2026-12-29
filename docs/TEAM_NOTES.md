@@ -62,8 +62,6 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 
 ## 6. Still open (the owner has NOT decided: ask, do not choose yourself)
 
-- **Handball:** rule for a level KNOCKOUT match (7-metre shootout / extra time + shootout / keep today's
-  "scorer taps the winner" buttons).
 - **Links:** the owner still has to give the 5 links (admin page, Links tab). Chess: the website is not known yet, so any https link is allowed.
 - **Basketball:** points-table tie-break (we use point difference; FIBA uses head-to-head) - ask the college.
   Scorer briefing still to write: press END QUARTER only when officials say so; one scorer per match.

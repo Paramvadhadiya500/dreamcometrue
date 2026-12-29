@@ -9,6 +9,22 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-29 - Handball: extra time and penalty shootout when the match is level (pushed, NOT deployed yet)
+
+- **What:** level after half 2: extra time (one period, no half time, started with THROW-OFF). Still level: penalty shootout, 3 shots each, then 1 shot each until one
+  team leads. The site ends the match by itself. In a GROUP match the scorer may also choose DRAW, at full time and after extra time; a knockout
+  match has no draw. The "Finish: Team wins" buttons still work. Students see extra time and every shot, and the score at each break
+  in full words, one per line ("Half time: 1-1", "Full time: 2-2", "After extra time: 3-3") instead of "HT 1-1 · FT 2-2". A goal of normal time cannot be removed
+  after the extra time throw-off. Football uses the same shootout code on the pages as before, now shared with handball. No migration.
+  Files: engines/handball.js, cardScore.js, audit.js, admin.js (comment), loadtest-event.js, public/scorer.html, admin.html, match.html, js/match.js, js/match-logic.js.
+- **Why:** the owner decided the rule on 2026-12-29 (before: the scorer typed the winner of a level knockout match, and a level group match was always a draw).
+- **Checked:** `node test.js` passed; `node test-integration.js` passed (SIGTERM case skipped on Windows); all 169 browser tests passed. An earlier run, stopped
+  halfway, had one timeout in `e2e/admin.spec.js` ("a scored match"); it passed in the full run. NOT tested: a real phone, the real server.
+- **Good to know:** old level group matches stay a draw (their stored END HALF has no "ask"). After the deploy every handball scorer must reload the scorer page.
+- **Undo:** `git revert` the commit. Do it only when no handball match is in extra time or a shootout: the old code does not know those entries.
+
+---
+
 ## 2026-12-28 - 10,000 student load test on the 4 vCPU server: the site passes (by hand)
 
 - **What:** by hand, by the owner, on the night of 27-28 December: `loadtest-event.js` from 2 load machines, 3,500 + 3,500 students first (over 3 minutes), then

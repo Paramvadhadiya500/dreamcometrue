@@ -84,8 +84,9 @@
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." +
         (s.status === "finished" ? "" : " " + (so || pen || footballBanner(s) || FB_PERIODS[s.period - 1]) + ".");
     } else if (s.sport === "handball") {
+      var hso = s.shootout ? "Penalty shootout: " + A + " " + s.shootout.scoreA + ", " + B + " " + s.shootout.scoreB : "";
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." +
-        (s.status === "finished" ? "" : " " + (handballBanner(s) || HB_PERIODS[s.period - 1]) + ".");
+        (s.status === "finished" ? "" : " " + (hso || handballBanner(s) || HB_PERIODS[s.period - 1]) + ".");
     } else if (s.sport === "frisbee") {
       text = A + " " + s.scoreA + ", " + B + " " + s.scoreB + "." +
         (s.status === "finished" ? "" : " " + (frisbeeBanner(s) || HB_PERIODS[s.period - 1] + ", game to " + s.target) + ".");
@@ -368,6 +369,31 @@
     return r;
   }
 
+  // The penalty shootout of football and handball, one row of marks per team; null = no shootout. word = "kicks" | "shots"
+  function shootoutLines(s, word) {
+    var so = s.shootout;
+    if (!so) return null;
+    var row = function (t) {
+      var list = so[t].slice();
+      while (list.length < so.kicks) list.push("todo");
+      return { team: teamName(s, t), marks: list, label: teamName(s, t) + ": " + so[t === "A" ? "scoreA" : "scoreB"] + " scored from " + so[t].length };
+    };
+    return {
+      score: teamName(s, "A") + " " + so.scoreA + " - " + so.scoreB + " " + teamName(s, "B"),
+      rows: [row("A"), row("B")],
+      note: s.status === "finished" ? (so.suddenDeath ? "Decided in sudden death" : "")
+        : (so.suddenDeath ? "SUDDEN DEATH · " : so.kicks + " " + word + " each · ") + "Next: " + teamName(s, so.next),
+    };
+  }
+
+  // pop-up text of one shootout kick (football and handball)
+  function kickPop(next, h) {
+    var t = teamName(next, h.team);
+    var line = h.outcome === "scored" ? t + " SCORES! (penalty " + h.kickNo + ")" : (h.outcome === "saved" ? "SAVED! " : "MISSED! ") + t + " (penalty " + h.kickNo + ")";
+    if (next.status === "finished" && next.ended === "shootout") line += " · " + teamName(next, next.winner).toUpperCase() + " WIN ON PENALTIES!";
+    return line;
+  }
+
   // Football board: the half now ("1st half"; nothing before kick-off), the score at each break (HT 0-1 · FT 1-1 ·
   // AET 2-1), the banner, the live penalty, every goal / penalty / card under a heading per half (newest half first,
   // newest moment first), and the shootout.
@@ -399,28 +425,13 @@
         events: list.map(function (e) { return { text: e.text, card: e.card || null }; }) });         // short lines, for an older match.js
     }
 
-    var shoot = null;
-    var so = s.shootout;
-    if (so) {
-      var row = function (t) {
-        var list = so[t].slice();
-        while (list.length < so.kicks) list.push("todo");
-        return { team: teamName(s, t), marks: list, label: teamName(s, t) + ": " + so[t === "A" ? "scoreA" : "scoreB"] + " scored from " + so[t].length };
-      };
-      shoot = {
-        score: teamName(s, "A") + " " + so.scoreA + " - " + so.scoreB + " " + teamName(s, "B"),
-        rows: [row("A"), row("B")],
-        note: finished ? (so.suddenDeath ? "Decided in sudden death" : "")
-          : (so.suddenDeath ? "SUDDEN DEATH · " : so.kicks + " kicks each · ") + "Next: " + teamName(s, so.next),
-      };
-    }
     return {
       period: period,
       history: history,
       banner: footballBanner(s),
       penalty: !finished && s.penaltyNow ? "PENALTY TO " + teamName(s, s.penaltyNow.team).toUpperCase() + "!" : "",
       eventGroups: eventGroups,
-      shootout: shoot,
+      shootout: shootoutLines(s, "kicks"),
     };
   }
 
@@ -441,11 +452,7 @@
     if (h.kind === "penalty_missed") return "PENALTY MISSED! " + t;
     if (h.kind === "red_card") return "RED CARD! " + t + who;
     if (h.kind === "yellow_card") return "Yellow card: " + t + who;
-    if (h.kind === "kick") {
-      var line = h.outcome === "scored" ? t + " SCORES! (penalty " + h.kickNo + ")" : (h.outcome === "saved" ? "SAVED! " : "MISSED! ") + t + " (penalty " + h.kickNo + ")";
-      if (next.status === "finished" && next.ended === "shootout") line += " · " + teamName(next, next.winner).toUpperCase() + " WIN ON PENALTIES!";
-      return line;
-    }
+    if (h.kind === "kick") return kickPop(next, h);
     return null;
   }
 
@@ -491,7 +498,7 @@
   }
 
   // ---------- handball ----------
-  var HB_PERIODS = ["1st half", "2nd half"];
+  var HB_PERIODS = ["1st half", "2nd half", "Extra time"];
   function hbWho(d) { return "#" + d.shirt + (d.name ? " " + d.name : ""); }
   function hbClock(ms) {
     var sec = Math.max(0, Math.ceil(ms / 1000));
@@ -501,8 +508,11 @@
   // the banner over the score ("" = none)
   function handballBanner(s) {
     if (s.status === "finished") return "";
-    if (s.needsTiebreak) return "FULL TIME · level: the referee / Sports Committee decides the winner";
-    if (s.breakNow && s.breakNow.kind === "half_time") return "HALF TIME";
+    if (s.shootout) return "PENALTY SHOOTOUT";
+    var kind = s.breakNow && s.breakNow.kind;
+    if (kind === "extra_time_over") return s.canDraw ? "Level after extra time: draw or penalty shootout next" : "Level after extra time: penalty shootout next";
+    if (kind === "full_time") return s.canDraw ? "FULL TIME · level: draw or extra time next" : "FULL TIME · level: extra time next";
+    if (kind === "half_time") return "HALF TIME";
     if (!s.thrownOff) return "Throw-off soon";
     return "";
   }
@@ -510,15 +520,17 @@
   // Handball board. now = the server's time in ms (the page corrects its own clock with the server's Date header).
   // The state says what was left of each suspension at its newest entry (clockAt); while a half is being played
   // (clockRunning) it keeps running down here. ticking = something is counting down (the page redraws every second).
-  //   { period, banner, history: "HT 5-4 · FT 12-10", suspensions: ["ECE #4 Ravi · 2 MIN · 1:23"],
-  //     short: ["ECE plays short: 6 on court"], events: [{ text, card }], ticking }
+  //   { period, banner, history: "Half time: 5-4\nFull time: 12-10", suspensions: ["ECE #4 Ravi · 2 MIN · 1:23"],
+  //     short: ["ECE plays short: 6 on court"], events: [{ text, card }], shootout (shootoutLines), ticking }
   function handballLines(s, now) {
     var finished = s.status === "finished";
     var format = "2 x " + s.halfMinutes + " min";
     var period = null;
-    if (!finished && !s.needsTiebreak) period = s.thrownOff ? HB_PERIODS[s.period - 1] + " (" + format + ")" : format;
-    var labels = ["HT", "FT"], a = 0, b = 0;
-    var history = (s.halves || []).map(function (h, i) { a += h[0]; b += h[1]; return labels[i] + " " + a + "-" + b; }).join(" · ");
+    var level = s.breakNow && (s.breakNow.kind === "full_time" || s.breakNow.kind === "extra_time_over");
+    if (!finished && !level && !s.shootout) period = !s.thrownOff ? format : HB_PERIODS[s.period - 1] + (s.period > 2 ? "" : " (" + format + ")");
+    // the total score at each break, in full words, one per line (user 2026-12-29: students did not know HT / FT / AET)
+    var labels = ["Half time", "Full time", "After extra time"], a = 0, b = 0;
+    var history = (s.halves || []).map(function (h, i) { a += h[0]; b += h[1]; return labels[i] + ": " + a + "-" + b; }).join("\n");
 
     var gone = s.clockRunning && typeof s.clockAt === "number" && isFinite(now) ? Math.max(0, now - s.clockAt) : 0;
     var suspensions = [], off = { A: 0, B: 0 };
@@ -554,11 +566,12 @@
     });
     return {
       period: period, banner: handballBanner(s), history: history, suspensions: suspensions, short: short, events: events, eventGroups: eventGroups,
+      shootout: shootoutLines(s, "shots"),
       ticking: !finished && !!s.clockRunning && suspensions.length > 0,
     };
   }
 
-  // The big pop-up for a NEW 2-minute suspension or red card (goals only flash the score: there are many of them).
+  // The big pop-up for a NEW 2-minute suspension, red card or shootout shot (goals only flash the score: there are many of them).
   // Each moment has the seq of its entry, so a resent state, an UNDO or a removed card never pops.
   function handballPop(prev, next) {
     if (!prev || !next || next.sport !== "handball") return null;
@@ -569,6 +582,7 @@
     var t = teamName(next, h.team);
     if (h.kind === "two_min") return "2 MINUTES! " + t + " " + hbWho(h) + (h.auto === "warning_limit" ? " (warning limit)" : "") + " · " + t + " plays short";
     if (h.kind === "red_card") return "RED CARD! " + t + " " + hbWho(h) + (h.auto === "third_suspension" ? " (3rd 2 minutes)" : "") + " · disqualified";
+    if (h.kind === "kick") return kickPop(next, h);
     return null;
   }
 

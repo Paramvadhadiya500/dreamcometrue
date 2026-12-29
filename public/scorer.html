@@ -121,6 +121,7 @@
   #hbBreakNow, #hbWait { background: #fd8; padding: 6px 10px; font-weight: bold; text-align: center; margin: 4px 0; }
   #hbCourt { font-size: 17px; font-weight: bold; }
   #hbSusp { font-size: 18px; font-weight: bold; color: #036; }
+  #hbNext { font-size: 22px; }
   #hbFix { border: 2px solid #c33; border-radius: 6px; margin: 6px 2%; padding: 6px; }
   #hbFixList button { font-size: 16px; padding: 10px; margin: 4px 0; width: 100%; background: #fdd; text-align: left; overflow-wrap: anywhere; }
   /* frisbee: START HALF, GOAL +1 / TIMEOUT per team, HALF TIME, TIME UP, timeout countdown */
@@ -492,12 +493,26 @@
   </div>
 
   <!-- handball: THROW-OFF, then GOAL +1 and CARD under each team (card = warning / 2 min / red + shirt number), END HALF.
-       Level knockout: the winner the referee / Sports Committee gives. -->
+       Level: DRAW (group match only) or extra time (one period), then the shootout: 3 shots each, then one each until one team leads. -->
   <div id="hbControls" style="display:none">
     <div id="hbWait" style="display:none"></div>
-    <div id="hbTie" style="display:none">
-      <div class="kbQ">Level after 2 halves. Which team did the referee / Sports Committee declare the winner?</div>
-      <div class="kbTwo"><button class="teamA" id="hbTieA" onclick="hbTieWinner('A')">Team A</button><button class="teamB" id="hbTieB" onclick="hbTieWinner('B')">Team B</button></div>
+    <div id="hbLevel" style="display:none">
+      <div class="kbQ">Level group match. What did the referee decide?</div>
+      <button id="hbDrawBtn" class="hbWide" onclick="hbDraw()">DRAW: 1 point each</button>
+      <div class="kbQ" id="hbLevelOr"></div>
+    </div>
+    <div id="hbDecide" style="display:none">
+      <div class="kbQ">Level after extra time: PENALTY SHOOTOUT, 3 shots each. Still level: 1 more shot each until one team leads. Who shoots first?</div>
+      <div class="kbTwo"><button class="teamA" id="hbFirstA" onclick="hbPickFirst('A')">Team A</button><button class="teamB" id="hbFirstB" onclick="hbPickFirst('B')">Team B</button></div>
+      <button id="hbShootBtn" class="hbWide hbGo" onclick="hbStartShootout()" disabled>START PENALTY SHOOTOUT</button>
+    </div>
+    <div id="hbShoot" style="display:none">
+      <div class="kbQ" id="hbShootLine"></div>
+      <div class="hint" id="hbShootA"></div>
+      <div class="hint" id="hbShootB"></div>
+      <div class="bbTeam" id="hbNext"></div>
+      <div class="fbThree"><button id="hbKick_scored" onclick="hbKick('scored')">SCORED</button><button id="hbKick_saved" onclick="hbKick('saved')">SAVED</button><button id="hbKick_missed" onclick="hbKick('missed')">MISSED</button></div>
+      <div id="hbKickSent" class="hint"></div>
     </div>
     <div id="hbPlay">
       <button id="hbThrowoff" class="hbWide hbGo" onclick="hbThrowoff()">THROW-OFF 1st half</button>
@@ -1515,6 +1530,25 @@
     act("remove", null, null, { seq });
   }
 
+  // the shootout lines of football ("fb", word "kick") and handball ("hb", word "shot")
+  function showShots(prefix, s, so, word) {
+    const g = (l) => l.filter((o) => o === "scored").length;
+    const marks = (l) => {
+      const done = l.map((o) => (o === "scored" ? "O" : "X"));
+      while (done.length < so.kicks) done.push("-");
+      return done.join(" ");
+    };
+    const sudden = Math.min(so.A.length, so.B.length) >= so.kicks;
+    $(prefix + "ShootLine").textContent = "Penalties: " + teamName(s, "A") + " " + g(so.A) + " - " + g(so.B) + " " + teamName(s, "B") +
+      (sudden ? " · SUDDEN DEATH" : " · " + so.kicks + " " + word + "s each");
+    // one line per team (O scored, X saved / missed, - still to come)
+    $(prefix + "ShootA").textContent = teamName(s, "A") + ": " + marks(so.A);
+    $(prefix + "ShootB").textContent = teamName(s, "B") + ": " + marks(so.B);
+    // the shooting team in its colour, above short buttons (a long name inside them would break mid-word)
+    $(prefix + "Next").textContent = "Next " + word + ": " + teamName(s, so.next) + " (" + word + " " + (so[so.next].length + 1) + ")";
+    $(prefix + "Next").className = "bbTeam team" + so.next;
+  }
+
   // buttons from the last state this phone knows + entries still waiting
   function updateFootballUI() {
     const s = lastState;
@@ -1545,22 +1579,7 @@
 
     // the shootout
     if (ph.so) {
-      const so = ph.so;
-      const g = (l) => l.filter((o) => o === "scored").length;
-      const marks = (l) => {
-        const done = l.map((o) => (o === "scored" ? "O" : "X"));
-        while (done.length < so.kicks) done.push("-");
-        return done.join(" ");
-      };
-      const sudden = Math.min(so.A.length, so.B.length) >= so.kicks;
-      $("fbShootLine").textContent = "Penalties: " + teamName(s, "A") + " " + g(so.A) + " - " + g(so.B) + " " + teamName(s, "B") +
-        (sudden ? " · SUDDEN DEATH" : " · " + so.kicks + " kicks each");
-      // one line per team (O scored, X saved / missed, - still to come)
-      $("fbShootA").textContent = teamName(s, "A") + ": " + marks(so.A);
-      $("fbShootB").textContent = teamName(s, "B") + ": " + marks(so.B);
-      // the kicking team in its colour, above short buttons (a long name inside them would break mid-word)
-      $("fbNext").textContent = "Next kick: " + teamName(s, so.next) + " (kick " + (so[so.next].length + 1) + ")";
-      $("fbNext").className = "bbTeam team" + so.next;
+      showShots("fb", s, ph.so, "kick");
       const locked = Date.now() < fbKickBusyUntil;
       for (const o of ["scored", "saved", "missed"]) $("fbKick_" + o).disabled = locked;
     }
@@ -1617,9 +1636,11 @@
   }
 
   // ---------- handball (rules in engines/handball.js; the server checks every entry again) ----------
-  const HB_PERIODS = ["1st half", "2nd half"];
+  const HB_PERIODS = ["1st half", "2nd half", "Extra time"];
   const HB_CARD_WORDS = { yellow: "Warning", two_min: "2 MIN", red: "RED card" };
   let hbForm = null;                      // the open card form: { team, color }
+  let hbFirst = null;                     // the team chosen to shoot first in the shootout
+  let hbKickBusyUntil = 0;                // after a shot: a double tap must not become the OTHER team's shot
   let hbClockOffset = 0;                  // server time - phone time, from the Date header (a phone clock can be wrong)
 
   // the server's clock: the Date header of /api/my-matches (whole seconds, so + 0.5 s on average)
@@ -1681,18 +1702,25 @@
   }
 
   // where this phone is: the last state + the entries still waiting on this phone.
-  // unknown = an entry is waiting whose result only the server knows (the end of half 2, a finish).
+  // unknown = an entry is waiting whose result only the server knows (the end of half 2 or of extra time, the last shot, a finish).
   function hbPhase(s) {
-    const ph = { period: s.period, playing: s.playing, tie: !!s.needsTiebreak, unknown: false, waiting: 0,
+    const ph = { period: s.period, playing: s.playing, decide: !!s.needsShootout, canDraw: !!s.canDraw, unknown: false, waiting: 0,
+      so: s.shootout ? { kicks: s.shootout.kicks, first: s.shootout.first, A: s.shootout.A.slice(), B: s.shootout.B.slice() } : null,
       scoreA: s.scoreA, scoreB: s.scoreB };
     for (const x of waitingItems(s.matchId)) {
       ph.waiting += 1;
       const d = x.data || {};
-      if (x.type === "period_start") ph.playing = true;
-      else if (x.type === "end_period") { ph.playing = false; if (ph.period === 2) ph.unknown = true; else ph.period += 1; }
+      if (x.type === "period_start") { ph.playing = true; ph.canDraw = false; }
+      else if (x.type === "end_period") { ph.playing = false; if (ph.period >= 2) ph.unknown = true; else ph.period += 1; }
+      else if (x.type === "shootout_start") { ph.decide = false; ph.canDraw = false; ph.so = { kicks: d.kicks, first: d.first, A: [], B: [] }; }
+      else if (x.type === "kick" && ph.so && (d.team === "A" || d.team === "B")) ph.so[d.team].push(d.outcome);
       else if (x.type === "goal" && d.team === "A") ph.scoreA += 1;
       else if (x.type === "goal" && d.team === "B") ph.scoreB += 1;
       else if (x.type === "finish") ph.unknown = true;
+    }
+    if (ph.so) {
+      ph.so.next = fbNextKicker(ph.so);                      // the same shootout rule as football
+      if (fbShootoutWinner(ph.so)) ph.unknown = true;        // the last shot decided it: the server says the result
     }
     return ph;
   }
@@ -1700,7 +1728,8 @@
   function hbBreakText(s) {
     const b = s.breakNow;
     if (!b) return "";
-    return b.kind === "half_time" ? "HALF TIME" : "FULL TIME: LEVEL";
+    return { half_time: "HALF TIME", full_time: "FULL TIME: LEVEL. Next: " + (s.canDraw ? "DRAW or EXTRA TIME" : "EXTRA TIME"),
+      extra_time_over: "LEVEL AFTER EXTRA TIME" }[b.kind] || "";
   }
 
   // shirt number typed: 1-999, null = empty, NaN = wrong; name: "" = none, null = not allowed (the same rules as the server)
@@ -1774,7 +1803,7 @@
     const s = lastState;
     if (!s || s.sport !== "handball") return;
     const ph = hbPhase(s);
-    if (!ph.playing || ph.unknown || ph.tie) return;
+    if (!ph.playing || ph.unknown) return;
     $("hbSent").textContent = "Sent: GOAL " + teamName(s, team);
     act("goal", undefined, undefined, { team });
   }
@@ -1783,7 +1812,7 @@
     const s = lastState;
     if (!s || s.sport !== "handball") return;
     const ph = hbPhase(s);
-    if (ph.playing || ph.unknown || ph.tie) return;
+    if (ph.playing || ph.unknown || ph.decide || ph.so) return;
     act("period_start", null, null, { period: ph.period });
   }
 
@@ -1799,18 +1828,46 @@
     else if (ph.scoreA !== ph.scoreB) {
       const w = ph.scoreA > ph.scoreB ? "A" : "B";
       text += " This ENDS THE MATCH: " + teamName(s, w) + " wins " + Math.max(ph.scoreA, ph.scoreB) + "-" + Math.min(ph.scoreA, ph.scoreB) + ".";
-    } else if (s.knockout) text += " The score is level: next you enter the winner the referee / Sports Committee gives.";
-    else text += " The score is level: the match ends as a DRAW.";
+    } else if (p === 3) text += s.knockout ? " The score is level: next comes the PENALTY SHOOTOUT." : " The score is level: next you choose DRAW or the PENALTY SHOOTOUT.";
+    else if (s.knockout) text += " The score is level: next comes EXTRA TIME.";
+    else text += " The score is level: next you choose DRAW or EXTRA TIME.";
     if (ph.waiting) text += " (" + ph.waiting + " entries are still waiting to be sent: the score on this phone may be old.)";
     if (confirm(text + " You can still press UNDO afterwards.")) act("end_period", null, null, { period: p });
   }
 
-  function hbTieWinner(team) {
+  function hbDraw() {
     const s = lastState;
-    if (!s) return;
-    if (confirm(teamName(s, team) + " is the winner (referee / Sports Committee decision)? This ENDS THE MATCH. You can still press UNDO afterwards.")) {
-      act("finish", null, null, { winner: team });
+    if (!s || s.sport !== "handball") return;
+    const ph = hbPhase(s);
+    if (!ph.canDraw || ph.unknown) return;
+    if (confirm("End the match as a DRAW " + s.scoreA + "-" + s.scoreB + "? Each team gets 1 point. You can still press UNDO afterwards.")) {
+      act("finish", null, null, { winner: "draw" });
     }
+  }
+
+  function hbPickFirst(team) {
+    hbFirst = team;
+    updateHandballUI();
+  }
+
+  function hbStartShootout() {
+    const s = lastState;
+    if (!s || !hbFirst || !hbPhase(s).decide) return;
+    if (!confirm("Start the PENALTY SHOOTOUT: 3 shots each, " + teamName(s, hbFirst) + " shoots first? You can still press UNDO afterwards.")) return;
+    const first = hbFirst;
+    hbFirst = null;
+    act("shootout_start", null, null, { kicks: 3, first });
+  }
+
+  function hbKick(outcome) {
+    const s = lastState;
+    if (!s || Date.now() < hbKickBusyUntil) return;
+    const ph = hbPhase(s);
+    if (!ph.so || ph.unknown) return;
+    const team = ph.so.next;
+    hbKickBusyUntil = Date.now() + FB_KICK_LOCK_MS;
+    $("hbKickSent").textContent = "Sent: " + teamName(s, team) + " shot " + outcome.toUpperCase();
+    act("kick", null, null, { team, outcome });
   }
 
   // "Fix a mistake": the goals and cards the server still allows to remove, newest first
@@ -1839,7 +1896,7 @@
     $("hbSusp").textContent = lines.join(" · ") + (lines.length && !s.clockRunning ? " (stopped: half not being played)" : "");
     const off = (t) => run.filter((x) => x.team === t && !x.waitsMs).length;
     const court = (t) => Math.max(0, (s.players || 7) - off(t));
-    $("hbCourt").textContent = s.status === "finished" ? "" : "On court: " + teamName(s, "A") + " " + court("A") + " · " + teamName(s, "B") + " " + court("B");
+    $("hbCourt").textContent = s.status === "finished" || s.needsShootout || s.shootout ? "" : "On court: " + teamName(s, "A") + " " + court("A") + " · " + teamName(s, "B") + " " + court("B");
   }
 
   // buttons from the last state this phone knows + entries still waiting
@@ -1852,8 +1909,18 @@
     const show = (id, on) => { $(id).style.display = on ? "block" : "none"; };
     show("hbWait", ph.unknown);
     $("hbWait").textContent = ph.unknown ? "Waiting for the server (" + ph.waiting + (ph.waiting === 1 ? " entry" : " entries") + " to send). The buttons come back after that." : "";
-    show("hbTie", !ph.unknown && ph.tie);
-    show("hbPlay", !ph.unknown && !ph.tie);
+    show("hbLevel", !ph.unknown && ph.canDraw);
+    $("hbLevelOr").textContent = ph.decide ? "or the shootout:" : "or EXTRA TIME:";
+    show("hbDecide", !ph.unknown && ph.decide);
+    show("hbShoot", !ph.unknown && !!ph.so);
+    show("hbPlay", !ph.unknown && !ph.decide && !ph.so);
+    for (const t of ["A", "B"]) $("hbFirst" + t).className = "team" + t + (hbFirst === t ? " on" : "");
+    $("hbShootBtn").disabled = !hbFirst;
+    if (ph.so) {
+      showShots("hb", s, ph.so, "shot");
+      const locked = Date.now() < hbKickBusyUntil;
+      for (const o of ["scored", "saved", "missed"]) $("hbKick_" + o).disabled = locked;
+    }
 
     const f = hbForm;
     const period = HB_PERIODS[ph.period - 1] || "";
@@ -1872,10 +1939,12 @@
       $("hbSave").disabled = !!r.error;
     }
 
+    $("hbFixBtn").style.display = ph.so ? "none" : "inline-block";
+    if (ph.so) $("hbFix").style.display = "none";
     if ($("hbFix").style.display === "block") {
       const list = hbRemovable(s);
       $("hbFixHint").textContent = (ph.waiting ? ph.waiting + " entries are still waiting to be sent: this list may be old. " : "") +
-        (list.length ? "Tap the wrong entry. The LAST entry? Use UNDO instead." : "Nothing to remove.");
+        (list.length ? "Tap the wrong entry. The LAST entry? Use UNDO instead." : "Nothing to remove.") + (s.isExtraTime ? " Goals of normal time cannot be removed any more." : "");
       const box = $("hbFixList");
       box.textContent = "";
       for (const x of list) {
@@ -2688,18 +2757,20 @@
       $("hbNames").textContent = nameA + " vs " + nameB;
       for (const [t, name] of [["A", nameA], ["B", nameB]]) {
         $("hbName" + t).textContent = name;                    // full names above the buttons: nothing is cut off
-        $("hbTie" + t).textContent = name;
+        $("hbFirst" + t).textContent = name;
         $("hbFin" + t).textContent = "Finish: " + name + " wins";
       }
       $("hbA").textContent = s.scoreA;
       $("hbB").textContent = s.scoreB;
       $("hbPeriod").textContent = s.status === "finished" ? ""
-        : (HB_PERIODS[s.period - 1] || "") + " (2 x " + s.halfMinutes + " min)" + (s.thrownOff ? "" : ": no throw-off yet");
+        : s.shootout || s.needsShootout ? "Penalty shootout"
+        : (HB_PERIODS[s.period - 1] || "") + (s.period > 2 ? "" : " (2 x " + s.halfMinutes + " min)") + (s.thrownOff ? "" : ": no throw-off yet");
       const brk = s.status === "finished" ? "" : hbBreakText(s);
       $("hbBreakNow").textContent = brk;
       $("hbBreakNow").style.display = brk ? "block" : "none";
-      const parts = (s.halves || []).map((h, i) => "H" + (i + 1) + " " + h[0] + "-" + h[1]);
-      if (s.playing) parts.push("H" + s.period + " " + s.currentA + "-" + s.currentB + " (now)");
+      const label = (i) => (i < 2 ? "H" + (i + 1) : "Extra time");
+      const parts = (s.halves || []).map((h, i) => label(i) + " " + h[0] + "-" + h[1]);
+      if (s.playing) parts.push(label(s.period - 1) + " " + s.currentA + "-" + s.currentB + " (now)");
       $("hbHalves").textContent = parts.join(" · ");
       const warn = (t) => teamName(s, t) + " " + (t === "A" ? s.warningsA : s.warningsB) + " of 3";
       const dq = (s.disqualified || []).map((x) => teamName(s, x.team) + " " + hbWho(x));
@@ -2986,7 +3057,9 @@
     $("fbKickSent").textContent = "";
     $("fbFix").style.display = "none";
     hbForm = null;
+    hbFirst = null;
     $("hbSent").textContent = "";
+    $("hbKickSent").textContent = "";
     $("hbFix").style.display = "none";
     $("frSent").textContent = "";
     $("frFix").style.display = "none";

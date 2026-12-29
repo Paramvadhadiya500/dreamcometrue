@@ -20,6 +20,7 @@ const SPORTS = [
   ["football", {}],
   ["football_knockout", { knockout: true }],
   ["handball", {}],
+  ["handball_knockout", { knockout: true }],
   ["frisbee", {}],
   ["tug_of_war", {}],
   ["cricket", { overs: 2, players: 4 }],

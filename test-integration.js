@@ -925,7 +925,7 @@ test("9g2. points table (migration 015): automatic, practice, UNDO, admin correc
   }
 });
 
-test("9h. handball: no migration needed, entry times reach the engine (2-min countdown), warning limit -> 2 min, tie-break winner", async () => {
+test("9h. handball: no migration needed, entry times reach the engine (2-min countdown), warning limit -> 2 min, extra time, shootout", async () => {
   const match = "it-" + RUN + "-hb";
   await pool.query("INSERT INTO matches (id, name, sport, config) VALUES ($1, 'Integration hb', 'handball', $2)",
     [match, JSON.stringify({ halfMinutes: 15, players: 7, knockout: true })]);
@@ -961,9 +961,37 @@ test("9h. handball: no migration needed, entry times reach the engine (2-min cou
   assert.deepStrictEqual([a.ok, a.error], [false, "1st half has already ended"]);
   ok(await send("period_start", { period: 2 }), "throw-off 2");
   a = await send("end_period", { period: 2 });
-  assert.deepStrictEqual([a.state.status, a.state.needsTiebreak], ["live", true], "level knockout: the scorer enters the winner");
-  a = await send("finish", { winner: "B" });
-  assert.deepStrictEqual([a.state.status, a.state.winner, a.state.ended], ["finished", "B", "tiebreak"]);
+  assert.deepStrictEqual([a.state.status, a.state.breakNow], ["live", { kind: "full_time" }], "level knockout: extra time next");
+  ok(await send("period_start", { period: 3 }), "extra time");
+  a = await send("end_period", { period: 3 });
+  assert.strictEqual(a.state.needsShootout, true);
+  ok(await send("shootout_start", { first: "A" }), "shootout");
+  ok(await send("kick", { team: "A", outcome: "missed" }), "shot 1");
+  a = await send("kick", { team: "A", outcome: "scored" });
+  assert.deepStrictEqual([a.ok, a.error], [false, "it is Team B's shot"]);
+  ok(await send("kick", { team: "B", outcome: "scored" }), "shot 2");
+  ok(await send("kick", { team: "A", outcome: "saved" }), "shot 3");
+  a = await send("kick", { team: "B", outcome: "scored" });
+  assert.deepStrictEqual([a.state.status, a.state.winner, a.state.ended], ["finished", "B", "shootout"]);
+});
+
+test("9h2. handball group match level: DRAW or extra time; a match that ended before 2026-12-29 stays a draw", async () => {
+  const match = "it-" + RUN + "-hbg";
+  await pool.query("INSERT INTO matches (id, name, sport, config) VALUES ($1, 'Integration hb group', 'handball', $2)",
+    [match, JSON.stringify({ halfMinutes: 15, players: 7, knockout: false })]);
+  await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ('it_scorer1', $1)", [match]);
+  const s1 = await scorer("it_scorer1");
+  const send = (type, data) => act(s1, match, { id: newId(), type, data });
+  let a;
+  for (const [t, p] of [["period_start", 1], ["end_period", 1], ["period_start", 2], ["end_period", 2]]) a = await send(t, { period: p });
+  assert.deepStrictEqual([a.ok, a.state.status, a.state.canDraw], [true, "live", true]);
+  a = await send("finish", { winner: "draw" });
+  assert.deepStrictEqual([a.ok, a.state.winner, a.state.ended], [true, "draw", "draw"]);
+  // an entry as the old code stored it (no "ask"): the match stays the draw it was
+  await pool.query("UPDATE events SET data = '{\"period\": 2}' WHERE match_id = $1 AND type = 'end_period' AND data->>'period' = '2'", [match]);
+  await pool.query("DELETE FROM events WHERE match_id = $1 AND type = 'finish'", [match]);
+  const rows = (await pool.query("SELECT seq, type, data, created_at FROM events WHERE match_id = $1 ORDER BY seq", [match])).rows;
+  assert.strictEqual(require("./engines").getEngine("handball").compute(rows, { config: { knockout: false } }).winner, "draw");
 });
 
 test("9i. frisbee: no migration needed (break = timeout), START 1ST HALF, timeout countdown from entry times, time up, cap", async () => {

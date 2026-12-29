@@ -1532,6 +1532,9 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual(Object.values(hh).sort((a, b) => a.seq - b.seq).map((r) => r.text), [
     "Throw-off: 1st half", "GOAL CSE", "Warning (yellow) ECE #5 Ravi", "2 min suspension ECE #6", "Red card (disqualified) CSE #7",
     "Remove entry #2", "End 1st half"]);
+  assert.deepStrictEqual(hist("handball", [{ seq: "1", type: "period_start", data: { period: 3 } }, { seq: "2", type: "shootout_start", data: { kicks: 3, first: "B" } },
+    { seq: "3", type: "kick", data: { team: "B", outcome: "saved" } }]).rows.map((r) => r.text).sort(),
+    ["Penalty shootout: 3 shots each, ECE first", "Shootout shot ECE: saved", "Throw-off: Extra time"]);
   assert.deepStrictEqual([hh[2].after, hh[6].after, hh[7].after], ["CSE 1-0 ECE (H1)", "CSE 0-0 ECE (H1)", "CSE 0-0 ECE (half time)"]);
 
   // frisbee: every action in words, and the score after it
@@ -1950,7 +1953,7 @@ const { createQueue } = require("./public/queue");
   const h2 = hbSt([HTO(1, 0), HC("A", "red", 3, 880), HEND(1, 900)]);
   hl = handballLines(h2, T0 + 2000000);
   assert.deepStrictEqual([hl.period, hl.banner, hl.history, hl.suspensions, hl.short, hl.ticking],
-    ["2nd half (2 x 15 min)", "HALF TIME", "HT 0-0", ["CSE #3 · RED CARD · 1:40 (stopped)"], ["CSE plays short: 6 on court"], false]);
+    ["2nd half (2 x 15 min)", "HALF TIME", "Half time: 0-0", ["CSE #3 · RED CARD · 1:40 (stopped)"], ["CSE plays short: 6 on court"], false]);
   assert.strictEqual(scoreSentence(h2), "CSE 0, ECE 0. HALF TIME.");
   // the warning limit and the 3rd 2 minutes in the list (newest first)
   const h3 = hbSt([HTO(1, 0), HC("A", "yellow", 5, 1), HC("A", "yellow", 5, 2), HC("B", "two_min", 8, 3), HC("B", "two_min", 8, 4), HC("B", "two_min", 8, 5)]);
@@ -1968,12 +1971,33 @@ const { createQueue } = require("./public/queue");
   // finished / level knockout
   const hbLvl = [HTO(1), HG("A"), HEND(1), HTO(2), HG("B"), HEND(2)];
   hl = handballLines(hbSt(hbLvl, true), T0);
-  assert.deepStrictEqual([hl.period, hl.banner, hl.history], [null, "FULL TIME · level: the referee / Sports Committee decides the winner", "HT 1-0 · FT 1-1"]);
+  assert.deepStrictEqual([hl.period, hl.banner, hl.history], [null, "FULL TIME · level: extra time next", "Half time: 1-0\nFull time: 1-1"]);
   const hbDone = hbSt([...hbLvl, { type: "finish", data: { winner: "B" } }], true);
   hl = handballLines(hbDone, T0);
   assert.deepStrictEqual([hl.period, hl.banner, hl.suspensions], [null, "", []]);
   assert.strictEqual(scoreSentence(hbDone), "Match finished. Team B won on tie-break (1-1). CSE 1, ECE 1.");
-  // pop-ups: only a NEW 2 minutes or red card (goals flash the score)
+  // extra time and the shootout (user 2026-12-29); a group match may also end as a draw
+  const hbGl = [...hbLvl.slice(0, 5), { type: "end_period", data: { period: 2, ask: true } }];
+  assert.strictEqual(handballLines(hbSt(hbGl), T0).banner, "FULL TIME · level: draw or extra time next");
+  const hbEt = [...hbLvl, HTO(3)];
+  hl = handballLines(hbSt(hbEt, true), T0);
+  assert.deepStrictEqual([hl.period, hl.banner, hl.shootout], ["Extra time", "", null]);
+  const hbAet = [...hbEt, HEND(3)];
+  hl = handballLines(hbSt(hbAet, true), T0);
+  assert.deepStrictEqual([hl.period, hl.banner, hl.history], [null, "Level after extra time: penalty shootout next", "Half time: 1-0\nFull time: 1-1\nAfter extra time: 1-1"]);
+  const hbSo = [...hbAet, { type: "shootout_start", data: { kicks: 3, first: "A" } }];
+  const hbK1 = [...hbSo, { type: "kick", data: { team: "A", outcome: "scored" } }];
+  hl = handballLines(hbSt(hbK1, true), T0);
+  assert.deepStrictEqual([hl.shootout.rows[0].marks, hl.shootout.note], [["scored", "todo", "todo"], "3 shots each · Next: ECE"]);
+  assert.strictEqual(scoreSentence(hbSt(hbK1, true)), "CSE 1, ECE 1. Penalty shootout: CSE 1, ECE 0.");
+  assert.strictEqual(handballPop(hbSt(hbSo, true), hbSt(hbK1, true)), "CSE SCORES! (penalty 1)");
+  const { cardScore: hbCard } = require("./cardScore");
+  {
+    assert.strictEqual(hbCard("handball", hbSt(hbLvl, true)).detail, "Full time");
+    assert.strictEqual(hbCard("handball", hbSt(hbEt, true)).detail, "Extra time");
+    assert.ok(hbCard("handball", hbSt(hbK1, true)).detail.startsWith("Penalties 1"));
+  }
+  // pop-ups: only a NEW 2 minutes, red card or shootout shot (goals flash the score)
   const hbBase = [HTO(1, 0), HG("A", 1)];
   assert.strictEqual(handballPop(null, hbSt(hbBase)), null, "the page just opened");
   assert.strictEqual(handballPop(hbSt([HTO(1, 0)]), hbSt(hbBase)), null, "a goal: no pop-up");

@@ -1541,7 +1541,7 @@ const blockedTest = (async () => {
   ok("START MATCH: shown before the first entry, hidden while waiting, back after UNDO, not for cricket / football");
 }
 
-// ---- 13. handball: THROW-OFF, GOAL +1, card form (warning limit -> 2 min), countdown, END HALF, tie winner, remove, offline ----
+// ---- 13. handball: THROW-OFF, GOAL +1, card form (warning limit -> 2 min), countdown, END HALF, extra time, shootout, remove, offline ----
 {
   const handball = require("./engines/handball");
   const { effectivePoints } = require("./engine");
@@ -1662,7 +1662,7 @@ const blockedTest = (async () => {
   w.setConfirm(false);
   w.ctx.hbEndHalf();
   assert.strictEqual(w.sent.length, 0, "Cancel: nothing sent");
-  assert.ok(w.confirms[w.confirms.length - 1].includes("The score is level: the match ends as a DRAW."));
+  assert.ok(w.confirms[w.confirms.length - 1].includes("The score is level: next you choose DRAW or EXTRA TIME."));
   w.setConfirm(true);
   w.ctx.hbGoal("A");                                                             // waiting on the phone: counted in the question
   w.ctx.hbEndHalf();
@@ -1671,14 +1671,60 @@ const blockedTest = (async () => {
   assert.ok(shown(w, "hbWait") && !shown(w, "hbPlay"), "the end of half 2 waits: the buttons wait for the server");
   w.ack({ ok: true }); w.ack({ ok: true });
 
-  // level knockout: the winner buttons
-  w.ctx.showState(hbState([TO(1), G("A"), END(1), TO(2), G("B"), END(2)], KNOCK));
-  assert.ok(shown(w, "hbTie") && !shown(w, "hbPlay"), "tie: only the winner (and walkover / fix)");
-  assert.deepStrictEqual([text(w, "hbTieA"), text(w, "hbBreakNow")], ["CSE", "FULL TIME: LEVEL"]);
-  w.ctx.hbTieWinner("B");
-  assert.ok(w.confirms[w.confirms.length - 1].startsWith("ECE is the winner (referee / Sports Committee decision)?"));
-  assert.strictEqual(last(w), JSON.stringify(["finish", { winner: "B" }]));
+  // level group match: DRAW or the extra time throw-off
+  const gEnd = [TO(1), END(1), TO(2), { type: "end_period", data: { period: 2, ask: true } }];
+  w.ctx.showState(hbState(gEnd));
+  assert.ok(shown(w, "hbLevel") && shown(w, "hbPlay") && visible(w, "hbThrowoff"));
+  assert.strictEqual(text(w, "hbBreakNow"), "FULL TIME: LEVEL. Next: DRAW or EXTRA TIME");
+  w.ctx.hbDraw();
+  assert.ok(w.confirms[w.confirms.length - 1].startsWith("End the match as a DRAW 0-0?"));
+  assert.strictEqual(last(w), JSON.stringify(["finish", { winner: "draw" }]));
   w.ack({ ok: true });
+  w.ctx.showState(hbState(gEnd));
+  w.ctx.hbThrowoff();
+  assert.ok(!shown(w, "hbLevel"), "extra time waits on the phone: no draw any more");
+  w.ack({ ok: true });
+  w.ctx.showState(hbState([...gEnd, TO(3), END(3)]));
+  assert.ok(shown(w, "hbLevel") && shown(w, "hbDecide") && !shown(w, "hbPlay"), "after extra time: draw or shootout");
+  // level knockout: THROW-OFF of extra time, then the shootout
+  const lvl = [TO(1), G("A"), END(1), TO(2), G("B")];
+  w.ctx.showState(hbState(lvl, KNOCK));
+  w.setConfirm(false); w.ctx.hbEndHalf(); w.setConfirm(true);
+  assert.ok(w.confirms[w.confirms.length - 1].includes("The score is level: next comes EXTRA TIME."));
+  w.ctx.showState(hbState([...lvl, END(2)], KNOCK));
+  assert.ok(!shown(w, "hbLevel") && !shown(w, "hbDecide") && !shown(w, "hbShoot") && shown(w, "hbPlay"));
+  assert.deepStrictEqual([text(w, "hbThrowoff"), text(w, "hbBreakNow")], ["THROW-OFF Extra time", "FULL TIME: LEVEL. Next: EXTRA TIME"]);
+  w.ctx.hbThrowoff();
+  assert.strictEqual(last(w), JSON.stringify(["period_start", { period: 3 }]));
+  w.ack({ ok: true });
+  const aet = [...lvl, END(2), TO(3)];
+  w.ctx.showState(hbState(aet, KNOCK));
+  assert.deepStrictEqual([text(w, "hbPeriod"), text(w, "hbHalves")], ["Extra time", "H1 1-0 · H2 0-1 · Extra time 0-0 (now)"]);
+  w.ctx.hbEndHalf();
+  assert.ok(w.confirms[w.confirms.length - 1].includes("next comes the PENALTY SHOOTOUT"));
+  assert.ok(shown(w, "hbWait"), "the end of extra time waits for the server");
+  w.ack({ ok: true });
+  w.ctx.showState(hbState([...aet, END(3)], KNOCK));
+  assert.ok(shown(w, "hbDecide") && !shown(w, "hbPlay") && w.el("hbShootBtn").disabled, "who shoots first?");
+  w.ctx.hbPickFirst("B");
+  assert.ok(!w.el("hbShootBtn").disabled);
+  w.ctx.hbStartShootout();
+  assert.ok(w.confirms[w.confirms.length - 1].startsWith("Start the PENALTY SHOOTOUT: 3 shots each, ECE shoots first?"));
+  assert.strictEqual(last(w), JSON.stringify(["shootout_start", { kicks: 3, first: "B" }]));
+  assert.ok(shown(w, "hbShoot"), "the phone already shows the shootout");
+  w.ack({ ok: true });
+  const so = [...aet, END(3), { type: "shootout_start", data: { kicks: 3, first: "B" } }];
+  w.ctx.showState(hbState(so, KNOCK));
+  assert.deepStrictEqual([text(w, "hbNext"), text(w, "hbShootLine"), w.el("hbFixBtn").style.display],
+    ["Next shot: ECE (shot 1)", "Penalties: CSE 0 - 0 ECE · 3 shots each", "none"]);
+  w.ctx.hbKick("scored");
+  assert.strictEqual(last(w), JSON.stringify(["kick", { team: "B", outcome: "scored" }]));
+  const sentNow = w.sent.length;
+  w.ctx.hbKick("scored");
+  assert.strictEqual(w.sent.length, sentNow, "a double tap is not the other team's shot");
+  assert.strictEqual(text(w, "hbNext"), "Next shot: CSE (shot 1)");
+  w.ack({ ok: true });
+  w.advance(2000);
 
   // fix a mistake: goals and cards, newest first
   w.ctx.showState(hbState([TO(1), G("A"), C("B", "yellow", 5), C("B", "yellow", 5)]));
@@ -1706,7 +1752,7 @@ const blockedTest = (async () => {
   assert.ok(!shown(w, "hbView") && !shown(w, "hbControls"));
   w.ctx.showState(hbState([TO(1)]));
   assert.ok(!shown(w, "hbForm") && shown(w, "hbTeams"), "the old card form is gone");
-  ok("handball: throw-off, goals, card form with the warning limit, countdown, END HALF, tie winner, remove");
+  ok("handball: throw-off, goals, card form with the warning limit, countdown, END HALF, extra time, shootout, remove");
 }
 
 // ---- 14. frisbee: START HALF, GOAL +1 (lock, winning goal asks), TIMEOUT (1 per half, countdown), HALF TIME, TIME UP, remove ----
