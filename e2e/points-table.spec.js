@@ -100,6 +100,93 @@ test("admin: practice box, table, correction; student: all teams, no tabs for cr
   }
 });
 
+// Badminton (user 2026-12-29): team against team. Girls: first to win 2 of 3 (single, double, single) gets 2 points.
+test("badminton: P / S / Db / Pts, points only when the meeting is won, correction of the team wins", async ({ page, browser }) => {
+  const pool = openDb();
+  const name = "E2E Bd " + RUN;
+  const T = "Badminton (Girls)";
+  const ids = ["s1", "d1", "s2"].map((x) => "e2e-" + RUN + "-bd" + x);
+  const socket = await scorerSocket(BASE_URL);
+  try {
+    for (const id of ids) {
+      await pool.query(
+        `INSERT INTO matches (id, name, sport, config, team_a, team_b, category, stage) VALUES ($1, $2, 'badminton', $3, 'MTIN', 'BDIAS', 'girls', 'group')`,
+        [id, name, JSON.stringify({ bestOf: 3, gamePoints: 15, winBy: 2, cap: 21, ...(id.endsWith("d1") && { doubles: true }) })]);
+      await pool.query("INSERT INTO match_scorers (username, match_id) VALUES ($1, $2)", [SCORER, id]);
+    }
+    const win = async (id, winner) => {
+      const a = await socket.timeout(5000).emitWithAck("score:action", { matchId: id, id: "fin-" + id, type: "finish", data: { winner } });
+      expect(a.ok, JSON.stringify(a)).toBe(true);
+    };
+    await win(ids[0], "A");
+    await win(ids[1], "B");
+
+    await page.goto("/admin.html");
+    await page.locator("#u").fill(ADMIN);
+    await page.locator("#p").fill(PASSWORD);
+    await page.getByRole("button", { name: "Log in" }).click();
+    await page.locator("#tabPoints").click();
+    await page.locator("#ptTable").selectOption(T);
+    await page.locator("#ptRefresh").click();
+    const numbers = async (team, want) => { for (let i = 0; i < want.length; i++) await expect(cells(page, team).nth(i + 1)).toHaveText(want[i]); };
+    await numbers("MTIN", ["2", "1", "0", "0"]);                  // 1-1: no points yet
+    await numbers("BDIAS", ["2", "0", "1", "0"]);
+    await win(ids[2], "A");
+    await page.locator("#ptRefresh").click();
+    await numbers("MTIN", ["3", "2", "0", "2"]);
+    await numbers("BDIAS", ["3", "0", "1", "0"]);
+
+    await page.getByRole("button", { name: "Edit ARIP" }).click();
+    await expect(page.locator("#ptWonLabel")).toHaveText("Team wins");
+    await expect(page.locator("#ptLost")).toBeHidden();
+    await expect(page.locator("#ptDrawn")).toBeHidden();
+    await page.locator("#ptWon").fill("1");
+    await page.locator("#ptReason").fill("other team forfeited");
+    await page.locator("#ptSave").click();
+    await numbers("ARIP", ["0", "0", "0", "2"]);
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/bd-admin.png", fullPage: true });
+    // another sport has the three boxes again
+    await page.locator("#ptTable").selectOption("Badminton (Male Faculty)");
+    await expect(page.locator("#ptRows th")).toHaveText(["Team", "P", "S", "Pts", "Diff", ""]);
+    await page.getByRole("button", { name: "Edit CHRF" }).click();
+    await expect(page.locator("#ptLost")).toBeHidden();
+    await expect(page.locator("#ptHint")).toContainText("P and S always come from the matches");
+    await page.locator("#ptTable").selectOption("Table Tennis (Male Faculty)");
+    await page.getByRole("button", { name: "Edit CHRF" }).click();
+    await expect(page.locator("#ptLost")).toBeVisible();
+    await expect(page.locator("#ptWonLabel")).toHaveText("Won");
+
+    const phone = await browser.newPage({ viewport: { width: 360, height: 740 } });
+    await phone.goto("/#badminton/points/girls");
+    await expect(phone.locator("#list h2")).toHaveText([T]);
+    await expect(phone.locator(".guide > div")).toHaveText(["PMatches played (singles + doubles)", "SSingles won", "DbDoubles won", "PtsTotal points"]);
+    await expect(phone.locator(".rule")).toHaveText("Two teams play up to 3 matches: 2 singles and 1 double. The first team to win 2 gets 2 points, the other team 0.");
+    await expect(phone.locator("th")).toHaveText(["Team", "P", "S", "Db", "Pts"]);
+    await expect(phone.locator("tr", { hasText: "MTIN" }).locator("td")).toHaveText(["MTIN", "3", "2", "0", "2"]);
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
+    if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + "/bd-phone.png" });
+    await phone.getByRole("navigation", { name: "Category" }).getByRole("link", { name: "Boys" }).click();
+    await expect(phone.locator(".rule")).toContainText("up to 5 matches: 3 singles and 2 doubles. The first team to win 3 gets 2 points");
+    await phone.getByRole("navigation", { name: "Category" }).getByRole("link", { name: "Male Faculty", exact: true }).click();
+    await expect(phone.locator(".rule")).toHaveText("Two teams play up to 3 matches, all singles. The first team to win 2 gets 2 points, the other team 0.");
+    await expect(phone.locator(".guide > div")).toHaveText(["PMatches played", "SSingles won", "PtsTotal points"]);
+    await expect(phone.locator("th")).toHaveText(["Team", "P", "S", "Pts"]);
+    await expect(phone.locator("tr", { hasText: "CHRF" }).locator("td")).toHaveText(["CHRF", "0", "0", "0"]);
+    expect(await phone.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
+    if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + "/bd-faculty.png" });
+    await phone.goto("/#table-tennis/points");
+    await expect(phone.locator("th")).toHaveText(["Team", "P", "W", "L", "D", "Pts"]);
+    await expect(phone.locator(".rule")).toHaveCount(0);
+    await phone.close();
+  } finally {
+    socket.close();
+    await pool.query("DELETE FROM points_corrections WHERE table_name = $1", [T]);
+    for (const table of ["events", "match_scorers"]) await pool.query("DELETE FROM " + table + " WHERE match_id = ANY($1)", [ids]);
+    await pool.query("DELETE FROM matches WHERE id = ANY($1)", [ids]);
+    await pool.end();
+  }
+});
+
 // Faculty volleyball (user 2026-12-26): every set to 15; Shooting Volleyball is made with one choice in the form.
 // The longest team names must fit on a 360 px phone: card, match page, scorer page.
 test("Shooting Volleyball: admin form, sets to 15, long faculty names fit on the phone", async ({ page, browser }) => {

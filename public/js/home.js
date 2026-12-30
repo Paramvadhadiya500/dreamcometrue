@@ -217,10 +217,16 @@ function linkBox(kind, url) {
 }
 
 // What the short column names mean, in one small box above the tables (user 2026-12-26). The points come from the server.
-function pointsGuide(points) {
+// format: only badminton, team against team (user 2026-12-29; TEAM_FORMATS in pointsTables.js), else undefined.
+function pointsGuide(points, format) {
   const pts = (n) => " = " + n + (n === 1 ? " point" : " points");
   const list = el("dl", undefined, "guide");
-  for (const [short, text] of [                       // same order as the columns of the table
+  for (const [short, text] of format ? [
+    ["P", "Matches played" + (format.doubles ? " (singles + doubles)" : "")],
+    ["S", "Singles won"],
+    ...(format.doubles ? [["Db", "Doubles won"]] : []),       // faculty: only singles, no Db column
+    ["Pts", "Total points"],
+  ] : [                                               // same order as the columns of the table
     ["P", "Played"],
     ["W", "Won" + pts(points.win)],
     ["L", "Lost" + pts(points.loss)],
@@ -232,6 +238,13 @@ function pointsGuide(points) {
     list.appendChild(item);
   }
   return list;
+}
+
+// Badminton: how a team gets its points, in one line under the guide
+function formatRule(points, f) {
+  const kinds = f.doubles ? ": " + f.singles + " singles and " + f.doubles + (f.doubles === 1 ? " double" : " doubles") : ", all singles";
+  return el("p", "Two teams play up to " + (f.singles + f.doubles) + " matches" + kinds + ". The first team to win "
+    + f.need + " gets " + points.win + " points, the other team " + points.loss + ".", "rule");
 }
 
 // One button per category (Boys, Girls, ...) above the table: 17 teams each, so only one table at a time.
@@ -252,13 +265,13 @@ function renderTable(c) {
   wrap.appendChild(el("h2", c.name, "comp"));
   const t = el("table");
   const head = el("tr");
-  const cols = ["Team", "P", "W", "L", "D", "Pts"];      // score difference: not shown (user 2026-12-26), it still decides the order of equal teams
+  const cols = c.format ? ["Team", "P", "S", ...(c.format.doubles ? ["Db"] : []), "Pts"] : ["Team", "P", "W", "L", "D", "Pts"];      // score difference: not shown (user 2026-12-26), it still decides the order of equal teams
   cols.forEach((h, i) => head.appendChild(el("th", h, i === 0 ? "team" : "")));
   t.appendChild(head);
   c.rows.forEach((r) => {
     const tr = el("tr");
     tr.appendChild(el("td", r.team, "team"));
-    [r.played, r.won, r.lost, r.drawn].forEach((v) => tr.appendChild(el("td", String(v))));
+    (c.format ? [r.played, r.singles, ...(c.format.doubles ? [r.doubles] : [])] : [r.played, r.won, r.lost, r.drawn]).forEach((v) => tr.appendChild(el("td", String(v))));
     tr.appendChild(el("td", String(r.points), "pts"));
     t.appendChild(tr);
   });
@@ -459,7 +472,10 @@ function render() {
       }
       if (tables.length === 0) message("The points table comes with the first match of this sport.");
       if (tables.length && standings.points) {
-        nodes.push(keep("points-guide", JSON.stringify(standings.points), () => pointsGuide(standings.points)));
+        const format = tables[0].format;           // a sport with a format shows one table at a time
+        const sig = JSON.stringify([standings.points, format]);
+        nodes.push(keep("points-guide", sig, () => pointsGuide(standings.points, format)));
+        if (format) nodes.push(keep("points-rule", sig, () => formatRule(standings.points, format)));
       }
       tables.forEach((x) => nodes.push(keep("table:" + x.name, JSON.stringify(x), () => renderTable(x))));
     }

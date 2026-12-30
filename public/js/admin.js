@@ -619,7 +619,8 @@ function renderPoints() {
   else {
     const t = el("table", undefined, "ptable");
     const head = el("tr");
-    for (const h of ["Team", "P", "W", "L", "D", "Pts", "Diff", ""]) head.appendChild(el("th", h));
+    const f = table.format;                      // badminton: team against team (pointsTables.js); faculty has no doubles
+    for (const h of f ? ["Team", "P", "S", ...(f.doubles ? ["Db"] : []), "Pts", "Diff", ""] : ["Team", "P", "W", "L", "D", "Pts", "Diff", ""]) head.appendChild(el("th", h));
     t.appendChild(head);
     for (const r of table.rows) {
       const tr = el("tr", undefined, r.correction ? "fixed" : "");
@@ -630,11 +631,11 @@ function renderPoints() {
         name.appendChild(el("div", "Corrected " + parts.join(", ") + " by " + c.by + ", " + new Date(c.at).toLocaleString([], timeFmt) + ": " + c.reason, "small"));
       }
       tr.appendChild(name);
-      for (const v of [r.played, r.won, r.lost, r.drawn, r.points, r.diff]) tr.appendChild(el("td", String(v)));
+      for (const v of f ? [r.played, r.singles, ...(f.doubles ? [r.doubles] : []), r.points, r.diff] : [r.played, r.won, r.lost, r.drawn, r.points, r.diff]) tr.appendChild(el("td", String(v)));
       const cell = el("td");
       const edit = el("button", "Edit");
       edit.setAttribute("aria-label", "Edit " + r.team);
-      edit.onclick = () => openPointsForm(table.name, r);
+      edit.onclick = () => openPointsForm(table, r);
       cell.appendChild(edit);
       if (r.correction) {
         const undo = el("button", "Remove");
@@ -654,16 +655,23 @@ function renderPoints() {
   bad.textContent = "";
   if (points.notCounted.length) {
     const b = el("div", undefined, "box");
-    b.appendChild(el("h3", "Matches that do not count (fix the team names in Matches)"));
+    b.appendChild(el("h3", "Matches that do not count (fix them in Matches)"));
     for (const m of points.notCounted) b.appendChild(el("div", m.name + ": " + m.problem, "small warn"));
     bad.appendChild(b);
   }
 }
 
 function openPointsForm(table, row) {
-  ptEditing = { table, row };
-  $("ptTitle").textContent = row.team + " in " + table;
-  $("ptAuto").textContent = "From the matches: won " + row.auto.won + ", lost " + row.auto.lost + ", draw " + row.auto.drawn;
+  const f = table.format;
+  ptEditing = { table: table.name, row, format: f };
+  $("ptTitle").textContent = row.team + " in " + table.name;
+  $("ptAuto").textContent = f ? "From the matches: " + row.auto.won + " team wins (first to win " + f.need + " matches against the other team)"
+    : "From the matches: won " + row.auto.won + ", lost " + row.auto.lost + ", draw " + row.auto.drawn;
+  // badminton: only the team wins can be corrected (2 points each); P, S and Db come from the matches
+  $("ptWonLabel").textContent = f ? "Team wins" : "Won";
+  $("ptLostBox").style.display = $("ptDrawnBox").style.display = f ? "none" : "";
+  $("ptHint").textContent = f ? "Each team win is 2 points. " + (f.doubles ? "P, S and Db" : "P and S") + " always come from the matches: correct those in Matches."
+    : "Played and points are worked out from these three.";
   $("ptWon").value = row.won;
   $("ptLost").value = row.lost;
   $("ptDrawn").value = row.drawn;
@@ -680,9 +688,10 @@ function closePointsForm() {
 
 // Sends the DIFFERENCE to the automatic numbers this page showed: a match that ends at this moment is still added.
 function submitPoints() {
-  const { table, row } = ptEditing;
+  const { table, row, format } = ptEditing;
   const body = { table, team: row.team, reason: $("ptReason").value };
   for (const [k, id] of [["won", "ptWon"], ["lost", "ptLost"], ["drawn", "ptDrawn"]]) {
+    if (format && k !== "won") { body[k] = 0; continue; }
     if (!/^\d+$/.test($(id).value.trim())) { $("ptFormErr").textContent = "Type whole numbers, 0 or more"; return; }
     body[k] = Number($(id).value) - row.auto[k];
   }

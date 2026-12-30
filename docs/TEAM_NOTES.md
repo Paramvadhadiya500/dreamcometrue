@@ -65,6 +65,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **Links:** the owner still has to give the 5 links (admin page, Links tab). Chess: the website is not known yet, so any https link is allowed.
 - **Basketball:** points-table tie-break (we use point difference; FIBA uses head-to-head) - ask the college.
   Scorer briefing still to write: press END QUARTER only when officials say so; one scorer per match.
+- **Table tennis:** does the badminton team format (first to 3 or 2) count there too? Until decided every match gives 2 points, as before.
 - **Football:** points stay win 2 / draw 1 / loss 0 (3/1/0 was skipped; may come back).
 - Performance idea not done (only after the mock event): WebSocket-first on the match page.
   (Student CSS/JS now have a 10-minute browser cache: after a deploy, open phones can use the old files for up to 10 minutes.)
@@ -75,6 +76,9 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - Viewers need no login.
 - Points tables (owner, 2026-12-26): one per sport and category with the 17 student teams (faculty: 16 own teams, see `teams.js`); every match counts except practice
   matches; singles + doubles together; none for the link sports below. Test matches: tick "Practice match".
+- **Badminton** (owner, 2026-12-29 and 30): the points table is team against team. Boys: up to 5 matches (S, S, D, S, D), first to win 3. Girls: up to 3
+  (S, D, S), first to win 2. Male and Female Faculty: up to 3, all singles, first to win 2 (no Db column). The winner gets 2 points, the other 0. Columns: P = all singles + doubles played, S / Db = singles / doubles won. Same two teams + same
+  stage = one meeting, so choose Singles / Doubles and the stage correctly for every match. A correction there changes only the team wins.
 - **Link sports** (owner, 2026-12-26): Cricket, Box Cricket, Chess, Valorant and BGMI show students ONLY a link (CricHeroes / chess site /
   YouTube): no tabs, no matches, no LIVE badge. Admin sets them in the Links tab. Cricket scoring code stays, but its matches are hidden from the sport page.
 - Cricket: a tie goes to a Super Over (repeat until a winner); abandoned knockout = scorer picks winner + reason.

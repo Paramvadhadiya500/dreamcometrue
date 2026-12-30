@@ -95,7 +95,7 @@ function createHome({ pool, getState, getEngine }) {
         }
 
         forStandings.push({ id: m.id, name: m.name, competition: m.competition, category: m.category, sport: m.sport,
-          teamA: m.team_a.trim(), teamB: m.team_b.trim(), practice: m.practice, result });
+          stage: m.stage, doubles, teamA: m.team_a.trim(), teamB: m.team_b.trim(), practice: m.practice, result });
 
         return {
           id: m.id,

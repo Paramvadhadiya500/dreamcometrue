@@ -9,6 +9,23 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-30 - Badminton: points table is team against team (NOT deployed yet)
+
+- **What:** two teams meet in several small matches. Boys: up to 5 (3 singles, 2 doubles), first to win 3. Girls: up to 3 (2 singles, 1 double), first to win 2.
+  Male and Female Faculty: up to 3, all singles, first to win 2. The winner gets 2 points, the other 0 (before: 2 points for every single match).
+  Columns: Team, P (matches played), S (singles won), Db (doubles won; not for faculty), Pts, with a short explanation above. Same two teams + same stage =
+  one meeting. Equal points: more S + Db, then game difference, then name. A match too many, or a faculty doubles match, does not count; the admin sees it in the
+  Points tables tab. A correction in these four tables changes only the team wins. Table tennis and all other sports: as before.
+  No migration. Files: pointsTables.js, home.js, public/js/home.js, public/css/home.css, public/admin.html, public/js/admin.js.
+- **Why:** the college plays badminton as team against team (owner, 2026-12-29 and 30).
+- **Checked:** `node test.js` and `node test-integration.js` passed. Browser tests: 169 of 170 passed in the full run; `scorer-frisbee` failed because the
+  laptop went to sleep for 87 s in the middle of it (Windows log), and passed when run again. NOT tested: a real phone, the real server.
+- **Good to know:** finished badminton matches are counted again with the new rule at the deploy: check old corrections in the four tables first. Singles / Doubles and the
+  stage must be right on every match. Who may play which match is not checked by the site. Keep the laptop awake during a full browser test run.
+- **Undo:** `git revert` the commit (no data is changed).
+
+---
+
 ## 2026-12-29 - Handball: extra time and penalty shootout when the match is level (pushed, NOT deployed yet)
 
 - **What:** level after half 2: extra time (one period, no half time, started with THROW-OFF). Still level: penalty shootout, 3 shots each, then 1 shot each until one

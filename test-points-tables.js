@@ -76,9 +76,68 @@ module.exports = function () {
 
   // categories apart; doubles and singles together; the Competition box (pool) does not split
   const bd = (o) => m({ sport: "badminton", result: won("A", 2, 0), ...o });
-  const all = buildPointsTables([bd({ competition: "Badminton Pool A", teamA: "Rahul (IIIM)" }), bd({ competition: "Badminton Pool B", doubles: true }), bd({ category: "girls" })]).tables;
+  const tt = (o) => bd({ sport: "table_tennis", ...o });
+  const all = buildPointsTables([tt({ competition: "TT Pool A", teamA: "Rahul (IIIM)" }), tt({ competition: "TT Pool B", doubles: true }), tt({ category: "girls" })]).tables;
   assert.deepStrictEqual(all.slice(0, 2).map((x) => x.name), ["Badminton (Boys)", "Badminton (Girls)"]);
-  assert.deepStrictEqual(row(all[0], "IIIM"), [2, 2, 0, 0, 4, 4]);
+  assert.deepStrictEqual(row(all.find((x) => x.name === "Table Tennis (Boys)"), "IIIM"), [2, 2, 0, 0, 4, 4]);
+
+  // ---- badminton Boys / Girls: team against team (user 2026-12-29) ----
+  const S = (w, o) => bd({ result: won(w, w === "A" ? 2 : 0, w === "A" ? 0 : 2), ...o });
+  const D = (w, o) => S(w, { doubles: true, ...o });
+  const BOYS = "Badminton (Boys)", GIRLS = "Badminton (Girls)";
+  const team = (tb, name) => { const r = tb.rows.find((x) => x.team === name); return [r.played, r.singles, r.doubles, r.points]; };
+  const both = (matches, name = BOYS, fixes) => { const tb = table(matches, name, fixes); return [team(tb, "IIIM"), team(tb, "ARIP")]; };
+  assert.deepStrictEqual(table([], BOYS).format, { singles: 3, doubles: 2, need: 3 });
+  assert.deepStrictEqual(table([], GIRLS).format, { singles: 2, doubles: 1, need: 2 });
+  assert.deepStrictEqual(both([S("A"), S("A"), D("A")]), [[3, 2, 1, 2], [3, 0, 0, 0]], "3-0");
+  assert.deepStrictEqual(both([S("A"), S("B"), D("A"), S("A")]), [[4, 2, 1, 2], [4, 1, 0, 0]], "3-1");
+  assert.deepStrictEqual(both([S("A"), S("B"), D("B"), S("A"), D("B")]), [[5, 2, 0, 0], [5, 1, 2, 2]], "2-3");
+  assert.deepStrictEqual(both([S("A"), S("B"), D("A")]), [[3, 1, 1, 0], [3, 1, 0, 0]], "2-1: no points yet");
+  assert.deepStrictEqual(both([S("A"), S("A"), D("A"), S("B"), D("B")]), [[5, 2, 1, 2], [5, 1, 1, 0]], "played on after 3-0: still one win");
+  const g = { category: "girls" };
+  assert.deepStrictEqual(both([S("A", g), D("A", g)], GIRLS), [[2, 1, 1, 2], [2, 0, 0, 0]], "girls 2-0");
+  assert.deepStrictEqual(both([S("A", g), D("B", g), S("B", g)], GIRLS), [[3, 1, 0, 0], [3, 1, 1, 2]], "girls 1-2");
+  assert.deepStrictEqual(both([S("A", g)], GIRLS), [[1, 1, 0, 0], [1, 0, 0, 0]]);
+  // the teams typed the other way round, with player names: the same meeting
+  assert.deepStrictEqual(both([S("A"), S("B", { teamA: "Amit (ARIP)", teamB: "Rahul (IIIM)" }), D("A")]), [[3, 2, 1, 2], [3, 0, 0, 0]]);
+  // another stage = another meeting; practice and unfinished matches do not count
+  const three = (o) => [S("A", o), S("A", o), D("A", o)];
+  assert.deepStrictEqual(both([...three({}), ...three({ stage: "final" })]), [[6, 4, 2, 4], [6, 0, 0, 0]]);
+  assert.deepStrictEqual(both([S("A"), S("A", { stage: "final" }), D("A")]), [[3, 2, 1, 0], [3, 0, 0, 0]], "wins of two stages are not added");
+  assert.deepStrictEqual(both([S("A"), S("A"), D("A", { practice: true }), D("A", { result: { finished: false, winner: null } })]), [[2, 2, 0, 0], [2, 0, 0, 0]]);
+  // one match too many (or Doubles forgotten): not counted, and the admin sees it
+  const extra = buildPointsTables([S("A"), S("B"), S("B"), S("A"), D("A")]);
+  assert.deepStrictEqual(team(extra.tables.find((x) => x.name === BOYS), "IIIM"), [4, 1, 1, 0]);
+  assert.strictEqual(extra.notCounted.length, 1);
+  assert.ok(extra.notCounted[0].problem.startsWith("one singles match too many for IIIM and ARIP"));
+  // equal points: more small matches won is higher
+  const order = table([S("A", { teamA: "ARIP", teamB: "MTIN" }), S("A"), D("A", { teamA: "RPCP", teamB: "BDIAS" }), S("A", { teamA: "RPCP", teamB: "BDIAS" })], BOYS);
+  assert.strictEqual(order.rows[0].team, "RPCP");
+  // a correction changes only the team wins; a match played later is still added
+  const give = (o) => ({ table: BOYS, team: "IIIM", won: 1, lost: 0, drawn: 0, reason: "forfeit", by: "b", at: "x", ...o });
+  assert.deepStrictEqual(both([S("A")], BOYS, [give()]), [[1, 1, 0, 2], [1, 0, 0, 0]]);
+  assert.deepStrictEqual(both(three({}), BOYS, [give({ won: -1 }), give({ team: "ARIP" })]), [[3, 2, 1, 0], [3, 0, 0, 2]]);
+  assert.deepStrictEqual(both([], BOYS, [give({ won: 0, lost: 1, drawn: 1 })]), [[0, 0, 0, 0], [0, 0, 0, 0]], "old lost / draw corrections give nothing");
+  // real engine: walkovers count; UNDO of the third win takes the 2 points back
+  const eng = getEngine("badminton");
+  const walk = (events) => ({ result: eng.result(eng.compute(scoringEvents(events), {})) });
+  const fin = [{ type: "finish", data: { winner: "A" } }];
+  assert.deepStrictEqual(both([S("A", walk(fin)), S("A", walk(fin)), D("A", walk(fin))]), [[3, 2, 1, 2], [3, 0, 0, 0]]);
+  assert.deepStrictEqual(both([S("A", walk(fin)), S("A", walk(fin)), D("A", walk([...fin, { type: "undo" }]))]), [[2, 2, 0, 0], [2, 0, 0, 0]]);
+  // faculty (user 2026-12-30): 3 singles, no doubles, first to 2
+  for (const [category, name] of [["male_faculty", "Badminton (Male Faculty)"], ["female_faculty", "Badminton (Female Faculty)"]]) {
+    const f = { category };
+    assert.deepStrictEqual(table([], name).format, { singles: 3, doubles: 0, need: 2 });
+    assert.deepStrictEqual(both([S("A", f), S("A", f)], name), [[2, 2, 0, 2], [2, 0, 0, 0]], "2-0");
+    assert.deepStrictEqual(both([S("A", f), S("B", f)], name), [[2, 1, 0, 0], [2, 1, 0, 0]], "1-1: no points yet");
+    assert.deepStrictEqual(both([S("A", f), S("B", f), S("B", f)], name), [[3, 1, 0, 0], [3, 2, 0, 2]], "1-2");
+    const wrong = buildPointsTables([S("A", f), D("A", f), S("B", f), S("A", f), S("B", f)]);
+    assert.deepStrictEqual(team(wrong.tables.find((x) => x.name === name), "IIIM"), [3, 2, 0, 2]);
+    assert.deepStrictEqual(wrong.notCounted.map((x) => x.problem.slice(0, 24)), ["this is a doubles match,", "one singles match too ma"]);
+  }
+  // no format for other tables; students get the format
+  assert.strictEqual(table([S("A", { category: "mix", doubles: true })], "Badminton (Mix)").format, undefined);
+  assert.deepStrictEqual(publicTables([table([], GIRLS)])[0].format.need, 2);
 
   // which sports have a table
   assert.strictEqual(tableNameOf(m({ sport: "pickleball", stage: "knockout" })), "Pickleball (Boys)");

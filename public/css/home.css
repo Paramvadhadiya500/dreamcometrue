@@ -207,6 +207,7 @@ a.card:active .go { opacity: 0.7; }
 .guide > div { display: flex; gap: 5px; }
 .guide dt { font-weight: 800; color: var(--brand-text); }
 .guide dd { margin: 0; color: var(--text-muted); }
+.rule { margin: 0 4px 12px; font-size: 13px; line-height: 1.5; color: var(--text-muted); }     /* badminton: first to 3 (2) */
 table { border-collapse: collapse; width: 100%; background: var(--surface); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); }
 th, td { padding: 12px 4px; text-align: center; border-bottom: 1px solid var(--line); font-size: 15px; }
 tr:last-child td { border-bottom: 0; }

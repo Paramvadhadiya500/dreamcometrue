@@ -250,11 +250,11 @@
         <h3 id="ptTitle"></h3>
         <div id="ptAuto" class="small"></div>
         <div class="cols three">
-          <div><label for="ptWon">Won</label><input id="ptWon" type="number" min="0" step="1" inputmode="numeric"></div>
-          <div><label for="ptLost">Lost</label><input id="ptLost" type="number" min="0" step="1" inputmode="numeric"></div>
-          <div><label for="ptDrawn">Draw</label><input id="ptDrawn" type="number" min="0" step="1" inputmode="numeric"></div>
+          <div><label for="ptWon" id="ptWonLabel">Won</label><input id="ptWon" type="number" min="0" step="1" inputmode="numeric"></div>
+          <div id="ptLostBox"><label for="ptLost">Lost</label><input id="ptLost" type="number" min="0" step="1" inputmode="numeric"></div>
+          <div id="ptDrawnBox"><label for="ptDrawn">Draw</label><input id="ptDrawn" type="number" min="0" step="1" inputmode="numeric"></div>
         </div>
-        <div class="small">Played and points are worked out from these three.</div>
+        <div id="ptHint" class="small">Played and points are worked out from these three.</div>
         <label for="ptReason">Reason</label>
         <input id="ptReason" class="wide" maxlength="200" placeholder="e.g. match 4 was entered for the wrong team">
         <div id="ptFormErr" class="err"></div>
