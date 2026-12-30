@@ -95,9 +95,9 @@ assert.strictEqual(simple.validate({ type: "finish" }, live), null);
 assert.strictEqual(simple.validate({ type: "finish" }, { status: "finished" }), "match already finished");
 assert.strictEqual(simple.validate({ type: "dance" }, live), "unknown action");
 
-// table tennis refuses "finish", registry refuses unknown sports
+// table tennis (more in test-table-tennis.js), registry refuses unknown sports
 const tt = getEngine("table_tennis");
-assert.strictEqual(tt.validate({ type: "finish" }, { winner: null }), "unknown action");
+assert.strictEqual(tt.validate({ type: "ball" }, { winner: null }), "unknown action");
 assert.strictEqual(getEngine("quidditch"), null);
 assert.strictEqual(getEngine("constructor"), null);
 
@@ -514,7 +514,7 @@ const names = { A: "CSE", B: "ECE" };
 // ---- result() and headline() of every sport ----
 const ttEngine = getEngine("table_tennis");
 let ttState = ttEngine.compute(pts(11, 0), { best_of: 3 });
-assert.strictEqual(ttEngine.headline(ttState, names), "CSE 1-0 ECE (0-0 in this game)");
+assert.strictEqual(ttEngine.headline(ttState, names), "", "no live score (user 2026-12-30)");
 ttState = ttEngine.compute([...pts(11, 0), ...pts(11, 0)], { best_of: 3 });
 assert.deepStrictEqual(ttEngine.result(ttState), { finished: true, winner: "A", forA: 2, forB: 0 });
 assert.strictEqual(ttEngine.headline(ttState, names), "CSE 2-0 ECE");
@@ -1205,6 +1205,7 @@ require("./test-tug-of-war")();
 // ======================= Badminton (college rule: best of 3 games to 15, win by 2, cap 21; who serves) =======================
 require("./test-badminton")();
 require("./test-pickleball")();
+require("./test-table-tennis")();
 require("./test-points-tables")();
 
 // ======================= Handball (IHF + college: goals, warnings, 2-minute suspensions, red cards) =======================
@@ -1553,7 +1554,7 @@ const { createQueue } = require("./public/queue");
 
   // table tennis: a point has no value
   const h5 =hist("table_tennis", [{ type: "point", team: "A" }]);
-  assert.deepStrictEqual([h5.rows[0].text, h5.rows[0].after], ["+1 for CSE", "CSE 0-0 ECE (1-0 in this game)"]);
+  assert.deepStrictEqual([h5.rows[0].text, h5.rows[0].after], ["+1 for CSE", ""]);
 
   // an engine that throws must not break the history: the row just has no score
   const broken = { compute() { throw new Error("boom"); }, headline() { return "x"; } };
@@ -1594,7 +1595,7 @@ const { createQueue } = require("./public/queue");
     const changed = { ...m, [f]: typeof m[f] === "boolean" ? !m[f] : m[f] + "x" };
     assert.notStrictEqual(cardSignature(changed), cardSignature(m), "a change of " + f + " must change the signature");
   }
-  assert.strictEqual(cardSignature({ ...m, sport: "kabaddi" }), cardSignature(m), "a field the card does not show does not matter");
+  assert.strictEqual(cardSignature({ ...m, version: 7 }), cardSignature(m), "a field the card does not show does not matter");
   assert.strictEqual(cardSignature({ ...m, venue: "Ground 2" }), cardSignature(m), "the ground is not on the card (user 2026-12-07)");
   assert.strictEqual(cardSignature({ ...m, detail: undefined }), cardSignature({ ...m, detail: null }), "missing and null are the same");
   // no mix-up between fields: ["a b", ""] must differ from ["a", "b"] (JSON keeps them apart; a plain join would not)
@@ -1626,16 +1627,11 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(scoreSentence(st("simple", [p("A", 2), p("B", 1), { type: "finish" }])), "Match finished. CSE won. CSE 2, ECE 1.");
   assert.strictEqual(scoreSentence(st("simple", [p("A", 1), p("B", 1), { type: "finish" }])), "Match finished. Draw. CSE 1, ECE 1.");
   assert.strictEqual(scoreSentence({ ...st("simple", [p("A", 1)]), teamA: "", teamB: "" }), "Team A 1, Team B 0.");
-  const tt = st("table_tennis", [...Array(11)].map(() => p("A")).concat([p("B"), p("B"), p("A")]));
-  assert.strictEqual(scoreSentence(tt), "Games: CSE 1, ECE 0. Current game: 1 to 2.");
   const vb = st("volleyball", [...Array(25)].map(() => p("A")).concat([p("B")]), { config: { bestOf: 3 } });
   assert.strictEqual(scoreSentence(vb), "Sets: CSE 1, ECE 0. Set 2: 0 to 1.");
   // the board (2026-12-05): live = points of the game / set now big, "Game 2 of 3", who leads + the finished ones
   const { gameLines } = require("./public/js/match-logic");
-  assert.deepStrictEqual(gameLines(tt), { big: [1, 2], label: "Game 2 of 3", unit: "", lead: "CSE leads 1-0", line: "Game 1: 11-0" });
   assert.deepStrictEqual(gameLines(vb), { big: [0, 1], label: "Set 2 of 3", unit: "", lead: "CSE leads 1-0", line: "Set 1: 25-0" });
-  assert.deepStrictEqual(gameLines(st("table_tennis", [])), { big: [0, 0], label: "Game 1 of 3", unit: "", lead: "", line: "" });
-  assert.deepStrictEqual(gameLines({ ...tt, bestOf: undefined }).label, "Game 2", "an old state without bestOf");
   const ttDone = st("table_tennis", [...Array(11)].map(() => p("A")).concat([...Array(11)].map(() => p("B")), [...Array(11)].map(() => p("A"))));
   assert.deepStrictEqual(gameLines(ttDone), { big: [2, 1], label: "", unit: "games", lead: "", line: "Game 1: 11-0\nGame 2: 0-11\nGame 3: 11-0" });
   const vbLevel = st("volleyball", [...Array(25)].map(() => p("A")).concat([...Array(25)].map(() => p("B")), [p("B")]), { config: { bestOf: 3 } });
@@ -2207,6 +2203,7 @@ const { createQueue } = require("./public/queue");
   // the other sports take all 5 categories
   for (const category of ["boys", "girls", "male_faculty", "female_faculty", "mix"]) {
     for (const sport of ["simple", "table_tennis", "volleyball"]) {
+      if (sport === "table_tennis" && category === "mix") continue;      // players only, no Mix (user 2026-12-30)
       assert.strictEqual(parseMatch({ sport, teamA: "X", teamB: "Y", category }).category, category, sport + " " + category);
     }
   }
@@ -2351,7 +2348,7 @@ const { createQueue } = require("./public/queue");
   for (const id of wired) assert.ok(html.includes('id="' + id + '"'), "admin.html has id=\"" + id + "\" (used in admin.js)");
 }
 
-// ---------- Singles / Doubles: badminton and table tennis (user 2026-12-05) ----------
+// ---------- Singles / Doubles: badminton (user 2026-12-05; table tennis is singles only since 2026-12-30) ----------
 {
   const { parseMatch } = require("./admin");
   const { isDoubles } = require("./categories");
@@ -2361,9 +2358,9 @@ const { createQueue } = require("./public/queue");
   const bd = (o) => ({ sport: "badminton", teamA: "CSE", teamB: "ECE", category: "boys", stage: "group", ...o });
   const tt = (o) => ({ ...bd(o), sport: "table_tennis", bestOf: 3, ...o });
 
-  // the flag: only true, only these two sports
+  // the flag: only true, only badminton
   assert.strictEqual(isDoubles("badminton", { doubles: true }), true);
-  assert.strictEqual(isDoubles("table_tennis", { doubles: true }), true);
+  assert.strictEqual(isDoubles("table_tennis", { doubles: true }), false);
   for (const [s, c] of [["badminton", {}], ["badminton", null], ["badminton", { doubles: "true" }], ["cricket", { doubles: true }], ["table_tennis", undefined]]) {
     assert.strictEqual(isDoubles(s, c), false, s + " " + JSON.stringify(c));
   }
@@ -2372,16 +2369,13 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual(parseMatch(bd({})).config, { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21 }, "badminton singles: unchanged");
   assert.deepStrictEqual(parseMatch(bd({ doubles: true })).config, { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21, doubles: true });
   assert.deepStrictEqual(parseMatch(tt({})).config, {}, "table tennis singles: unchanged");
-  assert.deepStrictEqual(parseMatch(tt({ doubles: true })).config, { doubles: true });
-  assert.strictEqual(parseMatch(tt({ doubles: true, bestOf: 5 })).bestOf, 5, "table tennis doubles keeps its best of");
   assert.deepStrictEqual(parseMatch(bd({ doubles: false })).config, { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21 });
   assert.strictEqual(problem(bd({ doubles: "yes" })), "doubles must be true or false");
-  assert.strictEqual(problem({ sport: "cricket", teamA: "A", teamB: "B", doubles: true }), "only badminton and table tennis have doubles");
+  assert.strictEqual(problem({ sport: "cricket", teamA: "A", teamB: "B", doubles: true }), "only badminton has doubles");
   assert.strictEqual(problem({ sport: "volleyball", teamA: "A", teamB: "B", doubles: false }), null, "false is fine for any sport");
-  // Mix: badminton doubles only; table tennis Mix as before
+  // Mix: badminton doubles only
   assert.strictEqual(problem(bd({ category: "mix" })), "badminton Mix is only for doubles");
   assert.strictEqual(problem(bd({ category: "mix", doubles: true })), null);
-  assert.strictEqual(problem(tt({ category: "mix" })), null);
   for (const c of ["boys", "girls", "male_faculty", "female_faculty"]) assert.strictEqual(problem(bd({ category: c, doubles: true })), null, c);
 
   // the engine does not care: same scoring
@@ -2407,7 +2401,7 @@ const { createQueue } = require("./public/queue");
   assert.strictEqual(P.hasPlayers("badminton", { doubles: true }), true);
   assert.strictEqual(P.hasPlayers("badminton", {}), false);
   assert.strictEqual(P.hasPlayers("badminton"), false);
-  assert.strictEqual(P.hasPlayers("table_tennis", {}), true, "table tennis had the box already");
+  assert.strictEqual(P.hasPlayers("table_tennis", {}), false, "table tennis: one player per side, no box");
   assert.strictEqual(P.hasPlayers("valorant", { doubles: true }), false);
 }
 
@@ -2466,10 +2460,11 @@ const { createQueue } = require("./public/queue");
     assert.strictEqual(startProblem("simple", R([pA])), "match already started", "not after the first score");
     assert.strictEqual(startProblem("cricket", []), "record the toss to start");
     assert.strictEqual(startProblem("football", []), "press KICK-OFF to start");
+    assert.match(startProblem("table_tennis", []), /never live/);
 
     // the engines never see START: every sport's state is the same with and without it
     const samples = {
-      simple: [pA], table_tennis: [pA], volleyball: [pA], basketball: [{ type: "point", team: "B", value: 3 }],
+      simple: [pA], volleyball: [pA], basketball: [{ type: "point", team: "B", value: 3 }],
       tug_of_war: [{ type: "point", team: "A", data: { pull: 1 } }],
       kabaddi: [{ type: "raid", data: { team: "A", out: 1, bonus: false, caught: false } }],
     };

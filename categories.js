@@ -19,10 +19,10 @@ const STAGES = {
 
 const categoryLabel = (c) => (Object.hasOwn(CATEGORIES, c) ? CATEGORIES[c] : "");
 
-// Doubles (user 2026-12-05): badminton and table tennis can be Singles or Doubles. Same scoring rules
+// Doubles (user 2026-12-05; table tennis: singles only since 2026-12-30): badminton can be Singles or Doubles. Same scoring rules
 // (the engines count points per side A / B), so it is only a label and the team players box (2 names);
 // both count in the same points table (user 2026-12-26). Stored as config.doubles = true; old matches and every other sport are singles.
-const DOUBLES_SPORTS = ["badminton", "table_tennis"];
+const DOUBLES_SPORTS = ["badminton"];
 const isDoubles = (sport, config) =>
   DOUBLES_SPORTS.includes(sport) && config !== null && typeof config === "object" && config.doubles === true;
 

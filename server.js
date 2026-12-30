@@ -132,7 +132,7 @@ function buildState(match, events) {
   // started: false = nothing counts yet (no entry, or all of them undone): pages show "not started", not LIVE
   // undoable: how many entries UNDO can still take back (the scorer page greys UNDO out at 0; the server checks anyway)
   const state = { matchId: match.id, name: match.name, sport: match.sport, teamA: names.A, teamB: names.B, ...s, version: last,
-                  started: hasStarted(events), undoable: undoableCount(events) };
+                  started: hasStarted(events) && !(s.resultOnly && s.status !== "finished"), undoable: undoableCount(events) };
   // the cricket engine writes "Team A won by ..."; show the real team names instead
   if (typeof state.resultText === "string") {
     state.resultText = state.resultText.replace(/\bTeam ([AB])\b/g, (_, t) => names[t]);
@@ -477,7 +477,8 @@ async function loadMatchMeta(id) {
     teamB: (m.team_b || "").trim() || "Team B",
     streamUrl: m.stream_url || "",           // Valorant / BGMI: the YouTube live link (checked by admin.js); "" otherwise
     // team players (names only, typed by the scorer); empty lists when none, or for a sport without players
-    players: hasPlayers(m.sport, m.config) ? normalizePlayers(m.players) : emptyPlayers(),
+    // table tennis has no players box since 2026-12-30: names typed before that stay on the page
+    players: hasPlayers(m.sport, m.config) || m.sport === "table_tennis" ? normalizePlayers(m.players) : emptyPlayers(),
     playersVersion: m.players_version,       // the page keeps the newest list (live messages carry it too)
   };
 }

@@ -55,7 +55,7 @@ test("a sport with its own scoring: the link goes to that sport", async ({ page 
   await page.route("**/api/match/**", (route) => route.fulfill({ json: { id: "x", name: "X", sport: "table_tennis",
     competition: "Table Tennis (Boys)", stageLabel: "", venue: "", startTime: null } }));
   await page.goto("/match.html?id=bl-tt-1");
-  await expect(back(page)).toHaveAttribute("href", "/#table-tennis/live");
+  await expect(back(page)).toHaveAttribute("href", "/#table-tennis/schedule");
   await expect(back(page)).toHaveText("Table Tennis");
 });
 

@@ -133,7 +133,7 @@ const GAMES = {
   } },
   badminton: { every: [6, 15], next: (s) => (s.needsServer ? { type: "toss", data: { server: side() } } : { type: "point", team: side() }) },
   pickleball: { every: [6, 15], next: (s) => (s.needsServer ? { type: "toss", data: { server: side() } } : { type: "point", team: side() }) },
-  table_tennis: { every: [5, 12], next: () => ({ type: "point", team: side() }) },
+  table_tennis: { every: [120, 300], next: () => ({ type: "finish", data: { winner: "A", games: [[11, 7], [9, 11], [11, 5]] } }) },
   handball: { every: [12, 30], next(s, n) {
     if (s.shootout) return { type: "kick", data: { team: s.shootout.next, outcome: chance(0.7) ? "scored" : pick(["saved", "missed"]) } };
     if (s.canDraw && chance(0.5)) return { type: "finish", data: { winner: "draw" } };
@@ -152,7 +152,7 @@ const GAMES = {
   tug_of_war: { every: [40, 90], next: (s) => ({ type: "point", team: side(), data: { pull: s.currentPull } }) },
   simple: { every: [8, 20], next: (s, n) => (n >= 50 ? { type: "finish" } : { type: "point", team: side(), value: 1 }) },   // Kho-Kho
 };
-const HAS_START = ["volleyball", "basketball", "kabaddi", "badminton", "pickleball", "table_tennis", "tug_of_war", "simple"];
+const HAS_START = ["volleyball", "basketball", "kabaddi", "badminton", "pickleball", "tug_of_war", "simple"];
 const periodKey = (s) => [s.period, s.half, s.halves && s.halves.length].join("/");   // changes when a half / quarter ends
 
 function nextTap(sport, s, count) {
@@ -628,7 +628,7 @@ async function main() {
     const socket = io(url, { auth: { token }, transports: ["websocket"], rejectUnauthorized: !args.insecure });
     try {
       for (let i = 0; i < args.finished; i++) {
-        const sport = pick(sports.filter((s) => s !== "table_tennis"));    // table tennis has no "finish" button
+        const sport = pick(sports);
         const matchId = await newMatch(sport);
         const ack = await socket.timeout(10000).emitWithAck("score:action", { id: "lt" + matchId, matchId, type: "finish", data: { winner: side() } });
         if (!ack.ok) throw new Error("could not finish " + matchId + ": " + ack.error);

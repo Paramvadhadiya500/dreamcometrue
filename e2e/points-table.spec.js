@@ -151,7 +151,7 @@ test("badminton: P / S / Db / Pts, points only when the meeting is won, correcti
     await page.getByRole("button", { name: "Edit CHRF" }).click();
     await expect(page.locator("#ptLost")).toBeHidden();
     await expect(page.locator("#ptHint")).toContainText("P and S always come from the matches");
-    await page.locator("#ptTable").selectOption("Table Tennis (Male Faculty)");
+    await page.locator("#ptTable").selectOption("Pickleball (Male Faculty)");
     await page.getByRole("button", { name: "Edit CHRF" }).click();
     await expect(page.locator("#ptLost")).toBeVisible();
     await expect(page.locator("#ptWonLabel")).toHaveText("Won");
@@ -174,7 +174,7 @@ test("badminton: P / S / Db / Pts, points only when the meeting is won, correcti
     await expect(phone.locator("tr", { hasText: "CHRF" }).locator("td")).toHaveText(["CHRF", "0", "0", "0"]);
     expect(await phone.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
     if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + "/bd-faculty.png" });
-    await phone.goto("/#table-tennis/points");
+    await phone.goto("/#pickleball/points");
     await expect(phone.locator("th")).toHaveText(["Team", "P", "W", "L", "D", "Pts"]);
     await expect(phone.locator(".rule")).toHaveCount(0);
     await phone.close();

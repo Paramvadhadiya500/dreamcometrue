@@ -47,7 +47,9 @@ function bestOf(s, wonA, wonB, word, finished) {
 
 const SPORTS = {
   cricket,
-  table_tennis: (s) => bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames),
+  table_tennis: (s) => (s.status !== "finished" ? EMPTY         // only the final result (user 2026-12-30)
+    : s.ended === "walkover" ? { ...EMPTY, detail: "No games played" }
+    : bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames)),
   badminton: (s) => bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames),
   pickleball: (s) => ({
     scoreA: String(s.scoreA), scoreB: String(s.scoreB), detail: s.status === "finished" ? "" : "Game to " + s.gamePoints,

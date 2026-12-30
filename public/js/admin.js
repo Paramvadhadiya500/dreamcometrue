@@ -266,11 +266,11 @@ function sportChanged() {
   $("bdGroup").style.display = s === "badminton" ? "block" : "none";
   $("pkGroup").style.display = s === "pickleball" ? "block" : "none";
   pickleballStages();
-  // badminton and table tennis: Singles or Doubles (same scoring)
-  const canDouble = s === "badminton" || s === "table_tennis";
+  // only badminton: Singles or Doubles (same scoring)
+  const canDouble = s === "badminton";
   $("dbGroup").style.display = canDouble ? "block" : "none";
-  // badminton SINGLES is one player against one player: "Name (Institute)" in the two boxes; doubles: team names
-  const bd = s === "badminton" && $("fDoubles").value !== "true";
+  // table tennis and badminton SINGLES are one player against one player: "Name (Institute)" in the two boxes; doubles: team names
+  const bd = s === "table_tennis" || (s === "badminton" && $("fDoubles").value !== "true");
   $("lblTeamA").textContent = bd ? "Player A (name + institute)" : "Team A";
   $("lblTeamB").textContent = bd ? "Player B (name + institute)" : "Team B";
   $("fTeamA").placeholder = bd ? "e.g. Rahul (CE-CSPIT)" : "e.g. CE-CSPIT";
@@ -413,6 +413,14 @@ function showFrisbeeHint() {
   $("frHint").className = warn ? "small warn" : "small";
 }
 
+// Table tennis: not for Mix (the server refuses it).
+function showTableTennisHint() {
+  const warn = $("fCat").value === "mix";
+  $("ttHint").textContent = warn ? "Table tennis is not for Mix"
+    : "One player against one player. No live score and no points table: the scorer types the points of every game after the match.";
+  $("ttHint").className = warn ? "small warn" : "small";
+}
+
 // Badminton: every category; Mix only for doubles (the server refuses Mix singles).
 function showBadmintonHint() {
   const warn = $("fCat").value === "mix" && $("fDoubles").value !== "true";
@@ -448,6 +456,7 @@ function showOversHint() {
   showFrisbeeHint();
   showBadmintonHint();
   showPickleballHint();
+  showTableTennisHint();
 }
 
 function fillCollegeOvers() {
@@ -547,7 +556,7 @@ function readForm() {
   if (isStream(sport)) body.streamUrl = $("fStream").value.trim();
   if (sport === "table_tennis") body.bestOf = parseInt($("fBest").value, 10);
   if (sport === "frisbee") body.config = { cap: Number($("fFrCap").value) };
-  if (sport === "badminton" || sport === "table_tennis") body.doubles = $("fDoubles").value === "true";
+  if (sport === "badminton") body.doubles = $("fDoubles").value === "true";
   return body;
 }
 

@@ -74,7 +74,8 @@ function canUndo(events) {
 // Valorant / BGMI have no scoring at all (live by the clock, engines/stream.js).
 const START = "start";
 const NO_SCORING = "no scoring for this sport: it is a live stream only";
-const NO_START_BUTTON = { cricket: "record the toss to start", football: "press KICK-OFF to start", handball: "press THROW-OFF to start", frisbee: "press START 1ST HALF to start", valorant: NO_SCORING, bgmi: NO_SCORING };
+const NO_START_BUTTON = { cricket: "record the toss to start", football: "press KICK-OFF to start", handball: "press THROW-OFF to start", frisbee: "press START 1ST HALF to start", valorant: NO_SCORING, bgmi: NO_SCORING,
+    table_tennis: "table tennis is never live: enter the final result after the match" };
 
 // the entries the sport engine computes the score from (after undo, without START MATCH)
 function scoringEvents(events) {

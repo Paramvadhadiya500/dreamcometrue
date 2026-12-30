@@ -119,10 +119,10 @@ function parseMatch(body) {
   if (shooting && category !== "male_faculty") throw new Problem("Shooting Volleyball is only for Male Faculty");
   if (shooting && stage === "group") throw new Problem("Shooting Volleyball is knockout only: choose the round");
   if (sport === "pickleball" && stage === "group") throw new Problem("pickleball is knockout only: choose the round");
-  // Singles / Doubles: only badminton and table tennis (same scoring; see categories.js). Not sent = singles.
+  // Singles / Doubles: only badminton (same scoring; see categories.js). Not sent = singles.
   const doubles = body.doubles === undefined || body.doubles === null ? false : body.doubles;
   if (typeof doubles !== "boolean") throw new Problem("doubles must be true or false");
-  if (doubles && !DOUBLES_SPORTS.includes(sport)) throw new Problem("only badminton and table tennis have doubles");
+  if (doubles && !DOUBLES_SPORTS.includes(sport)) throw new Problem("only badminton has doubles");
   if (sport === "badminton" && category !== "" &&
       !(doubles ? BADMINTON_DOUBLES_CATEGORIES : BADMINTON_CATEGORIES).includes(category)) {
     throw new Problem(category === "mix" ? "badminton Mix is only for doubles"
@@ -174,8 +174,8 @@ function parseMatch(body) {
   let config = {};
   if (sport === "table_tennis") {
     bestOf = body.bestOf === undefined || body.bestOf === null ? 3 : body.bestOf;
-    if (![1, 3, 5, 7].includes(bestOf)) throw new Problem("best of must be 1, 3, 5 or 7");
-    if (doubles) config = { doubles: true };       // singles keeps {} (as before)
+    if (![3, 5].includes(bestOf)) throw new Problem("best of must be 3 or 5");
+    if (category === "mix") throw new Problem("table tennis is only for Boys, Girls, Male Faculty and Female Faculty");
   } else if (sport === "cricket") {
     const c = body.config && typeof body.config === "object" ? body.config : {};
     // overs not sent: the college rule for this category and stage, else the old default (10)

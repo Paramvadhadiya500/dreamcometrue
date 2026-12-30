@@ -10,8 +10,8 @@
 const { isDoubles } = require("./categories");
 
 // Badminton singles: the team name IS the player (no list); badminton DOUBLES has a list (the 2 names,
-// user 2026-12-05). Pickleball has the box too (user 2026-12-25). Valorant / BGMI have only a stream link.
-const NO_PLAYERS = new Set(["badminton", "valorant", "bgmi"]);
+// user 2026-12-05). Table tennis: always one player per side (user 2026-12-30). Pickleball has the box too (user 2026-12-25). Valorant / BGMI have only a stream link.
+const NO_PLAYERS = new Set(["badminton", "table_tennis", "valorant", "bgmi"]);
 const MAX_PLAYERS = 30;
 const MAX_NAME = 40;          // letters, counted as the reader sees them (so Hindi / Gujarati count fairly)
 const SHIRT_MAX = 999;        // same as football

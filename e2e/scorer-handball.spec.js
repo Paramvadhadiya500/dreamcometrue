@@ -14,6 +14,7 @@ const A = "Computer Science Engineering";
 const B = "Mechanical Engineering Department";
 
 test("handball: admin creates it; scorer on a 360 px phone: goals, warning limit = 2 min, countdown, half time, extra time, shootout", async ({ page, browser }) => {
+  test.setTimeout(60000);          // about 30 s since extra time and the shootout were added: the usual 30 s limit is too short
   const pool = openDb();
   let id = null;
   try {

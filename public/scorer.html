@@ -70,6 +70,14 @@
   #ttControls.bdMode #ttA, #ttControls.bdMode #ttB, #ttControls.bdMode #bdServeA, #ttControls.bdMode #bdServeB {
     white-space: normal; overflow-wrap: anywhere; font-size: 20px; font-weight: bold; padding: 14px 4px; min-height: 96px; vertical-align: top; }
   #ttControls.bdMode #vbFinA, #ttControls.bdMode #vbFinB { white-space: normal; overflow-wrap: anywhere; vertical-align: top; min-height: 48px; }
+  /* table tennis: the final result, one row per game (user 2026-12-30) */
+  .trRow, .trHead { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 2%; }
+  .trRow label, .trHead span:first-child { width: 72px; font-size: 18px; font-weight: bold; text-align: left; }
+  .trRow input { flex: 1; min-width: 0; max-width: 140px; box-sizing: border-box; font-size: 28px; font-weight: bold; text-align: center; padding: 8px 2px; min-height: 52px; }
+  .trHead b { flex: 1; min-width: 0; max-width: 140px; overflow-wrap: anywhere; font-size: 16px; }
+  .trHead i { width: 9px; }
+  #trMsg { font-size: 19px; font-weight: bold; min-height: 26px; padding: 8px 12px 0; }
+  #trSave { width: 92%; background: #cfc; font-size: 24px; }
   #tossStart { width: 92%; background: #cfc; }
   /* kabaddi: the raid form (one raid = 4 taps + SAVE RAID) */
   .kbQ { font-size: 17px; font-weight: bold; margin: 12px 2% 0; }
@@ -342,6 +350,48 @@
   <div id="startBox" style="display:none">
     <button id="startBtn" onclick="startClicked()">START MATCH</button>
     <div class="hint">Optional. Students see the match as LIVE (0-0) at once. You can also just start scoring. Pressed by mistake? Press UNDO.</div>
+  </div>
+
+  <!-- table tennis: no live score. After the match: the points of every game, then SAVE RESULT once (user 2026-12-30) -->
+  <div id="trControls" style="display:none">
+    <div id="trForm">
+      <div class="kbQ">After the match: type the points of every game</div>
+      <div class="trHead"><span></span><b id="trNameA">Player A</b><i></i><b id="trNameB">Player B</b></div>
+      <div class="trRow" id="trRow1"><label for="trA1">Game 1</label>
+        <input id="trA1" class="trA" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 1, player A">
+        <span aria-hidden="true">-</span>
+        <input id="trB1" class="trB" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 1, player B"></div>
+      <div class="trRow" id="trRow2"><label for="trA2">Game 2</label>
+        <input id="trA2" class="trA" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 2, player A">
+        <span aria-hidden="true">-</span>
+        <input id="trB2" class="trB" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 2, player B"></div>
+      <div class="trRow" id="trRow3"><label for="trA3">Game 3</label>
+        <input id="trA3" class="trA" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 3, player A">
+        <span aria-hidden="true">-</span>
+        <input id="trB3" class="trB" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 3, player B"></div>
+      <div class="trRow" id="trRow4"><label for="trA4">Game 4</label>
+        <input id="trA4" class="trA" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 4, player A">
+        <span aria-hidden="true">-</span>
+        <input id="trB4" class="trB" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 4, player B"></div>
+      <div class="trRow" id="trRow5"><label for="trA5">Game 5</label>
+        <input id="trA5" class="trA" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 5, player A">
+        <span aria-hidden="true">-</span>
+        <input id="trB5" class="trB" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 5, player B"></div>
+      <div class="trRow" id="trRow6"><label for="trA6">Game 6</label>
+        <input id="trA6" class="trA" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 6, player A">
+        <span aria-hidden="true">-</span>
+        <input id="trB6" class="trB" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 6, player B"></div>
+      <div class="trRow" id="trRow7"><label for="trA7">Game 7</label>
+        <input id="trA7" class="trA" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 7, player A">
+        <span aria-hidden="true">-</span>
+        <input id="trB7" class="trB" type="number" inputmode="numeric" min="0" max="99" autocomplete="off" oninput="updateTTResultUI()" aria-label="Game 7, player B"></div>
+      <div id="trMsg" aria-live="polite"></div>
+      <button id="trSave" onclick="saveTTResult()" disabled>SAVE RESULT</button>
+      <div class="hint">Wrong result saved? Press UNDO, correct it and save again.</div>
+      <div class="kbQ">A player did not come or cannot go on (no games are shown)</div>
+      <div class="kbTwo"><button id="trFinA" onclick="finishWithWinner('A')">Walkover: Player A wins</button><button id="trFinB" onclick="finishWithWinner('B')">Walkover: Player B wins</button></div>
+    </div>
+    <div id="trWait" class="hint" style="display:none">The result is on this phone and will be sent. Do not close this page.</div>
   </div>
 
   <div id="ttControls" style="display:none">
@@ -657,6 +707,7 @@
 
 <script src="/socket.io/socket.io.js"></script>
 <script src="/queue.js"></script>
+<script src="/js/tt-result.js"></script>
 <script>
   const $ = (id) => document.getElementById(id);
   const sel = $("match");
@@ -804,7 +855,7 @@
   // ---------- START MATCH (optional; cricket has the toss, football KICK-OFF, handball THROW-OFF) ----------
   // Shown before anything counts (state.started false) and while nothing of this match waits on the phone,
   // so a second tap or a tap after the first score cannot send it (the server refuses it anyway).
-  const NO_START_BUTTON = ["cricket", "football", "handball", "frisbee", "valorant", "bgmi"];
+  const NO_START_BUTTON = ["cricket", "football", "handball", "frisbee", "table_tennis", "valorant", "bgmi"];
   function startVisible(s) {
     return !!s && !NO_START_BUTTON.includes(s.sport) && s.status !== "finished" && s.started === false &&
       waitingItems(s.matchId).length === 0;
@@ -817,6 +868,45 @@
 
   function finishMatch() {
     if (confirm("Finish this match? You can still press UNDO afterwards.")) act("finish");
+  }
+
+  // ---------- table tennis: the final result (rules in public/js/tt-result.js; the server checks again) ----------
+  // The typed games so far: rows are read until the first empty one. bad = a row with only one number, or a gap.
+  function ttTyped(bestOf) {
+    const games = [];
+    let bad = "", ended = false;
+    for (let i = 1; i <= bestOf; i++) {
+      const a = $("trA" + i).value.trim(), b = $("trB" + i).value.trim();
+      if (a === "" && b === "") { ended = true; continue; }
+      if (!bad && ended) bad = "Game " + i + " is typed, but a game before it is empty";
+      if (!bad && (a === "" || b === "")) bad = "Game " + i + ": type the points of both players";
+      games.push([Number(a), Number(b)]);
+    }
+    return { games, bad };
+  }
+  let trMatch = null;          // the match the typed numbers belong to: another match starts empty
+  function updateTTResultUI() {
+    const s = lastState;
+    if (!s || s.sport !== "table_tennis" || s.matchId !== sel.value) return;
+    if (trMatch !== s.matchId) {
+      trMatch = s.matchId;
+      for (let i = 1; i <= 7; i++) $("trA" + i).value = $("trB" + i).value = "";
+    }
+    const waiting = waitingTypes(s.matchId).includes("finish");       // a second tap can never send it twice
+    $("trForm").style.display = waiting ? "none" : "block";
+    $("trWait").style.display = waiting ? "block" : "none";
+    const { games, bad } = ttTyped(s.bestOf);
+    for (let i = 1; i <= 7; i++) $("trRow" + i).style.display = i <= s.bestOf ? "flex" : "none";
+    const r = bad ? { error: bad } : TTResult.check(games, s.bestOf);
+    $("trMsg").textContent = r.error || teamName(s, r.winner) + " wins " + Math.max(r.wonA, r.wonB) + "-" + Math.min(r.wonA, r.wonB);
+    $("trSave").disabled = !!r.error;
+  }
+  function saveTTResult() {
+    const s = lastState;
+    if (!s || s.sport !== "table_tennis" || s.matchId !== sel.value || s.status === "finished" || waitingTypes(s.matchId).includes("finish")) return;
+    const { games, bad } = ttTyped(s.bestOf);
+    const r = bad ? { error: bad } : TTResult.check(games, s.bestOf);
+    if (!r.error) act("finish", null, null, { winner: r.winner, games });     // act() -> render() hides the form at once
   }
 
   // ---------- badminton: who serves (rules in engines/badminton.js; the server checks every entry again) ----------
@@ -2168,6 +2258,7 @@
       else if (x.type === "undo") t = "UNDO";
       else if (x.type === "start") t = "START MATCH";
       else if (x.type === "finish" && d.winner === "draw") t = "Finish match (draw)";
+      else if (x.type === "finish" && Array.isArray(d.games)) t = "Result " + d.games.map((g) => g.join("-")).join(", ") + " (team " + d.winner + " wins)";
       else if (x.type === "finish") t = "Finish match" + (x.data && x.data.winner ? " (team " + x.data.winner + " wins)" : "");
       else if (x.type === "end_innings") t = "End innings";
       else if (x.type === "end_period") t = "End quarter / overtime";
@@ -2203,7 +2294,8 @@
     let t = "";
     if (s.stream === true) t = "";
     else if (s.sport === "cricket") t = $("crBig").textContent;
-    else if (["table_tennis", "volleyball", "badminton"].includes(s.sport)) {
+    else if (s.sport === "table_tennis") t = "";                 // no score to follow, only the result form
+    else if (["volleyball", "badminton"].includes(s.sport)) {
       t = a + " " + $("gA").textContent + " : " + $("gB").textContent + " " + b + " (" + $("ttUnit").textContent + ") \u00b7 points " +
         $("pA").textContent + "-" + $("pB").textContent;
     } else {
@@ -2225,7 +2317,10 @@
     $("scNameA").textContent = teamName(s, "A");
     $("scNameB").textContent = teamName(s, "B");
     let k = MINI_IDS[s.sport] || "s", subA = "", subB = "";
-    if (["table_tennis", "volleyball", "badminton"].includes(s.sport)) {
+    if (s.sport === "table_tennis") {
+      k = "g";                                                   // games won; "–" before the result
+      subA = subB = s.status === "finished" && s.ended !== "walkover" ? "games" : "";
+    } else if (["volleyball", "badminton"].includes(s.sport)) {
       k = "p";                                                   // points of the current game / set
       const unit = s.sport === "volleyball" ? "Sets: " : "Games: ";
       subA = unit + $("gA").textContent;
@@ -2568,6 +2663,7 @@
     updateHandballUI();                                        // THROW-OFF / END HALF while entries wait, and the 2-minute countdown
     updateFrisbeeUI();                                         // START / HALF TIME / TIME UP while entries wait, and the timeout countdown
     updateTugOfWarUI();                                        // the pull number while pull results wait on the phone
+    updateTTResultUI();                                        // table tennis: the result form hides while the result waits
     updateBadmintonUI();                                       // who serves, counting the points still waiting on the phone
     updatePickleballUI();                                      // who serves, from which side, and the two rally buttons
     updateStartUI();                                           // START MATCH hides while it (or any entry) waits on the phone
@@ -2581,6 +2677,7 @@
   const shortName = (name) => (name.length > 14 ? name.slice(0, 13) + "\u2026" : name);
 
   function statusText(s) {
+    if (s.status !== "finished" && s.resultOnly) return "NO RESULT YET";     // table tennis: never live
     if (s.status !== "finished") return s.started === false ? "NOT STARTED YET" : "LIVE";
     if (s.resultText) return "FINISHED. " + s.resultText;
     return "FINISHED. " + (s.winner === "draw" ? "Draw" : teamName(s, s.winner) + " won");
@@ -2609,7 +2706,8 @@
     $("crView").style.display = isCR ? "block" : "none";
     $("bbView").style.display = isBB ? "block" : "none";
     $("kbView").style.display = isKB ? "block" : "none";
-    $("ttControls").style.display = isTT || isVB || isBD ? "block" : "none";
+    $("ttControls").style.display = isVB || isBD ? "block" : "none";
+    $("trControls").style.display = isTT && s.status !== "finished" ? "block" : "none";
     $("simpleControls").style.display = isSimple ? "block" : "none";
     $("bbControls").style.display = isBB && s.status !== "finished" ? "block" : "none";
     $("kbControls").style.display = isKB && s.status !== "finished" ? "block" : "none";
@@ -2640,6 +2738,16 @@
       $("gB").textContent = isVB ? s.setsB : s.gamesB;
       $("pA").textContent = s.pointsA;
       $("pB").textContent = s.pointsB;
+      if (isTT) {
+        const none = s.status !== "finished" || s.ended === "walkover";
+        $("gA").textContent = none ? "–" : s.gamesA;
+        $("gB").textContent = none ? "–" : s.gamesB;
+        for (const [t, name] of [["A", nameA], ["B", nameB]]) {
+          $("trName" + t).textContent = name;
+          $("trFin" + t).textContent = "Walkover: " + name + " wins";
+        }
+        updateTTResultUI();
+      }
       $("vbInfo").style.display = (isVB || isBD) && s.status !== "finished" ? "block" : "none";
       $("vbFinish").style.display = (isVB || isBD) && s.status !== "finished" ? "block" : "none";
       if (isVB) {
@@ -2657,7 +2765,7 @@
       }
       if (isBD) {
         updateBadmintonUI();                                   // serve box, point buttons, who serves
-      } else {                                                  // table tennis / volleyball: no serve box, plain buttons
+      } else {                                                  // volleyball: no serve box, plain buttons
         $("bdServe").style.display = "none";
         $("bdServing").style.display = "none";
         $("ttA").style.display = "";

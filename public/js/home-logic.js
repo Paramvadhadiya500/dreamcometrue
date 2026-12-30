@@ -26,7 +26,7 @@
   // Every field of a match that its card on the home page SHOWS (see card() in index.html).
   // test.js checks that card() reads no other field: a field missing here would mean a card that
   // never updates when that field changes.
-  var CARD_FIELDS = ["status", "competition", "formatLabel", "stage", "stageLabel", "startTime", "hasTeams", "teamA", "teamB",
+  var CARD_FIELDS = ["sport", "status", "competition", "formatLabel", "stage", "stageLabel", "startTime", "hasTeams", "teamA", "teamB",
                      "name", "headline", "scoreA", "scoreB", "detail", "winner", "resultText"];
 
   // One string for "what this card shows". Same string as last time = the card on screen is still right:
@@ -188,12 +188,30 @@
   //   #kabaddi/schedule     -> Kabaddi, Schedule tab
   //   #cricket              -> the link page (also #cricket/results: these sports have no tabs)
   //   #football/points/girls -> Football, Points tab, only Girls
-  // Anything unknown falls back: an unknown sport -> home; an unknown tab -> live; an unknown category -> all.
+  // Anything unknown falls back: an unknown sport -> home; an unknown tab -> the first one (live; table tennis: schedule); an unknown category -> all.
   // Old links (#live, #schedule, #results, #points) open the home page.
   var TABS = ["live", "schedule", "results", "points"];
 
-  // No points table for the sports with only a link (user 2026-12-26).
-  function hasPoints(slug) { return !linkKind(slug); }
+  // Table tennis (user 2026-12-30): only the final result, player against player: never live, no points table.
+  function resultOnly(slug) { return slug === "table-tennis"; }
+  function tabsOf(slug) { return resultOnly(slug) ? ["schedule", "results"] : TABS; }
+
+  // Sports with many matches in a day have a search box (user 2026-12-31): the words shown in it, "" = no box.
+  function searchHint(slug) {
+    return slug === "table-tennis" ? "Search player or department" : slug === "badminton" ? "Search team or player" : "";
+  }
+
+  // The search box: team, player, department or category. Every typed word must be somewhere in
+  // the match; capitals, dashes and brackets do not matter: "rahul", "cspit ce" and "cspitce" all find "Rahul (CSPIT-CE)".
+  function matchesSearch(m, query) {
+    var plain = function (t) { return String(t || "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim(); };
+    var text = plain([m.teamA, m.teamB, m.name, m.competition, m.stageLabel].join(" "));
+    var joined = text.replace(/ /g, "");
+    return plain(query).split(" ").every(function (w) { return text.indexOf(w) !== -1 || joined.indexOf(w) !== -1; });
+  }
+
+  // No points table for table tennis and for the sports with only a link (user 2026-12-26).
+  function hasPoints(slug) { return !linkKind(slug) && !resultOnly(slug); }
 
   function parseRoute(hash) {
     var parts = String(hash || "").replace(/^#/, "").split("/");
@@ -201,7 +219,8 @@
     if (linkKind(parts[0])) return { sport: parts[0], tab: "live", cat: "" };
     var cat = "";
     for (var i = 0; i < CATEGORIES.length; i++) if (CATEGORIES[i].slug === parts[2]) cat = parts[2];
-    var tab = TABS.indexOf(parts[1]) !== -1 ? parts[1] : "live";
+    var tabs = tabsOf(parts[0]);
+    var tab = tabs.indexOf(parts[1]) !== -1 ? parts[1] : tabs[0];
     return { sport: parts[0], tab: tab, cat: cat };
   }
 
@@ -212,7 +231,7 @@
 
   var api = { nextDelay: nextDelay, cardSignature: cardSignature, CARD_FIELDS: CARD_FIELDS,
               SPORTS: SPORTS, OTHER: OTHER, LINK_SPORTS: LINK_SPORTS, linkKind: linkKind, checkLink: checkLink, sportOf: sportOf, findSport: findSport, sportCounts: sportCounts, liveTotal: liveTotal,
-              CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, hasPoints: hasPoints, isShooting: isShooting, parseRoute: parseRoute, routeHash: routeHash };
+              CATEGORIES: CATEGORIES, categoryOf: categoryOf, TABS: TABS, hasPoints: hasPoints, resultOnly: resultOnly, searchHint: searchHint, matchesSearch: matchesSearch, tabsOf: tabsOf, isShooting: isShooting, parseRoute: parseRoute, routeHash: routeHash };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.HomeLogic = api;
 })(this);

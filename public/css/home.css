@@ -163,7 +163,7 @@ a.card { display: block; background: var(--surface); border-radius: 16px; paddin
          text-decoration: none; color: inherit; box-shadow: var(--shadow); transition: transform 0.12s; }
 /* a small "pressed" feel on a tap, like the sport cards (user 2026-12-07). 0.98, not 0.97: a match card is wide,
    so a smaller shrink already shows */
-a.card:active { transform: scale(0.98); }
+a.card:not(.plain):active { transform: scale(0.98); }   /* .plain: a table tennis match without a result, not a link */
 .ctop { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--text-muted); }
 .meta { min-width: 0; overflow-wrap: anywhere; }
 .cbody { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
@@ -238,3 +238,14 @@ a.card.changed { animation: changed 1.5s ease-out; }
   .view-sport main { display: grid; grid-template-columns: 1fr 1fr; column-gap: 20px; }
   .view-sport main > :not(.card) { grid-column: 1 / -1; }   /* .card: match cards AND skeleton cards sit in the columns */
 }
+
+/* table tennis: "no live score" at the top of the page (user 2026-12-30) */
+.nolive { grid-column: 1 / -1; margin: 4px 0 16px; padding: 14px 16px; border-radius: 14px; background: var(--tab-bg); border-left: 5px solid var(--brand); line-height: 1.5; }
+.nolive strong { font-size: 18px; }
+.nolive p { margin: 4px 0 0; }
+.nolive a { display: inline-block; padding: 4px 2px; font-weight: 700; color: inherit; text-decoration: underline; }
+
+/* table tennis and badminton: search by team or player (16 px or more: iPhones zoom in on smaller text) */
+.search input { width: 100%; box-sizing: border-box; min-height: 50px; padding: 10px 16px; border: 2px solid var(--brand); border-radius: 14px;
+  background: var(--surface); color: var(--text); font: inherit; font-size: 17px; }
+.search input::placeholder { color: var(--text-muted); opacity: 1; }

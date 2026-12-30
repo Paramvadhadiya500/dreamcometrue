@@ -130,8 +130,8 @@ test.describe("admin page (today's behaviour)", () => {
         if (g === shown) await expect(page.locator(g), sport + " shows " + g).toBeVisible();
         else await expect(page.locator(g), sport + " hides " + g).toBeHidden();
       }
-      // Singles / Doubles: only badminton and table tennis (2026-12-05)
-      if (sport === "badminton" || sport === "table_tennis") await expect(page.locator("#dbGroup"), sport).toBeVisible();
+      // Singles / Doubles: only badminton (table tennis: singles only since 2026-12-30)
+      if (sport === "badminton") await expect(page.locator("#dbGroup"), sport).toBeVisible();
       else await expect(page.locator("#dbGroup"), sport).toBeHidden();
     }
     await page.getByRole("button", { name: "Save" }).click();

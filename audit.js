@@ -134,6 +134,8 @@ function actionText(e, names, sport) {
   }
   if (e.type === "ball" && e.data) return ballText(e.data);
   if (e.type === "finish") {
+    // table tennis: "Final result: 11-9, 3-11, 2-11 (ECE wins)"
+    if (e.data && Array.isArray(e.data.games)) return "Final result: " + e.data.games.map((g) => g.join("-")).join(", ") + " (" + names[e.data.winner] + " wins)";
     // cricket knockout abandon also has a reason: "Finish match (CSE wins, toss)"
     const why = e.data && (e.data.reason === "toss" || e.data.reason === "college") ? (e.data.reason === "toss" ? ", toss" : ", college decision") : "";
     return "Finish match" + (e.data && names[e.data.winner] ? " (" + names[e.data.winner] + " wins" + why + ")" : "");

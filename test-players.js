@@ -8,10 +8,10 @@ module.exports = function testPlayers() {
   const bad = (text, msg) => assert.strictEqual(team(text).error, msg, JSON.stringify(text));
 
   // ---- which sports have a players box ----
-  for (const s of ["cricket", "football", "kabaddi", "basketball", "volleyball", "handball", "frisbee", "tug_of_war", "table_tennis", "simple"]) {
+  for (const s of ["cricket", "football", "kabaddi", "basketball", "volleyball", "handball", "frisbee", "tug_of_war", "simple"]) {
     assert.strictEqual(P.hasPlayers(s), true, s);
   }
-  for (const s of ["badminton", "valorant", "bgmi", undefined, null, 5]) assert.strictEqual(P.hasPlayers(s), false, String(s));
+  for (const s of ["badminton", "table_tennis", "valorant", "bgmi", undefined, null, 5]) assert.strictEqual(P.hasPlayers(s), false, String(s));
 
   // ---- shirt optional, many ways to write it ----
   assert.deepStrictEqual(ok("7 Rahul Sharma\nAmit Patel\n#10 Karan\n11. Dev\n12) Raj\n13- Om\n14: Jay\n# 15 Sam"), [

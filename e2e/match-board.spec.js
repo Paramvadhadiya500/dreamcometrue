@@ -31,15 +31,15 @@ test("simple sport: names beside the score, LIVE pill; finished: FINISHED pill a
   await expect(page.locator("#result")).toHaveText("CSE won");
 });
 
-test("table tennis and volleyball: the points of the game / set now big, who leads and the finished ones below", async ({ page }) => {
+test("table tennis: the final result; volleyball: the points of the set now big, who leads and the finished ones below", async ({ page }) => {
   await show(page, states.tableTennis());
-  await expect(page.locator("#gameNow")).toHaveText("Game 2 of 3");
-  await expect(page.locator("#sA")).toHaveText("5");
-  await expect(page.locator("#sB")).toHaveText("3");
-  await expect(page.locator("#unit")).toHaveText("");
+  await expect(page.locator("#gameNow")).toBeHidden();
+  await expect(page.locator("#sA")).toHaveText("2");
+  await expect(page.locator("#sB")).toHaveText("1");
+  await expect(page.locator("#unit")).toHaveText("games");
   await expect(page.locator("#current")).toBeHidden();
-  await expect(page.locator("#gameLead")).toHaveText("CSE leads 1-0");
-  await expect(page.locator("#history")).toHaveText("Game 1: 11-7");
+  await expect(page.locator("#gameLead")).toBeHidden();
+  await expect(page.locator("#history")).toHaveText("Game 1: 11-7\nGame 2: 9-11\nGame 3: 11-5");
 
   await show(page, states.volleyball());
   await expect(page.locator("#gameNow")).toHaveText("Set 2 of 3");

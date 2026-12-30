@@ -1,7 +1,8 @@
 // The points tables students see: one per sport and category, always with all teams of that category: teams.js (user 2026-12-26).
 // Pure functions (no database), so they are easy to test.
 //   Every finished match counts: group, knockout, quarter final, semi final and final; singles and doubles together.
-//   A PRACTICE match never counts. No table for the sports with only a link: Cricket, Box Cricket, Chess, Valorant, BGMI.
+//   A PRACTICE match never counts. No table for table tennis (players, not teams: user 2026-12-30)
+//   and the sports with only a link: Cricket, Box Cricket, Chess, Valorant, BGMI.
 //   Win = 2 points, draw / no result = 1, loss = 0. Order: points, wins, score difference, name.
 //   Badminton is different: team against team, see TEAM_FORMATS below.
 //   The admin's corrections (points_corrections) are added on top.
@@ -26,7 +27,6 @@ const FIXED = [
   ["basketball", "Basketball", ["boys", "girls"]],
   ["kabaddi", "Kabaddi", ["boys", "girls"]],
   ["badminton", "Badminton", BGF],
-  ["table-tennis", "Table Tennis", BGF],
   ["pickleball", "Pickleball", BGF],
 ];
 
@@ -133,6 +133,7 @@ function buildPointsTables(matches, corrections = []) {
   }
 
   for (const c of corrections) {
+    if (!H.hasPoints(H.sportOf({ sport: "simple", competition: c.table }))) continue;   // an old correction of a table that is gone
     const category = H.categoryOf(c.table).replace("-", "_");
     const row = open(c.table, H.sportOf({ sport: "simple", competition: c.table }), category).get(c.team);
     if (row) row.correction = c;

@@ -1,4 +1,4 @@
-// Badminton / table tennis DOUBLES (user 2026-12-05), through the REAL server, database and pages:
+// Badminton DOUBLES (user 2026-12-05), through the REAL server, database and pages:
 //  - a badminton doubles match (Mix allowed): the scorer gets the Team players box and saves the 2 names;
 //  - the student match page says "· Doubles ·" in the title line and shows the 2 names under Teams;
 //  - the home card says "Doubles"; the score is the same as singles (best of 3 to 15).

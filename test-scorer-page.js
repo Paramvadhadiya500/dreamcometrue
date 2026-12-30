@@ -4,6 +4,7 @@ const fs = require("fs"), vm = require("vm"), assert = require("assert"), path =
 const html = fs.readFileSync(path.join(__dirname, "public", "scorer.html"), "utf8");
 const blocks = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
 const pageJs = blocks[blocks.length - 1][1];
+const ttResultJs = fs.readFileSync(path.join(__dirname, "public", "js", "tt-result.js"), "utf8");
 const queueJs = fs.readFileSync(path.join(__dirname, "public", "queue.js"), "utf8");
 
 function makeWorld({ storageBlocked = false, preset = {}, fetchFn = null } = {}) {
@@ -51,6 +52,7 @@ function makeWorld({ storageBlocked = false, preset = {}, fetchFn = null } = {})
   ctx.window = ctx; ctx.localStorage = localStorage;
   vm.createContext(ctx);
   vm.runInContext(queueJs, ctx);
+  vm.runInContext(ttResultJs, ctx);
   vm.runInContext(pageJs, ctx);
   return {
     ctx, el, store, sent, plainEmits, timers, confirms,
@@ -1384,13 +1386,13 @@ const blockedTest = (async () => {
   assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ winner: "A" }));
   w.ack({ ok: true });
 
-  // a table tennis match next: no serve box, plain point buttons again
-  w.ctx.showState({ matchId: "m1", name: "Match 1", sport: "table_tennis", teamA: "CSE", teamB: "ECE", pointsA: 0, pointsB: 0,
-    gamesA: 0, gamesB: 0, finishedGames: [], winner: null, status: "live", version: ++version, started: true });
+  // a volleyball match next: no serve box, plain point buttons again
+  w.ctx.showState({ matchId: "m1", name: "Match 1", sport: "volleyball", teamA: "CSE", teamB: "ECE", pointsA: 0, pointsB: 0,
+    setsA: 0, setsB: 0, finishedSets: [], winner: null, status: "live", version: ++version, started: true });
   assert.ok(!shown(w, "bdServe") && !shown(w, "bdServing") && !hidden(w, "ttA") && !hidden(w, "ttB"));
   assert.strictEqual(w.el("ttA").className, "big names");
-  assert.strictEqual(w.el("ttControls").className, "", "table tennis: the normal buttons");
-  ok("badminton: who serves first, +1 buttons, serving (also offline), game info, walkover, back to table tennis");
+  assert.strictEqual(w.el("ttControls").className, "", "volleyball: the normal buttons");
+  ok("badminton: who serves first, +1 buttons, serving (also offline), game info, walkover, back to volleyball");
 }
 
 // ---- pickleball: who serves first, POINT +1 / SERVE CHANGES, server + side (also offline), double tap, walkover ----
@@ -1478,9 +1480,30 @@ const blockedTest = (async () => {
   assert.strictEqual(JSON.stringify(w.sent[0].payload.data), JSON.stringify({ winner: "A" }));
   w.ack({ ok: true });
 
-  w.ctx.showState({ matchId: "m1", name: "Match 1", sport: "table_tennis", teamA: "CSE", teamB: "ECE", pointsA: 0, pointsB: 0,
-    gamesA: 0, gamesB: 0, finishedGames: [], winner: null, status: "live", version: ++version, started: true });
-  assert.ok(!shown(w, "pkControls") && !shown(w, "simpleView") && shown(w, "ttControls"));
+  // table tennis next: no +1 buttons, only the result form (user 2026-12-30)
+  const ttNow = () => w.ctx.showState({ matchId: "m1", name: "Match 1", sport: "table_tennis", teamA: "CSE", teamB: "ECE", pointsA: 0, pointsB: 0, bestOf: 3,
+    gamesA: 0, gamesB: 0, finishedGames: [], winner: null, status: "live", version: ++version, started: false, resultOnly: true });
+  ttNow();
+  assert.ok(!shown(w, "pkControls") && !shown(w, "simpleView") && !shown(w, "ttControls") && !shown(w, "startBox") && shown(w, "trControls"));
+  assert.strictEqual(w.el("status").textContent, "NO RESULT YET");
+  assert.ok(w.el("trSave").disabled);
+  const type = (rows) => { rows.forEach(([a, b], i) => { w.el("trA" + (i + 1)).value = String(a); w.el("trB" + (i + 1)).value = String(b); }); w.ctx.updateTTResultUI(); };
+  type([[11, 9], ["", ""], [2, 11]]);
+  assert.strictEqual(w.el("trMsg").textContent, "Game 3 is typed, but a game before it is empty");
+  type([[11, 9], [3, ""], ["", ""]]);
+  assert.strictEqual(w.el("trMsg").textContent, "Game 2: type the points of both players");
+  type([[11, 9], [3, 11], [2, 11]]);
+  assert.strictEqual(w.el("trMsg").textContent, "ECE wins 2-1");
+  assert.ok(!w.el("trSave").disabled);
+  const before = w.sent.length;
+  w.ctx.saveTTResult(); w.ctx.saveTTResult();                    // a double tap sends one entry
+  assert.strictEqual(w.sent.length, before + 1);
+  assert.strictEqual(JSON.stringify(w.sent[before].payload.data), JSON.stringify({ winner: "B", games: [[11, 9], [3, 11], [2, 11]] }));
+  assert.ok(!shown(w, "trForm") && shown(w, "trWait"), "the form hides while the result waits on the phone");
+  assert.strictEqual(w.el("lastEntry").textContent, "\u23F3 Sending: Result 11-9, 3-11, 2-11 (ECE wins)");
+  w.ack({ ok: true });
+  ttNow();
+  assert.ok(shown(w, "trForm") && w.el("trA1").value === "11", "after UNDO the typed numbers are still there to correct");
   ok("pickleball: who serves first, POINT +1 / SERVE CHANGES, server and side (also offline), double tap, walkover");
 }
 
@@ -1523,11 +1546,11 @@ const blockedTest = (async () => {
   w.ctx.act("undo");
   assert.ok(shown(w, "startBox"), "START + UNDO both waiting: nothing counts, button shown");
 
-  for (const sport of ["cricket", "football"]) {
+  for (const sport of ["cricket", "football", "table_tennis"]) {
     w.ctx.showState(st(sport, []));
     assert.ok(!shown(w, "startBox"), sport + ": no START MATCH (toss / KICK-OFF does it)");
   }
-  for (const sport of ["table_tennis", "simple", "kabaddi", "tug_of_war", "badminton"]) {
+  for (const sport of ["simple", "kabaddi", "tug_of_war", "badminton"]) {
     w.ctx.showState(st(sport, []));
     assert.ok(shown(w, "startBox"), sport + ": START MATCH shown");
   }

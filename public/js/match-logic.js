@@ -10,6 +10,7 @@
   // not pressed START MATCH / the toss / KICK-OFF or scored). A state without "started" (older server) shows LIVE.
   function statusPill(s) {
     if (s.status === "finished") return { text: "FINISHED", cls: "pill finished" };
+    if (s.resultOnly) return { text: "RESULT AFTER THE MATCH", cls: "pill notstarted" };     // table tennis: never live
     if (s.started === false) return { text: "NOT STARTED YET", cls: "pill notstarted" };
     return { text: "LIVE", cls: "pill live" };
   }
@@ -57,7 +58,8 @@
       if (s.inning === 2 && s.status !== "finished") text += " Need " + s.need + " from " + s.ballsLeft + " balls.";
       if (s.freeHit) text += " Free hit.";
     } else if (s.sport === "table_tennis") {
-      text = "Games: " + A + " " + s.gamesA + ", " + B + " " + s.gamesB + ". Current game: " + s.pointsA + " to " + s.pointsB + ".";
+      text = s.status !== "finished" ? A + " against " + B + ". The result comes after the match."
+        : s.ended === "walkover" ? "" : "Games: " + A + " " + s.gamesA + ", " + B + " " + s.gamesB + ".";
     } else if (s.sport === "volleyball") {
       text = "Sets: " + A + " " + s.setsA + ", " + B + " " + s.setsB + ". " +
         (s.isDeciding ? "Deciding set" : "Set " + s.currentSet) + ": " + s.pointsA + " to " + s.pointsB + ".";
@@ -95,7 +97,7 @@
     }
     if (s.status === "finished") {
       var result = s.resultText || (s.winner === "draw" ? "Draw" : teamName(s, s.winner) + " won");
-      text = "Match finished. " + result + ". " + text;
+      text = "Match finished. " + result + "." + (text ? " " + text : "");
     }
     return text;
   }
@@ -472,6 +474,9 @@
   //   live:     { big: [14, 9], label: "Game 2 of 3", unit: "",      lead: "ECE leads 1-0", line: "Game 1: 15-12" }
   //   finished: { big: [2, 1],  label: "",            unit: "games", lead: "", line: "Game 1: 15-12\nGame 2: 10-15\nGame 3: 15-8" }
   function gameLines(s) {
+    // table tennis: no score before the result, and none after a walkover
+    if (s.resultOnly && (s.status !== "finished" || s.ended === "walkover")) return { big: ["–", "–"], label: "", unit: "", lead: "",
+      line: s.status === "finished" ? "" : "Table tennis has no live score. The score comes here after the match." };
     var vb = s.sport === "volleyball";
     var word = vb ? "Set" : "Game";
     var wonA = vb ? s.setsA : s.gamesA, wonB = vb ? s.setsB : s.gamesB;

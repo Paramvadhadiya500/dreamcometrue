@@ -120,14 +120,17 @@ function dayWord(iso) {
 //   coming:           "CSE vs IT" on one line and a time box ("Today / 7:57 PM")
 function card(m) {
   const a = el("a", undefined, "card " + m.status);
-  a.href = "/match.html?id=" + encodeURIComponent(m.id);
+  // table tennis before its result: the match page would be empty, so the card is not a link (user 2026-12-30)
+  const plain = m.status !== "finished" && H.resultOnly(H.sportOf({ sport: m.sport }));
+  if (plain) a.classList.add("plain");
+  else a.href = "/match.html?id=" + encodeURIComponent(m.id);
 
   const top = el("div", undefined, "ctop");
   top.appendChild(el("span", m.competition + (m.formatLabel ? " · " + m.formatLabel : "") +
     (m.stageLabel ? " · " + m.stageLabel : ""), "meta"));
   if (m.status === "live") top.appendChild(el("span", "LIVE", "badge live"));
   // its time has come, the scorer has not begun yet (never shown as LIVE)
-  else if (m.status === "soon") top.appendChild(el("span", "STARTING SOON", "badge soon"));
+  else if (m.status === "soon") top.appendChild(el("span", H.resultOnly(H.sportOf({ sport: m.sport })) ? "RESULT SOON" : "STARTING SOON", "badge soon"));
   else if (m.status === "finished") top.appendChild(el("span", "FINISHED", "badge done"));
   a.appendChild(top);
 
@@ -176,7 +179,7 @@ function card(m) {
     a.appendChild(go);
     return a;
   }
-  body.appendChild(icon("chevron", "chev"));
+  if (!plain) body.appendChild(icon("chevron", "chev"));
   a.appendChild(body);
   return a;
 }
@@ -199,6 +202,43 @@ function sportTile(s, live) {
 // says its category, e.g. "Cricket (Boys)"; an old link "#cricket/live/girls" simply shows all).
 function visible() {
   return home.matches.filter((m) => H.sportOf(m) === route.sport);
+}
+
+// Table tennis (user 2026-12-30): the first thing a student reads, on both tabs: no live score, and where to look.
+function noLiveBox(name) {
+  const box = el("div", undefined, "nolive");
+  box.appendChild(el("strong", name + " has no live score"));
+  const line = (text, tab, label) => {
+    const p = el("p", text);
+    const a = el("a", label);
+    a.href = H.routeHash({ sport: route.sport, tab, cat: "" });
+    p.appendChild(a);
+    return p;
+  };
+  box.append(el("p", "We show only the final result, after the match."),
+    line("Upcoming matches: see ", "schedule", "Schedule"), line("Scores and winners: see ", "results", "Results"));
+  return box;
+}
+
+// Table tennis and badminton have many matches in a day: search by team or player (user 2026-12-31). The words stay when the
+// student changes the tab, and are cleared on another sport page.
+let query = "";
+function searchBox(hint) {
+  const box = el("div", undefined, "search");
+  const input = el("input");
+  input.type = "search";
+  input.id = "search";
+  input.placeholder = hint;
+  input.setAttribute("aria-label", hint);
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.maxLength = 60;
+  input.enterKeyHint = "search";
+  input.value = query;
+  input.addEventListener("input", () => { query = input.value; render(); });
+  input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });    // closes the phone's keyboard
+  box.appendChild(input);
+  return box;
 }
 
 // The whole page of a sport with only a link (user 2026-12-26): one sentence and one button to the other site.
@@ -307,6 +347,7 @@ function keep(key, sig, build, flash) {
     const fresh = build();
     node.className = fresh.className;            // also takes away an old "changed"
     if (fresh.hasAttribute("href")) node.setAttribute("href", fresh.getAttribute("href"));
+    else node.removeAttribute("href");
     node.replaceChildren(...fresh.childNodes);
     if (flash) {
       void node.offsetWidth;                     // the browser must see the class gone, or the flash would not play again
@@ -361,6 +402,7 @@ function renderHeader() {
 
   // the chosen tab has aria-current (look and screen reader always agree)
   document.querySelectorAll("#tabs a").forEach((a) => {
+    a.hidden = !H.tabsOf(route.sport).includes(a.dataset.tab);    // table tennis: only Schedule and Results
     a.href = H.routeHash({ sport: route.sport, tab: a.dataset.tab, cat: "" });
     if (a.dataset.tab === route.tab) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -416,6 +458,7 @@ function render() {
     }
 
     // ----- sport view -----
+    if (H.resultOnly(route.sport)) nodes.push(keep("nolive", "", () => noLiveBox(H.findSport(route.sport).name)));
     if (!loaded && failed) {
       message("Cannot load the scores. Trying again...");
       return;
@@ -425,14 +468,22 @@ function render() {
       for (let i = 0; i < 3; i++) nodes.push(keep("skeleton:" + i, "", skeletonCard));
       return;
     }
-    const list = visible();
+    let list = visible();
+    const hint = H.searchHint(route.sport);
+    let none = (text) => text;                             // the words of an empty list
+    if (hint && list.length && route.tab !== "points") {
+      nodes.push(keep("search:" + route.sport, "", () => searchBox(hint)));
+      list = list.filter((m) => H.matchesSearch(m, query));
+      if (query.trim()) none = (text, searched) => searched + ' for "' + query.trim() + '".';
+      if (!list.length) { message('No match found for "' + query.trim() + '".'); return; }
+    }
 
     if (route.tab === "live") {
       const live = list.filter((m) => m.status === "live");
       const soon = list.filter((m) => m.status === "soon");   // time has come, scorer not begun yet
       const coming = list.filter((m) => m.status === "upcoming").slice(0, 5);
       heading("Live Now · " + live.length, "dot");
-      if (live.length === 0) message("No match is live right now.");
+      if (live.length === 0) message(none("No match is live right now.", "No live match"));
       else live.forEach(matchCard);
       if (soon.length) {
         heading("Starting Soon", "calendar");
@@ -444,8 +495,10 @@ function render() {
       }
     } else if (route.tab === "schedule") {
       // only matches still to come; live ones are on the Live tab, finished ones on the Results tab
-      const ahead = list.filter((m) => m.status === "upcoming" || m.status === "soon");
-      if (ahead.length === 0) message("No upcoming matches.");
+      // (a sport without a Live tab shows everything that is not finished here, so no match is ever missing)
+      const noLive = !H.tabsOf(route.sport).includes("live");
+      const ahead = list.filter((m) => m.status === "upcoming" || m.status === "soon" || (noLive && m.status === "live"));
+      if (ahead.length === 0) message(none("No upcoming matches.", "No upcoming match"));
       let lastDay = null;
       ahead.forEach((m) => {
         const day = fmtDay(m.startTime);
@@ -454,7 +507,7 @@ function render() {
       });
     } else if (route.tab === "results") {
       const done = list.filter((m) => m.status === "finished").reverse();
-      if (done.length === 0) message("No results yet.");
+      if (done.length === 0) message(none("No results yet.", "No result yet"));
       done.forEach(matchCard);
     } else {
       if (!standingsLoaded) {    // not arrived yet: say "loading", not "no matches" (that would be wrong)
@@ -536,6 +589,7 @@ function onRoute() {
   const viewChanged = r.sport !== route.sport;
   if (r.sport === route.sport && r.tab === route.tab && r.cat === route.cat) return;
   route = r;
+  if (viewChanged) query = "";
   render();
   if (viewChanged) window.scrollTo(0, 0);        // a new page for the eye: start at its top
   if (r.tab === "points" && r.sport) refresh();
@@ -563,7 +617,7 @@ if (route.sport && !(history.state && history.state.fromHome)) {
 document.addEventListener("click", (e) => {
   // a new tab / window (Ctrl, Shift, middle click...) works as a normal link
   if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  const a = e.target.closest && e.target.closest("a.sport, #tabs a, .chips a, #sportHead a.back");
+  const a = e.target.closest && e.target.closest("a.sport, #tabs a, .nolive a, .chips a, #sportHead a.back");
   if (!a) return;
   e.preventDefault();
   if (a.classList.contains("back")) {

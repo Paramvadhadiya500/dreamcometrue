@@ -200,7 +200,8 @@ socket.on("score:update", (s) => {
   const isBD = s.sport === "badminton";
   const isHB = s.sport === "handball";
   const isFR = s.sport === "frisbee";
-  $("duel").hidden = isCR;
+  // table tennis without games (no result yet, or a walkover): no empty "– : –"; the heading already has both names
+  $("duel").hidden = isCR || (isTT && !!s.resultOnly && !(s.finishedGames || []).length);
   $("current").hidden = !((isBB && !finished) || (isKB && !finished && !s.needsTiebreak));
   const isGames = isTT || isVB || isBD;              // the points of the game now big (2026-12-05)
   $("history").classList.toggle("games", isGames || isHB);     // one line per game / per break
@@ -651,10 +652,10 @@ async function loadMeta() {
     // "← Back" goes to this match's sport page ("/#cricket/live"); until now it went to "/" (all sports)
     // "‹ Cricket": the sport's name on the back button (the sport page it opens)
     const sport = HomeLogic.findSport(HomeLogic.sportOf(m));
-    $("back").href = "/" + HomeLogic.routeHash({ sport: sport.slug, tab: "live", cat: "" });
+    $("back").href = "/" + HomeLogic.routeHash({ sport: sport.slug, tab: HomeLogic.tabsOf(sport.slug)[0], cat: "" });
     $("backName").textContent = sport.name;
     const parts = [m.competition];
-    if (m.formatLabel) parts.push(m.formatLabel);      // "Doubles" (badminton / table tennis), "" for singles
+    if (m.formatLabel) parts.push(m.formatLabel);      // "Doubles" (badminton), "" for singles
     if (m.stageLabel) parts.push(m.stageLabel);
     if (m.venue) parts.push(m.venue);
     if (m.startTime) parts.push(new Date(m.startTime).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));

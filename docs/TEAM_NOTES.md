@@ -65,7 +65,6 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **Links:** the owner still has to give the 5 links (admin page, Links tab). Chess: the website is not known yet, so any https link is allowed.
 - **Basketball:** points-table tie-break (we use point difference; FIBA uses head-to-head) - ask the college.
   Scorer briefing still to write: press END QUARTER only when officials say so; one scorer per match.
-- **Table tennis:** does the badminton team format (first to 3 or 2) count there too? Until decided every match gives 2 points, as before.
 - **Football:** points stay win 2 / draw 1 / loss 0 (3/1/0 was skipped; may come back).
 - Performance idea not done (only after the mock event): WebSocket-first on the match page.
   (Student CSS/JS now have a 10-minute browser cache: after a deploy, open phones can use the old files for up to 10 minutes.)
@@ -85,6 +84,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - Football (owner, 2026-12-27): a level group match waits for the scorer: DRAW (1 point each) or PENALTY SHOOTOUT (winner 2, loser 0). No extra time in a
   group match. Girls' halves stay 7 minutes on the site (the client's paper says 10; shown only). Second yellow: the scorer enters the red card by hand.
 - Volleyball: best of 3; 3rd set to 25 (group/QF) or 15 (SF/final). Faculty and Shooting Volleyball: every set to 15, win by 2.
+- **Table tennis** (owner, 2026-12-30): player against player (no teams, no doubles, no Mix), never live, no points table. The scorer types the points of every game once after the match. Best of 3 or 5.
 - Pickleball: singles, Boys/Girls/Male Faculty/Female Faculty, knockout only, one game to 11, win by 2, no maximum; only the server scores.
 - Badminton: best of 3 to 15, win by 2, cap 21. Frisbee point cap 11. Kabaddi super tackle = 2 points.
 - Team players: names only, no lock, shirt optional; no live player stats before the event.

@@ -100,7 +100,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   Admin corrections: table points_corrections (015) keeps the DIFFERENCE per team; `GET / PUT /api/admin/points`. Old logic: standings.js buildStandings (not shown).
 
 ## 6. Actions and state per sport
-- table_tennis (settings: matches.best_of): actions `point{team A|B}`, `undo`. State: pointsA/B, gamesA/B, finishedGames, winner, status.
+- table_tennis (settings: matches.best_of 3 or 5): only the final result, never live (2026-12-30): actions `finish{winner, games: [[11,9],...]}` (no games = walkover), `undo`. State: gamesA/B, finishedGames, winner, status, ended, resultText, resultOnly. Rules: public/js/tt-result.js. Old `point` entries are still read.
   Rules: game to 11, win by 2, best of 3 (or 5, 7).
 - simple (any other sport): actions `point{team, value 1-10}`, `finish`, `undo`. State: scoreA, scoreB, status, winner (A, B or "draw").
 - cricket (college rule, engines/cricket.js collegeOvers: Boys and Male Faculty 12 overs, Semi Final/Final 14; Girls 10, Semi Final/Final 12; only these 3 categories; the admin form fills it and can change it)

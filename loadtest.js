@@ -65,8 +65,8 @@ async function main() {
     // ---- 3. alternate point / undo, so the match never finishes ----
     const worst = [];
     for (let round = 1; round <= ROUNDS; round++) {
-        const type = round % 2 === 1 ? "point" : "undo";
-        const action = { id: "lt-" + Date.now() + "-" + round, matchId: MATCH, type, team: type === "point" ? "A" : undefined };
+        const type = round % 2 === 1 ? "finish" : "undo";     // table tennis has only a final result (2026-12-30)
+        const action = { id: "lt-" + Date.now() + "-" + round, matchId: MATCH, type, data: type === "finish" ? { winner: "A" } : undefined };
 
         const t0 = performance.now();
         const res = await new Promise((resolve) => {

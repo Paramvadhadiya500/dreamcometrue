@@ -20,7 +20,7 @@ const ball = (runs, extra = null, kind = null) => ({ type: "ball", data: { runs,
 const states = {
   simpleLive: () => stateFor("simple", [point("A", 2), point("B", 1), point("A", 1)]),
   simpleFinished: () => stateFor("simple", [point("A", 2), point("B", 1), { type: "finish" }]),
-  tableTennis: () => stateFor("table_tennis", [...rally(11, 7), ...rally(5, 3)]),               // games 1-0, now 5-3
+  tableTennis: () => stateFor("table_tennis", [{ type: "finish", data: { winner: "A", games: [[11, 7], [9, 11], [11, 5]] } }]),   // only the final result
   volleyball: () => stateFor("volleyball", [...rally(25, 20), ...rally(12, 10)], { config: { bestOf: 3 } }),   // sets 1-0, now 12-10
   cricketChase: () => stateFor("cricket", [
     ...[4, 1, 0, 6, 2, 1, 0, 4, 1, 1, 0, 2].map((r) => ball(r)),                             // innings 1: 2 overs, 22 runs

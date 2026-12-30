@@ -9,6 +9,33 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2026-12-31 - Badminton: search by team or player (NOT deployed yet)
+
+- **What:** the badminton page has the same search box as table tennis, on Live, Schedule and Results (not on Points): team, player or category. It looks in the
+  names of the match; the two players of a doubles match (typed by the scorer) are not searched. Files: public/js/home-logic.js, public/js/home.js, public/css/home.css.
+- **Why:** many small matches in a day; nobody wants to scroll through all of them (owner, 2026-12-31).
+- **Checked:** `node test.js` and the home page browser tests passed, with a new badminton test in `e2e/table-tennis-search.spec.js`. NOT tested: a real phone, the real server.
+- **Undo:** `git revert` the commit (no data is changed).
+
+---
+
+## 2026-12-30 - Table tennis: only the final result, player against player (NOT deployed yet)
+
+- **What:** students never see a live score or LIVE for table tennis. After the match the scorer types the points of every game and presses SAVE RESULT once
+  (UNDO takes it back; two walkover buttons). Students then see games won big (1 : 2), every game (11-9, 3-11, 2-11) and who won. Only the Schedule and Results
+  tabs, with a message on top ("Table Tennis has no live score", with links to Schedule and Results); a match without a result is not clickable (names and time only); a search box on both tabs (player, department or category); no points table (students and admin). Admin: Player A / Player B, singles only, best of 3 or 5, no Mix, no Team players box, no START MATCH.
+  No migration: the result is one `finish` entry with the games in it. Matches that were finished point by point keep their result.
+  Files: new public/js/tt-result.js (the rules, used by server and scorer page), engines/tableTennis.js, engine.js, server.js, players.js, categories.js, cardScore.js,
+  pointsTables.js, audit.js, admin.js, public/scorer.html, public/admin.html, public/js/ admin, home, home-logic, match, match-logic; both load test tools.
+- **Why:** the owner's decision (2026-12-30): table tennis is played by single players, not teams, and only the final result is wanted.
+- **Checked:** `node test.js`, `node test-integration.js` and all browser tests passed on exactly this code, with the new `e2e/scorer-table-tennis.spec.js` and
+  `e2e/table-tennis-search.spec.js`. The long handball browser test may now take 60 s (it needs about 30 s). NOT tested: a real phone, the real server.
+- **Good to know:** deploy only when no table tennis match is being played; every table tennis scorer must then reload the page (an old page is refused with
+  "reload this page"). A table tennis match that is half scored at the deploy shows no score until its final result is entered.
+- **Undo:** `git revert` the commit. Results saved the new way are then not understood by the old code (those matches look unfinished), so do not undo after results are in.
+
+---
+
 ## 2026-12-30 - Badminton: points table is team against team (NOT deployed yet)
 
 - **What:** two teams meet in several small matches. Boys: up to 5 (3 singles, 2 doubles), first to win 3. Girls: up to 3 (2 singles, 1 double), first to win 2.

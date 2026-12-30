@@ -53,7 +53,7 @@ module.exports = function () {
   // the fixed tables are there before any match, each with 17 teams (the owner's list, 2026-12-26)
   const B = "Boys", G = "Girls", MF = "Male Faculty", FF = "Female Faculty";
   const want = { Football: [B, G], Handball: [B, G], "Kho-Kho": [B, G], "Tug of War": [B, G, MF, FF, "Mix"], Frisbee: ["Mix"], Volleyball: [B, G, MF],
-    "Shooting Volleyball": [MF], Basketball: [B, G], Kabaddi: [B, G], Badminton: [B, G, MF, FF], "Table Tennis": [B, G, MF, FF], Pickleball: [B, G, MF, FF] };
+    "Shooting Volleyball": [MF], Basketball: [B, G], Kabaddi: [B, G], Badminton: [B, G, MF, FF], Pickleball: [B, G, MF, FF] };
   assert.deepStrictEqual(none.tables.map((x) => x.name).sort(), Object.entries(want).flatMap(([s, cs]) => cs.map((c) => s + " (" + c + ")")).sort());
   assert.ok(none.tables.every((x) => x.rows.length === (/Faculty/.test(x.name) ? 16 : 17)));
   // the page finds each table by the sport of its matches and by its category
@@ -76,10 +76,10 @@ module.exports = function () {
 
   // categories apart; doubles and singles together; the Competition box (pool) does not split
   const bd = (o) => m({ sport: "badminton", result: won("A", 2, 0), ...o });
-  const tt = (o) => bd({ sport: "table_tennis", ...o });
-  const all = buildPointsTables([tt({ competition: "TT Pool A", teamA: "Rahul (IIIM)" }), tt({ competition: "TT Pool B", doubles: true }), tt({ category: "girls" })]).tables;
+  const pk = (o) => bd({ sport: "pickleball", ...o });
+  const all = buildPointsTables([pk({ competition: "Pool A", teamA: "Rahul (IIIM)" }), pk({ competition: "Pool B" }), pk({ category: "girls" })]).tables;
   assert.deepStrictEqual(all.slice(0, 2).map((x) => x.name), ["Badminton (Boys)", "Badminton (Girls)"]);
-  assert.deepStrictEqual(row(all.find((x) => x.name === "Table Tennis (Boys)"), "IIIM"), [2, 2, 0, 0, 4, 4]);
+  assert.deepStrictEqual(row(all.find((x) => x.name === "Pickleball (Boys)"), "IIIM"), [2, 2, 0, 0, 4, 4]);
 
   // ---- badminton Boys / Girls: team against team (user 2026-12-29) ----
   const S = (w, o) => bd({ result: won(w, w === "A" ? 2 : 0, w === "A" ? 0 : 2), ...o });
