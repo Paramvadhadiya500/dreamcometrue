@@ -543,7 +543,7 @@
   </div>
 
   <!-- handball: THROW-OFF, then GOAL +1 and CARD under each team (card = warning / 2 min / red + shirt number), END HALF.
-       Level: DRAW (group match only) or extra time (one period), then the shootout: 3 shots each, then one each until one team leads. -->
+       Level: DRAW (group match only) or extra time (one period), then the shootout: 5 shots each, then one each until one team leads. -->
   <div id="hbControls" style="display:none">
     <div id="hbWait" style="display:none"></div>
     <div id="hbLevel" style="display:none">
@@ -552,7 +552,7 @@
       <div class="kbQ" id="hbLevelOr"></div>
     </div>
     <div id="hbDecide" style="display:none">
-      <div class="kbQ">Level after extra time: PENALTY SHOOTOUT, 3 shots each. Still level: 1 more shot each until one team leads. Who shoots first?</div>
+      <div class="kbQ">Level after extra time: PENALTY SHOOTOUT, 5 shots each. Still level: 1 more shot each until one team leads. Who shoots first?</div>
       <div class="kbTwo"><button class="teamA" id="hbFirstA" onclick="hbPickFirst('A')">Team A</button><button class="teamB" id="hbFirstB" onclick="hbPickFirst('B')">Team B</button></div>
       <button id="hbShootBtn" class="hbWide hbGo" onclick="hbStartShootout()" disabled>START PENALTY SHOOTOUT</button>
     </div>
@@ -1943,10 +1943,10 @@
   function hbStartShootout() {
     const s = lastState;
     if (!s || !hbFirst || !hbPhase(s).decide) return;
-    if (!confirm("Start the PENALTY SHOOTOUT: 3 shots each, " + teamName(s, hbFirst) + " shoots first? You can still press UNDO afterwards.")) return;
+    if (!confirm("Start the PENALTY SHOOTOUT: 5 shots each, " + teamName(s, hbFirst) + " shoots first? You can still press UNDO afterwards.")) return;
     const first = hbFirst;
     hbFirst = null;
-    act("shootout_start", null, null, { kicks: 3, first });
+    act("shootout_start", null, null, { kicks: 5, first });
   }
 
   function hbKick(outcome) {

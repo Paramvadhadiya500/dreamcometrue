@@ -137,7 +137,7 @@ const GAMES = {
   handball: { every: [12, 30], next(s, n) {
     if (s.shootout) return { type: "kick", data: { team: s.shootout.next, outcome: chance(0.7) ? "scored" : pick(["saved", "missed"]) } };
     if (s.canDraw && chance(0.5)) return { type: "finish", data: { winner: "draw" } };
-    if (s.needsShootout) return { type: "shootout_start", data: { kicks: 3, first: side() } };
+    if (s.needsShootout) return { type: "shootout_start", data: { kicks: 5, first: side() } };
     if (!s.playing) return { type: "period_start", data: { period: s.halves.length + 1 } };
     if (n >= 20) return { type: "end_period", data: { period: s.halves.length + 1 } };
     if (chance(0.12)) return { type: "card", data: { team: side(), color: pick(["yellow", "yellow", "two_min"]), shirt: 1 + Math.floor(rand(0, 200)) } };

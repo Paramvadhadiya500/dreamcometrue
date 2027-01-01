@@ -2,7 +2,7 @@
 //  - the ADMIN creates a Girls final in the admin form: the rule text, Mix is refused, config from the stage;
 //  - the SCORER on a 360 px phone: THROW-OFF, GOAL +1, a CARD form; a 2nd warning for the same player is counted as
 //    2 MIN (the form says so first); "Fix a mistake" removes a goal; END 1st HALF asks; a second END (another scorer)
-//    is refused; level in a final -> extra time, then the shootout (3 shots each, then one each);
+//    is refused; level in a final -> extra time, then the shootout (5 shots each, then one each);
 //  - a STUDENT (second 360 px phone) sees it live: the 2-minute countdown and "... plays short", the pop-up,
 //    the countdown stopped at half time, the cards list, the result.
 const { test, expect } = require("@playwright/test");
@@ -14,7 +14,7 @@ const A = "Computer Science Engineering";
 const B = "Mechanical Engineering Department";
 
 test("handball: admin creates it; scorer on a 360 px phone: goals, warning limit = 2 min, countdown, half time, extra time, shootout", async ({ page, browser }) => {
-  test.setTimeout(60000);          // about 30 s since extra time and the shootout were added: the usual 30 s limit is too short
+  test.setTimeout(90000);          // about 40 s since extra time and the shootout were added: the usual 30 s limit is too short
   const pool = openDb();
   let id = null;
   try {
@@ -177,7 +177,7 @@ test("handball: admin creates it; scorer on a 360 px phone: goals, warning limit
     await page.locator("#hbEnd").click();
     // one line per break, in full words
     await expect.poll(() => student.locator("#history").innerText()).toBe("Half time: 1-1\nFull time: 1-1\nAfter extra time: 1-1");
-    // still level: the shootout, 3 shots each, then one each
+    // still level: the shootout, 5 shots each, then one each
     await expect(page.locator("#hbDecide")).toBeVisible();
     await fits(["hbFirstA", "hbFirstB", "hbShootBtn"]);
     await page.locator("#hbFirstB").click();
@@ -185,17 +185,17 @@ test("handball: admin creates it; scorer on a 360 px phone: goals, warning limit
     await expect(page.locator("#hbShoot")).toBeVisible();
     await fits(["hbKick_scored", "hbKick_saved", "hbKick_missed"]);
     await expect(student.locator("#hbShootout")).toBeVisible();
-    // B and A score all 3, then B scores and A misses: B wins 4-3
-    for (const [i, outcome] of ["scored", "scored", "scored", "scored", "scored", "scored", "scored", "missed"].entries()) {
+    // B and A score all 5, then B scores and A misses: B wins 6-5
+    for (const [i, outcome] of [...Array(11).fill("scored"), "missed"].entries()) {
       await expect(page.locator("#hbNext")).toHaveText("Next shot: " + (i % 2 ? A : B) + " (shot " + (Math.floor(i / 2) + 1) + ")");
       await expect(page.locator("#hbKick_" + outcome)).toBeEnabled({ timeout: 5000 });
       await page.locator("#hbKick_" + outcome).click();
-      if (i === 5) await expect(student.locator("#hbShootNote")).toHaveText("SUDDEN DEATH · Next: " + B);
+      if (i === 9) await expect(student.locator("#hbShootNote")).toHaveText("SUDDEN DEATH · Next: " + B);
     }
-    await expect(page.locator("#status")).toHaveText("FINISHED. " + B + " won 4-3 on penalties (1-1)");
+    await expect(page.locator("#status")).toHaveText("FINISHED. " + B + " won 6-5 on penalties (1-1)");
     await expect(page.locator("#hbControls")).toBeHidden();
-    await expect(student.locator("#result")).toHaveText(B + " won 4-3 on penalties (1-1)");
-    await expect(student.locator("#hbShootRows .fb-shoot-goals")).toHaveText(["3", "4"]);
+    await expect(student.locator("#result")).toHaveText(B + " won 6-5 on penalties (1-1)");
+    await expect(student.locator("#hbShootRows .fb-shoot-goals")).toHaveText(["5", "6"]);
     await expect(student.locator("#hbSusp li")).toHaveCount(0);
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "match page: no sideways scrolling").toBeLessThanOrEqual(360);
     await student.close();

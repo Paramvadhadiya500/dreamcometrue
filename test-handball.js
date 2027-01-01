@@ -19,7 +19,7 @@ module.exports = function testHandball() {
   const C = (team, color, shirt = 4, name) => ({ type: "card", data: { team, color, shirt, ...(name ? { name } : {}) } });
   const RM = (seq) => ({ type: "remove", data: { seq } });
   const fin = (w) => ({ type: "finish", data: { winner: w } });
-  const SO = (first = "A") => ({ type: "shootout_start", data: { kicks: 3, first } });
+  const SO = (first = "A", kicks = 5) => ({ type: "shootout_start", data: { kicks, first } });
   const K = (team, outcome = "scored") => ({ type: "kick", data: { team, outcome } });
   const undo = { type: "undo" };
   // rows like the database: time = the "at" second, or 1 s after the entry before
@@ -89,7 +89,7 @@ module.exports = function testHandball() {
   s = run([...level, fin("B"), undo], KNOCK);
   assert.deepStrictEqual([s.status, s.breakNow.kind], ["live", "full_time"], "UNDO takes the winner back");
 
-  // ---- level knockout (user 2026-12-29): extra time, then 3 shots each, then one each until one team leads ----
+  // ---- level knockout (user 2026-12-29, 5 shots since 2027-01-01): extra time, then 5 shots each, then one each until one team leads ----
   const names = { A: "CSE", B: "ECE" };
   s = run([...level, TO(3), G("A")], KNOCK);
   assert.deepStrictEqual([s.playing, s.isExtraTime, s.periodName, s.currentA, score(s)], [true, true, "Extra time", 1, [2, 1]]);
@@ -129,38 +129,50 @@ module.exports = function testHandball() {
   s = run(gaet);
   assert.deepStrictEqual([s.needsShootout, s.canDraw], [true, true], "still level: draw or shootout");
   assert.strictEqual(run([...gaet, fin("draw")]).winner, "draw");
-  assert.strictEqual(run([...gaet, SO("A"), K("A"), K("B", "saved"), K("A"), K("B", "saved")]).winner, "A");
+  assert.strictEqual(run([...gaet, SO("A"), K("A"), K("B", "saved"), K("A"), K("B", "saved"), K("A"), K("B", "saved")]).winner, "A");
   assert.strictEqual(run([...gaet, SO("A")]).canDraw, false);
   assert.strictEqual(check(level, fin("draw"), KNOCK), "a draw is only possible in a level group match", "never in a knockout match");
   assert.strictEqual(run([...level, fin("draw")], KNOCK).status, "live");
   assert.deepStrictEqual(hb.clean(END(1)), { period: 1 });
   const pens = (...k) => run([...aet, SO("B"), ...k], KNOCK);
   s = pens();
-  assert.deepStrictEqual([s.needsShootout, s.shootout.kicks, s.shootout.next, s.removable], [false, 3, "B", []]);
+  assert.deepStrictEqual([s.needsShootout, s.shootout.kicks, s.shootout.next, s.removable], [false, 5, "B", []]);
   const inSo = [...aet, SO("B")];
   assert.strictEqual(check(inSo, K("A"), KNOCK), "it is Team B's shot");
   assert.strictEqual(check(inSo, K("B", "post"), KNOCK), "choose scored, saved or missed");
   assert.strictEqual(check(inSo, G("B"), KNOCK), "the penalty shootout is on: enter the shots");
   assert.strictEqual(check([TO(1)], K("A"), KNOCK), "no penalty shootout is on");
-  // decided within the 3 shots, also early (2-0 after 2 each: A has 1 shot left)
-  s = pens(K("B"), K("A", "saved"), K("B"), K("A", "missed"));
-  assert.deepStrictEqual([s.status, s.winner, s.ended, s.resultText], ["finished", "B", "shootout", "Team B won 2-0 on penalties (2-2)"]);
-  assert.strictEqual(hb.headline(s, names), "ECE won on penalties 2-0, 2-2");
+  // decided within the 5 shots, also early (3-0 after 3 each: A has 2 shots left), not too early (2-0 after 2 each)
+  const two = [K("B"), K("A", "saved"), K("B"), K("A", "missed")];
+  assert.strictEqual(pens(...two).status, "live", "A can still reach 2");
+  s = pens(...two, K("B"), K("A", "missed"));
+  assert.deepStrictEqual([s.status, s.winner, s.ended, s.resultText], ["finished", "B", "shootout", "Team B won 3-0 on penalties (2-2)"]);
+  assert.strictEqual(hb.headline(s, names), "ECE won on penalties 3-0, 2-2");
   assert.deepStrictEqual(hb.result(s), { finished: true, winner: "B", forA: 2, forB: 2 }, "shootout goals are not match goals");
-  // 3 each and level: one shot each until one team leads after the same number of shots
+  // 5 each and level: one shot each until one team leads after the same number of shots
   const three = [K("B"), K("A"), K("B", "saved"), K("A", "missed"), K("B"), K("A")];
+  const five = [...three, K("B"), K("A"), K("B", "saved"), K("A", "missed")];
   s = pens(...three);
-  assert.deepStrictEqual([s.status, s.shootout.suddenDeath, s.shootout.scoreA, s.shootout.scoreB], ["live", true, 2, 2]);
-  assert.strictEqual(hb.headline(s, names), "CSE 2-2 ECE (penalties 2-2)");
-  s = pens(...three, K("B"));
+  assert.deepStrictEqual([s.status, s.shootout.suddenDeath, s.shootout.next], ["live", false, "B"], "3 each: two more each to come");
+  s = pens(...five);
+  assert.deepStrictEqual([s.status, s.shootout.suddenDeath, s.shootout.scoreA, s.shootout.scoreB], ["live", true, 3, 3]);
+  assert.strictEqual(hb.headline(s, names), "CSE 2-2 ECE (penalties 3-3)");
+  s = pens(...five, K("B"));
   assert.strictEqual(s.status, "live", "the other team still has its shot");
-  s = pens(...three, K("B"), K("A"), K("B", "saved"), K("A", "saved"));
+  s = pens(...five, K("B"), K("A"), K("B", "saved"), K("A", "saved"));
   assert.deepStrictEqual([s.status, s.shootout.next], ["live", "B"], "both the same: one more each");
-  s = pens(...three, K("B"), K("A"), K("B", "saved"), K("A"));
-  assert.deepStrictEqual([s.winner, s.resultText, s.shootout.suddenDeath], ["A", "Team A won 4-3 on penalties (2-2)", true]);
-  s = pens(...three, K("B"), K("A", "saved"), undo);
+  s = pens(...five, K("B"), K("A"), K("B", "saved"), K("A"));
+  assert.deepStrictEqual([s.winner, s.resultText, s.shootout.suddenDeath], ["A", "Team A won 5-4 on penalties (2-2)", true]);
+  s = pens(...five, K("B"), K("A", "saved"), undo);
   assert.deepStrictEqual([s.status, s.shootout.next], ["live", "A"], "UNDO takes the last shot back");
-  assert.deepStrictEqual(hb.clean({ type: "shootout_start", data: { kicks: 9, first: "A", x: 1 } }), { kicks: 3, first: "A" });
+  assert.deepStrictEqual(hb.clean({ type: "shootout_start", data: { kicks: 9, first: "A", x: 1 } }), { kicks: 5, first: "A" });
+  assert.deepStrictEqual(hb.clean(SO("A", 3)), { kicks: 5, first: "A" }, "an old scorer page that sends 3 also gets 5");
+  // a shootout saved before 2027-01-01 (3 shots each) keeps its length and its result
+  const old = (...k) => run([...aet, SO("B", 3), ...k], KNOCK);
+  s = old(...two);
+  assert.deepStrictEqual([s.shootout.kicks, s.winner, s.resultText], [3, "B", "Team B won 2-0 on penalties (2-2)"]);
+  s = old(...three, K("B"), K("A", "saved"));
+  assert.deepStrictEqual([s.winner, s.resultText, s.shootout.suddenDeath], ["B", "Team B won 3-2 on penalties (2-2)", true]);
   assert.deepStrictEqual(hb.clean({ type: "kick", data: { team: "A", outcome: "saved", x: 1 } }), { team: "A", outcome: "saved" });
   // walkover
   s = run([fin("A")]);

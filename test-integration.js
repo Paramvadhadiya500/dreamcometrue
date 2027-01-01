@@ -972,6 +972,9 @@ test("9h. handball: no migration needed, entry times reach the engine (2-min cou
   ok(await send("kick", { team: "B", outcome: "scored" }), "shot 2");
   ok(await send("kick", { team: "A", outcome: "saved" }), "shot 3");
   a = await send("kick", { team: "B", outcome: "scored" });
+  assert.deepStrictEqual([a.state.status, a.state.shootout.kicks], ["live", 5], "5 shots each: 2-0 after 2 is not decided");
+  ok(await send("kick", { team: "A", outcome: "missed" }), "shot 5");
+  a = await send("kick", { team: "B", outcome: "scored" });
   assert.deepStrictEqual([a.state.status, a.state.winner, a.state.ended], ["finished", "B", "shootout"]);
 });
 

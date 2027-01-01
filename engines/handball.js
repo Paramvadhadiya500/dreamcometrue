@@ -26,13 +26,14 @@
 //                the scorer (DRAW or extra time). An older entry has no "ask": that match stays the draw it was.
 //   remove       data = { seq }: take out a wrong goal or card (everything after it is counted again without it).
 //                A goal of normal time only until the extra time throw-off, a goal of extra time only until the shootout.
-//   shootout_start data = { kicks: 3, first: A|B }: level after extra time -> penalty shootout, "first" shoots first.
+//   shootout_start data = { kicks: 5, first: A|B }: level after extra time -> penalty shootout, "first" shoots first.
+//                The server always saves 5 (since 2027-01-01). An older entry with kicks 3 stays a shootout of 3 shots each.
 //   kick         data = { team, outcome: scored|saved|missed }: one shot; the team must be the one whose turn it is.
 //   finish       data = { winner: A|B }: walkover, or (level at full time / after extra time) the winner the referee gives.
 //                data = { winner: "draw" }: only a level GROUP match, at full time or after extra time.
 //
 // After half 2: the higher score wins. Level (user 2026-12-29): in a GROUP match the scorer may enter a DRAW; else extra time
-// (ONE period, no half time), then a shootout of 3 shots each, then one shot each until one team leads after the same number of shots.
+// (ONE period, no half time), then a shootout of 5 shots each, then one shot each until one team leads after the same number of shots.
 // The shootout ends by itself, also early when one team cannot catch up (the same rule as football).
 
 const { nextKicker, shootoutWinner } = require("./football");
@@ -40,7 +41,8 @@ const { nextKicker, shootoutWinner } = require("./football");
 const HALVES = 2;                       // normal time
 const ET_HALVES = 1;                    // extra time: one period, no half time (user 2026-12-29)
 const ALL_HALVES = HALVES + ET_HALVES;
-const SHOTS = 3;                        // shootout: shots for each team, then one each (sudden death)
+const SHOTS = 5;                        // shootout: shots for each team, then one each (sudden death)
+const OLD_SHOTS = 3;                    // shootouts saved before 2027-01-01: their result must not change
 const OUTCOMES = ["scored", "saved", "missed"];
 const HIGHLIGHTS = 10;
 const NAME_MAX = 20;
@@ -109,6 +111,8 @@ const periodOf = (d) => (isObject(d) && Number.isInteger(d.period) && d.period >
 const endOf = (d) => { const p = periodOf(d); return p ? (p === HALVES ? { period: p, ask: true } : { period: p }) : null; };
 const kickOf = (d) => (isObject(d) && isTeam(d.team) && OUTCOMES.includes(d.outcome) ? { team: d.team, outcome: d.outcome } : null);
 const shootoutStartOf = (d) => (isObject(d) && isTeam(d.first) ? { kicks: SHOTS, first: d.first } : null);
+// a saved entry: keeps the number of shots it was played with
+const savedShootoutOf = (d) => { const x = shootoutStartOf(d); return x && d.kicks === OLD_SHOTS ? { ...x, kicks: OLD_SHOTS } : x; };
 const goalsIn = (list) => list.filter((o) => o === "scored").length;
 const removeOf = (d) => (isObject(d) && Number.isInteger(d.seq) && d.seq >= 1 ? { seq: d.seq } : null);
 
@@ -231,7 +235,7 @@ function compute(events, match) {
       cards.push(card);
       mark(kind === "yellow" ? "yellow_card" : kind === "red" ? "red_card" : "two_min", c.team, seq, auto ? { ...player, auto } : player);
     } else if (needsShootout) {                              // level after extra time: only a card or the shootout now
-      const x = e.type === "shootout_start" ? shootoutStartOf(d) : null;
+      const x = e.type === "shootout_start" ? savedShootoutOf(d) : null;
       if (x) { shootout = { ...x, A: [], B: [] }; needsShootout = false; }
     } else if (e.type === "period_start") {
       const p = periodOf(d);

@@ -235,7 +235,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   a player = red (auto "third_suspension", IHF 16:6); red = disqualified (no more cards), team short for 2 min. 2-min time runs only while a half is played
   (between THROW-OFF and END HALF), measured from events.created_at (server.js reads it since 2026-12-01; other engines ignore it); a 2nd suspension of a
   player still serving one starts after it. Level after half 2: group = the scorer chooses DRAW (`finish{winner:"draw"}`, state canDraw) or extra time; knockout (user 2026-12-29) = extra time
-  (ONE period = 3, no half time, starts with THROW-OFF), still level = needsShootout: `shootout_start{data:{kicks 3, first}}`, `kick{data:{team, outcome}}`: 3 shots each,
+  (ONE period = 3, no half time, starts with THROW-OFF), still level = needsShootout: `shootout_start{data:{kicks 5, first}}`, `kick{data:{team, outcome}}`: 5 shots each (user 2027-01-01; an older entry with kicks 3 stays 3),
   then one each until one team leads after the same number of shots (rule shared with engines/football.js). At a level full time "Finish" still works (ended tiebreak).
   State: scoreA/B, currentA/B, period, periodName, thrownOff, playing, halves, goals (seq, team, period, score after), cards (seq, team, color, kind, auto?,
   shirt, name, period), warningsA/B, disqualified, suspensions (seq, team, shirt, name, kind, leftMs, startsInMs?) = still running at the newest entry,

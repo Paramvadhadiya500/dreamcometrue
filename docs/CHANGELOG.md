@@ -9,6 +9,19 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2027-01-01 - Handball: penalty shootout of 5 shots each instead of 3 (NOT deployed yet)
+
+- **What:** level after extra time: now 5 shots each (was 3). Still level: 1 shot each until one team leads after the same number of shots, as before. It still ends
+  early when a team cannot catch up. Shootouts already saved with 3 shots keep 3, so old results do not change. Football is not changed. No migration.
+  Files: engines/handball.js, public/scorer.html, public/admin.html, loadtest-event.js, PROJECT_CONTEXT.md and the handball tests.
+- **Why:** the owner's decision (2027-01-01).
+- **Checked:** `node test.js` and `node test-integration.js` passed (new tests: old 3-shot results stay the same); the handball and football browser tests (10) and the "all buttons" browser tests (32) passed.
+  The faculty badminton work was also in the folder during these runs. NOT tested: a real phone, the real server.
+- **Good to know:** deploy when no handball match is being played; handball scorers then reload the page (an old page still says 3, but the server uses 5).
+- **Undo:** `git revert` the commit, only before a shootout of 5 shots was played: the old code would count it as 3 shots.
+
+---
+
 ## 2026-12-31 - Badminton: search by team or player (NOT deployed yet)
 
 - **What:** the badminton page has the same search box as table tennis, on Live, Schedule and Results (not on Points): team, player or category. It looks in the

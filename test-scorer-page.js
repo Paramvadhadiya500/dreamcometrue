@@ -1732,14 +1732,14 @@ const blockedTest = (async () => {
   w.ctx.hbPickFirst("B");
   assert.ok(!w.el("hbShootBtn").disabled);
   w.ctx.hbStartShootout();
-  assert.ok(w.confirms[w.confirms.length - 1].startsWith("Start the PENALTY SHOOTOUT: 3 shots each, ECE shoots first?"));
-  assert.strictEqual(last(w), JSON.stringify(["shootout_start", { kicks: 3, first: "B" }]));
+  assert.ok(w.confirms[w.confirms.length - 1].startsWith("Start the PENALTY SHOOTOUT: 5 shots each, ECE shoots first?"));
+  assert.strictEqual(last(w), JSON.stringify(["shootout_start", { kicks: 5, first: "B" }]));
   assert.ok(shown(w, "hbShoot"), "the phone already shows the shootout");
   w.ack({ ok: true });
-  const so = [...aet, END(3), { type: "shootout_start", data: { kicks: 3, first: "B" } }];
+  const so = [...aet, END(3), { type: "shootout_start", data: { kicks: 5, first: "B" } }];
   w.ctx.showState(hbState(so, KNOCK));
   assert.deepStrictEqual([text(w, "hbNext"), text(w, "hbShootLine"), w.el("hbFixBtn").style.display],
-    ["Next shot: ECE (shot 1)", "Penalties: CSE 0 - 0 ECE · 3 shots each", "none"]);
+    ["Next shot: ECE (shot 1)", "Penalties: CSE 0 - 0 ECE · 5 shots each", "none"]);
   w.ctx.hbKick("scored");
   assert.strictEqual(last(w), JSON.stringify(["kick", { team: "B", outcome: "scored" }]));
   const sentNow = w.sent.length;
