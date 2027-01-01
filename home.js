@@ -62,6 +62,7 @@ function createHome({ pool, getState, getEngine }) {
     const corrections = await pool.query(
       `SELECT table_name AS "table", team, won, lost, drawn, reason, by_user AS by, created_at AS at FROM points_corrections`
     );
+    const medals = await pool.query(`SELECT table_name AS "table", medal, team FROM medals`);
 
     const saved = new Map((await pool.query("SELECT sport, url FROM sport_links")).rows.map((x) => [x.sport, x.url]));
     // the sports students only see as a link: { cricket: "https://...", chess: "" }; "" = not set yet
@@ -134,7 +135,7 @@ function createHome({ pool, getState, getEngine }) {
 
     const competitions = [...new Set(matches.map((m) => m.competition))].sort((a, b) => a.localeCompare(b));
     const home = { matches, competitions, links };      // no timestamp inside: the ETag only changes when something changed
-    const points = buildPointsTables(forStandings, corrections.rows);      // for the admin page (with corrections)
+    const points = buildPointsTables(forStandings, corrections.rows, medals.rows);      // for the admin page (with corrections)
     const standings = { points: POINTS, competitions: publicTables(points.tables) };
     return { home, standings, points, homePacket: makePacket(home), standingsPacket: makePacket(standings) };
   }

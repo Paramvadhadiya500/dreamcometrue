@@ -20,7 +20,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **One branch: `main`.** Before you start: `git pull`. Push small commits often so nothing piles up.
 - **A push is almost a deploy** (the server pulls from GitHub). Push only when the change is tested and
   CI (GitHub Actions: unit, integration, image, e2e) is expected to pass. Check CI after each push.
-- Never edit an applied migration (`migrations/001..018`); add a new numbered one. 011 is taken.
+- Never edit an applied migration (`migrations/001..019`); add a new numbered one. 011 is taken.
 - Never run `docker compose down -v` (deletes the database). Never run `npm audit fix --omit=dev`
   on a laptop (deletes dev packages; repair with `npm ci`).
 - Deploy steps: `DEPLOY.md` section B (backup, `git pull`, `docker compose build`, `migrate.js`,
@@ -78,6 +78,8 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **Badminton** (owner, 2026-12-29 and 30): the points table is team against team. Boys: up to 5 matches (S, S, D, S, D), first to win 3. Girls: up to 3
   (S, D, S), first to win 2. Male and Female Faculty: up to 3, all singles, first to win 2 (no Db column). The winner gets 2 points, the other 0. Columns: P = all singles + doubles played, S / Db = singles / doubles won. Same two teams + same
   stage = one meeting, so choose Singles / Doubles and the stage correctly for every match. A correction there changes only the team wins.
+- **Medals** (owner, 2027-01-01): gold, silver, bronze in a points table are set ONLY by the admin (Points tables tab), never by a match result. One team each, they do not
+  change points or order. No total medal table. No medals for table tennis and the link sports (they have no points table).
 - **Link sports** (owner, 2026-12-26): Cricket, Box Cricket, Chess, Valorant and BGMI show students ONLY a link (CricHeroes / chess site /
   YouTube): no tabs, no matches, no LIVE badge. Admin sets them in the Links tab. Cricket scoring code stays, but its matches are hidden from the sport page.
 - Cricket: a tie goes to a Super Over (repeat until a winner); abandoned knockout = scorer picks winner + reason.

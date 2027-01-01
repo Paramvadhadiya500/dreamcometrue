@@ -897,6 +897,25 @@ test("9g2. points table (migration 015): automatic, practice, UNDO, admin correc
     assert.strictEqual((await send("PUT", "/points", { ...fix, won: 0, lost: 0 })).status, 200);
     assert.deepStrictEqual(await row("IIIM"), [3, 3, 0, 0, 6], "correction removed");
 
+    // medals: only the admin sets them; they replace the old ones, one team = one medal, points stay the same
+    const md = { table: T, gold: "ARIP", silver: "IIIM", bronze: "" };
+    const signs = async () => Object.fromEntries((await getJson("/api/standings")).body.competitions.find((x) => x.name === T).rows.filter((x) => x.medal).map((x) => [x.medal, x.team]));
+    assert.deepStrictEqual(await signs(), {}, "never by itself");
+    assert.strictEqual((await send("PUT", "/medals", md)).status, 200);
+    assert.deepStrictEqual(await signs(), { gold: "ARIP", silver: "IIIM" });
+    assert.deepStrictEqual(await row("IIIM"), [3, 3, 0, 0, 6]);
+    for (const [change, status] of [[{ silver: "ARIP" }, 400], [{ bronze: undefined }, 400], [{ gold: "Nope" }, 404], [{ table: "Nope" }, 404], [{ table: "Table Tennis (Boys)" }, 404]]) {
+      assert.strictEqual((await send("PUT", "/medals", { ...md, ...change })).status, status, JSON.stringify(change));
+    }
+    assert.deepStrictEqual(await signs(), { gold: "ARIP", silver: "IIIM" }, "a refused save changes nothing");
+    assert.strictEqual((await send("PUT", "/medals", { ...md, gold: "IIIM", silver: "ARIP" })).status, 200, "swap");
+    assert.deepStrictEqual(await signs(), { gold: "IIIM", silver: "ARIP" });
+    const both = await Promise.all([send("PUT", "/medals", md), send("PUT", "/medals", { ...md, gold: "CHRF" })]);
+    assert.deepStrictEqual(both.map((x) => x.status), [200, 200], "two admins at the same time");
+    assert.ok([401, 403].includes((await send("PUT", "/medals", md, (await login("it_scorer1")).body.token)).status), "not a scorer");
+    assert.strictEqual((await send("PUT", "/medals", { table: T, gold: "", silver: "", bronze: "" })).status, 200);
+    assert.deepStrictEqual(await signs(), {}, "all taken away");
+
     // migration 016: a planned faculty volleyball match made with the old rule gets sets to 15; a started one keeps 25
     const vbId = await make({ sport: "volleyball", competition: "" });
     const old = JSON.stringify({ bestOf: 3, setPoints: 25, decidingPoints: 25, winBy: 2 });
@@ -939,6 +958,7 @@ test("9g2. points table (migration 015): automatic, practice, UNDO, admin correc
     const st = (await login("it_scorer1")).body.token;
     for (const [me, body] of [["GET", undefined], ["PUT", fix]]) assert.ok([401, 403].includes((await send(me, "/points", body, st)).status));
   } finally {
+    await pool.query("DELETE FROM medals WHERE table_name = $1", [T]);
     await pool.query("DELETE FROM points_corrections WHERE table_name = $1", [T]);
     for (const id of ids) await send("DELETE", "/matches/" + id, { confirm: "DELETE" });
   }

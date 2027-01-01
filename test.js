@@ -2344,7 +2344,7 @@ const { createQueue } = require("./public/queue");
   // every element admin.js attaches a listener to must exist, or the whole script stops at that line
   const js = fs.readFileSync(path.join(__dirname, "public", "js", "admin.js"), "utf8");
   const wired = [...js.matchAll(/\$\("([A-Za-z]+)"\)\.addEventListener/g)].map((x) => x[1]);
-  assert.strictEqual(wired.length, 22, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles, plus 5 of the Points tables tab, plus Shooting Volleyball, plus the Links tab and the Competition box (link note)");
+  assert.strictEqual(wired.length, 23, "the 11 buttons/selects that had on...= attributes, plus Category and Stage (college overs), plus Singles/Doubles, plus 5 of the Points tables tab, plus Save medals, plus Shooting Volleyball, plus the Links tab and the Competition box (link note)");
   for (const id of wired) assert.ok(html.includes('id="' + id + '"'), "admin.html has id=\"" + id + "\" (used in admin.js)");
 }
 

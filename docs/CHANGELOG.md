@@ -9,6 +9,22 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2027-01-01 - Points tables: gold, silver and bronze, set by the admin (NOT deployed yet)
+
+- **What:** admin page, "Points tables" tab: a new "Medals" box under the chosen table (Gold, Silver, Bronze: a team or "None", then "Save medals"). One team cannot get two medals
+  in one table. Students see the medal before the team name. Medals never come from a match result and never change points or order. No medals for table tennis and the link sports
+  (no points table), no total medal table. Migration `019_medals.sql` (new table `medals`), new route `PUT /api/admin/medals` (admins only).
+  Files: admin.js, home.js, pointsTables.js, public/ admin.html, js/admin.js, js/home.js, css/home.css, tests, PROJECT_CONTEXT.md, docs/TEAM_NOTES.md.
+- **Why:** the owner's decision (2027-01-01).
+- **Checked:** `node test.js` and `node test-integration.js` passed. Browser tests (3 parts at the same time): 175 of 177 passed. The 2 that failed then passed alone: `reconnect` (known timing flake)
+  5 of 5, and "all buttons: frisbee on a laptop" (stopped at its time limit, reason not found) 2 of 2. New tests: only admins, same team twice refused, swap, two admins at once,
+  points and order unchanged, a 360 px phone. NOT tested: a real phone, the real server.
+- **Good to know:** run `migrate.js` BEFORE the new code starts (normal deploy order): without the table the home page cannot load. Students with an open page may need up to 10 minutes
+  (browser cache) before they see medals.
+- **Undo:** `git revert` the commit and deploy again; the `medals` table can stay (the old code does not use it).
+
+---
+
 ## 2027-01-01 - Badminton: one team match holds all its small matches; faculty sets to 11 (NOT deployed yet)
 
 - **What:** the admin makes ONE badminton match for two teams ("Kind of match: Team match", chosen by default). Inside: Girls single, double, single; Male and Female Faculty

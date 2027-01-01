@@ -6,6 +6,7 @@
 //   Win = 2 points, draw / no result = 1, loss = 0. Order: points, wins, score difference, name.
 //   Badminton is different: team against team, see TEAM_FORMATS below.
 //   The admin's corrections (points_corrections) are added on top.
+//   Medals (gold, silver, bronze) are only typed by the admin (user 2027-01-01): a sign next to the team, never points or order.
 // Worked out again from the matches every time: UNDO, a deleted match or a fixed team name repairs the table by itself.
 const { CATEGORIES } = require("./categories");
 const { teamsFor, teamOf } = require("./teams");
@@ -58,13 +59,14 @@ function tableNameOf(m) {
 
 // matches:     [{ id, name, sport, competition, category, stage, doubles, teamA, teamB, practice, result }]  (result: engine.result(state) or null)
 // corrections: [{ table, team, won, lost, drawn, reason, by, at }]
+// medals:      [{ table, medal: "gold" | "silver" | "bronze", team }]; a row of such a team also has medal
 // Returns { tables: [{ name, sport, rows }], notCounted: [{ id, name, problem }] }.
 //   rows (sorted) = { team, played, won, lost, drawn, points, diff, auto: { won, lost, drawn }, correction | null }
 //   A table of TEAM_FORMATS also has format: { singles, doubles, need }, and in its rows: played = small matches played,
 //   singles / doubles = small matches won, won / lost = MEETINGS won / lost (a correction changes only the meetings won).
 //   notCounted = matches whose team names are not two different teams of the list, or one match too many in a meeting
 // The tables in FIXED are always there; every team starts with 0. A match without a category (old test matches) does not count.
-function buildPointsTables(matches, corrections = []) {
+function buildPointsTables(matches, corrections = [], medals = []) {
   const tables = new Map();
   const notCounted = [];
   const meetings = new Map();                                // TEAM_FORMATS only: table + stage + the two teams -> what was played
@@ -155,11 +157,18 @@ function buildPointsTables(matches, corrections = []) {
     }
   }
 
+  // the row of a correction or a medal; undefined when its table or team is gone
+  const savedRow = ({ table, team }) => {
+    const sport = H.sportOf({ sport: "simple", competition: table });
+    return H.hasPoints(sport) ? open(table, sport, H.categoryOf(table).replace("-", "_")).get(team) : undefined;
+  };
   for (const c of corrections) {
-    if (!H.hasPoints(H.sportOf({ sport: "simple", competition: c.table }))) continue;   // an old correction of a table that is gone
-    const category = H.categoryOf(c.table).replace("-", "_");
-    const row = open(c.table, H.sportOf({ sport: "simple", competition: c.table }), category).get(c.team);
+    const row = savedRow(c);
     if (row) row.correction = c;
+  }
+  for (const x of medals) {
+    const row = savedRow(x);
+    if (row) row.medal = x.medal;
   }
 
   const out = [...tables.values()].map(({ name, sport, teams }) => {
@@ -174,6 +183,7 @@ function buildPointsTables(matches, corrections = []) {
           points: won * POINTS.win, diff: t.diff,
           auto: { won: t.won, lost: t.lost, drawn: 0 },
           correction: t.correction,
+          ...(t.medal && { medal: t.medal }),
         };
       }
       const drawn = Math.max(0, t.drawn + c.drawn);
@@ -183,6 +193,7 @@ function buildPointsTables(matches, corrections = []) {
         diff: t.diff,
         auto: { won: t.won, lost: t.lost, drawn: t.drawn },
         correction: t.correction,
+        ...(t.medal && { medal: t.medal }),
       };
     });
     const wins = (r) => (format ? r.singles + r.doubles : r.won);

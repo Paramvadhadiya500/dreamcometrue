@@ -59,6 +59,19 @@ test("admin: practice box, table, correction; student: all teams, no tabs for cr
     await expect(cells(page, "IIIM").first()).toContainText("Corrected +1 D by " + ADMIN);
     if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/points-admin.png", fullPage: true });
 
+    // medals: the same team twice is refused; then gold for a team that is not first
+    await page.locator("#mdGold").selectOption("IIIM");
+    await page.locator("#mdSilver").selectOption("IIIM");
+    await page.locator("#mdSave").click();
+    await expect(page.locator("#mdErr")).toHaveText("IIIM cannot get two medals in one table");
+    await page.locator("#mdSilver").selectOption("CSPIT Civil + Mechanical + Workshop");
+    await page.locator("#mdSave").click();
+    await expect(page.locator("#mdErr")).toHaveText("Saved");
+    await page.locator("#ptRefresh").click();
+    await expect(page.locator("#mdGold")).toHaveValue("IIIM");
+    await expect(page.locator("#mdBronze")).toHaveValue("");
+    if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + "/medals-admin.png" });
+
     const student = await browser.newPage({ viewport: { width: 360, height: 740 } });
     await student.goto("/#tug-of-war/points");
     // every category has its own table, also without a match; the first one is open
@@ -74,8 +87,10 @@ test("admin: practice box, table, correction; student: all teams, no tabs for cr
     const mine = student.locator("#list > div", { has: student.getByRole("heading", { name: TABLE }) });
     await expect(mine.locator("tr")).toHaveCount(17);
     await expect(mine.locator("th")).toHaveText(["Team", "P", "W", "L", "D", "Pts"]);
-    await expect(mine.locator("tr").nth(1).locator("td")).toHaveText(["CSPIT Civil + Mechanical + Workshop", "1", "1", "0", "0", "2"]);
-    await expect(mine.locator("tr").nth(2).locator("td")).toHaveText(["IIIM", "1", "0", "0", "1", "1"]);
+    await expect(mine.locator("tr").nth(1).locator("td")).toHaveText(["🥈CSPIT Civil + Mechanical + Workshop", "1", "1", "0", "0", "2"]);
+    await expect(mine.getByRole("img")).toHaveCount(2);
+    await expect(mine.locator("tr").nth(2).getByRole("img", { name: "Gold medal" })).toBeVisible();
+    await expect(mine.locator("tr").nth(2).locator("td")).toHaveText(["🥇IIIM", "1", "0", "0", "1", "1"]);
     expect(await student.evaluate(() => document.documentElement.scrollWidth), "no sideways scrolling").toBeLessThanOrEqual(360);
     if (process.env.SHOTS) await student.screenshot({ path: process.env.SHOTS + "/points-student.png" });
     await student.locator("[data-theme-toggle]:visible").click();
@@ -92,6 +107,7 @@ test("admin: practice box, table, correction; student: all teams, no tabs for cr
     await page.getByRole("button", { name: "Remove correction of IIIM" }).click();
     await expect(cells(page, "IIIM").nth(1)).toHaveText("0");
   } finally {
+    await pool.query("DELETE FROM medals WHERE table_name = $1", [TABLE]);
     await pool.query("DELETE FROM points_corrections WHERE table_name = $1", [TABLE]);
     await pool.query("DELETE FROM events WHERE match_id IN (SELECT id FROM matches WHERE name LIKE $1::text || '%')", [name]);
     await pool.query("DELETE FROM match_scorers WHERE match_id IN (SELECT id FROM matches WHERE name LIKE $1::text || '%')", [name]);

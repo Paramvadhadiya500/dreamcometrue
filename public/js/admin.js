@@ -631,6 +631,7 @@ function renderPoints() {
   }
   if (points.tables.some((t) => t.name === chosen)) list.value = chosen;
   const table = points.tables.find((t) => t.name === list.value);
+  renderMedals(table);
 
   const box = $("ptRows");
   box.textContent = "";
@@ -677,6 +678,42 @@ function renderPoints() {
     b.appendChild(el("h3", "Matches that do not count (fix them in Matches)"));
     for (const m of points.notCounted) b.appendChild(el("div", m.name + ": " + m.problem, "small warn"));
     bad.appendChild(b);
+  }
+}
+
+// ---------- medals: only the admin sets them ----------
+const MEDALS = [["gold", "mdGold"], ["silver", "mdSilver"], ["bronze", "mdBronze"]];
+
+function renderMedals(table) {
+  $("mdBox").style.display = table ? "" : "none";
+  $("mdErr").textContent = "";
+  if (!table) return;
+  $("mdTitle").textContent = "Medals: " + table.name;
+  const teams = table.rows.map((r) => r.team).sort((a, b) => a.localeCompare(b));
+  for (const [medal, id] of MEDALS) {
+    $(id).replaceChildren(...["", ...teams].map((team) => {
+      const o = el("option", team || "None");
+      o.value = team;
+      return o;
+    }));
+    const has = table.rows.find((r) => r.medal === medal);
+    $(id).value = has ? has.team : "";
+  }
+}
+
+async function saveMedals() {
+  const body = { table: $("ptTable").value };
+  for (const [medal, id] of MEDALS) body[medal] = $(id).value;
+  $("mdErr").textContent = "";
+  $("mdSave").disabled = true;
+  try {
+    points = await api("PUT", "/medals", body);
+    renderPoints();
+    $("mdErr").textContent = "Saved";
+  } catch (e) {
+    $("mdErr").textContent = e.message;
+  } finally {
+    $("mdSave").disabled = false;
   }
 }
 
@@ -934,6 +971,7 @@ $("tabLinks").addEventListener("click", () => showTab("links"));
 $("fComp").addEventListener("input", () => showLinkNote());
 $("ptTable").addEventListener("change", () => { closePointsForm(); renderPoints(); });
 $("ptRefresh").addEventListener("click", () => loadPoints());
+$("mdSave").addEventListener("click", () => saveMedals());
 $("ptSave").addEventListener("click", () => submitPoints());
 $("ptCancel").addEventListener("click", () => closePointsForm());
 $("newBtn").addEventListener("click", () => openForm(null));

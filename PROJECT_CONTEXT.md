@@ -43,7 +43,7 @@ engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cri
 engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js, pickleball.js, handball.js, frisbee.js   (each also has result(state) and headline(state, names))
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
-migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage), 014_players.sql (matches.players + players_version), 015_points_table.sql, 016_faculty_volleyball.sql, 017_sport_links.sql (sport_links), 018_faculty_badminton.sql (data only)
+migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage), 014_players.sql (matches.players + players_version), 015_points_table.sql, 016_faculty_volleyball.sql, 017_sport_links.sql (sport_links), 018_faculty_badminton.sql (data only), 019_medals.sql (medals)
 players.js           team players of a match (names only, shirt optional): reads the scorer's typed text, max 30 per team; none for badminton/valorant/bgmi.
                      Routes in server.js: GET/PUT /api/match/:id/players (assigned scorer or admin, version check), names in /api/match/:id, socket "players:update"
 categories.js        names of the 5 categories (boys, girls, male_faculty, female_faculty, mix) and stages
@@ -97,7 +97,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   matches. Admin "Links" tab -> GET/PUT /api/admin/links -> table sport_links -> `links` in /api/home. checkLink() runs on the server and the page.
   Win 2, draw / no result 1, loss 0. Order: points, wins, score difference (students do not see it, admin does), name. The Competition box (pools) does not split a table.
   Team names: teamOf() finds the team in "CE-CSPIT" or "Rahul (CE-CSPIT)"; another name does not count and the admin sees a warning.
-  Admin corrections: table points_corrections (015) keeps the DIFFERENCE per team; `GET / PUT /api/admin/points`. Old logic: standings.js buildStandings (not shown).
+  Admin corrections: table points_corrections (015) keeps the DIFFERENCE per team; `GET / PUT /api/admin/points`. Medals: table medals (019), only typed by the admin, `PUT /api/admin/medals`. Old logic: standings.js buildStandings (not shown).
 
 ## 6. Actions and state per sport
 - table_tennis (settings: matches.best_of 3 or 5): only the final result, never live (2026-12-30): actions `finish{winner, games: [[11,9],...]}` (no games = walkover), `undo`. State: gamesA/B, finishedGames, winner, status, ended, resultText, resultOnly. Rules: public/js/tt-result.js. Old `point` entries are still read.

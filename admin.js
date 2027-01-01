@@ -580,6 +580,40 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
     await sendPoints(res);
   }));
 
+  // body { table, gold, silver, bronze }: a team of that table, or "" = no medal. Replaces the three medals of the table.
+  router.put("/medals", wrap(async (req, res) => {
+    const b = req.body && typeof req.body === "object" ? req.body : {};
+    home.invalidate();
+    const table = (await home.get()).points.tables.find((t) => t.name === b.table);
+    if (!table) throw new Problem("points table not found", 404);
+    const chosen = [];
+    for (const medal of ["gold", "silver", "bronze"]) {
+      const team = b[medal];
+      if (typeof team !== "string") throw new Problem(medal + " must be a team or empty");
+      if (team === "") continue;
+      if (!table.rows.some((r) => r.team === team)) throw new Problem("team not found", 404);
+      if (chosen.some((x) => x.team === team)) throw new Problem(team + " cannot get two medals in one table");
+      chosen.push({ medal, team });
+    }
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("LOCK TABLE medals IN SHARE ROW EXCLUSIVE MODE");      // two admins at once: one after the other (reading is not blocked)
+      await client.query("DELETE FROM medals WHERE table_name = $1", [table.name]);
+      for (const x of chosen) {
+        await client.query("INSERT INTO medals (table_name, medal, team, by_user) VALUES ($1, $2, $3, $4)", [table.name, x.medal, x.team, req.user.username]);
+      }
+      await client.query("COMMIT");
+    } catch (e) {
+      await client.query("ROLLBACK").catch(() => {});
+      throw e;
+    } finally {
+      client.release();
+    }
+    console.log("admin", req.user.username, "set medals", table.name, JSON.stringify(chosen));
+    await sendPoints(res);
+  }));
+
   // ----- links: the sports students only see as one link (Cricket, Box Cricket, Chess, Valorant, BGMI) -----
   const sendLinks = async (res) => {
     const r = await pool.query(`SELECT sport, url, by_user AS by, updated_at AS at FROM sport_links`);

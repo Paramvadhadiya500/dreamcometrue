@@ -300,6 +300,9 @@ function categoryChips(cats, chosen) {
   return nav;
 }
 
+// Medals come from the admin only (user 2027-01-01); they do not change the order of the table.
+const MEDALS = { gold: ["🥇", "Gold medal"], silver: ["🥈", "Silver medal"], bronze: ["🥉", "Bronze medal"] };
+
 function renderTable(c) {
   const wrap = el("div");
   wrap.appendChild(el("h2", c.name, "comp"));
@@ -310,7 +313,16 @@ function renderTable(c) {
   t.appendChild(head);
   c.rows.forEach((r) => {
     const tr = el("tr");
-    tr.appendChild(el("td", r.team, "team"));
+    const team = el("td", r.team, "team");
+    if (MEDALS[r.medal]) {
+      const [sign, label] = MEDALS[r.medal];
+      const medal = el("span", sign, "medal");
+      medal.setAttribute("role", "img");
+      medal.setAttribute("aria-label", label);
+      medal.title = label;
+      team.prepend(medal);
+    }
+    tr.appendChild(team);
     (c.format ? [r.played, r.singles, ...(c.format.doubles ? [r.doubles] : [])] : [r.played, r.won, r.lost, r.drawn]).forEach((v) => tr.appendChild(el("td", String(v))));
     tr.appendChild(el("td", String(r.points), "pts"));
     t.appendChild(tr);

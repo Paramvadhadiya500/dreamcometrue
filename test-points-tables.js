@@ -181,6 +181,19 @@ module.exports = function () {
   // students get no reasons and no admin names
   assert.ok(!/wrong winner|boss|correction|auto/.test(JSON.stringify(publicTables([t]))));
 
+  // ---- medals: only a sign from the admin; points and order stay the same ----
+  const played = [m({ result: won("A", 3, 1) })];
+  const plain = table(played, "Football (Boys)");
+  const medals = [{ table: "Football (Boys)", medal: "gold", team: "RPCP" }, { table: "Football (Boys)", medal: "silver", team: "IIIM" },
+    { table: "Football (Boys)", medal: "bronze", team: "Nobody" }, { table: "Cricket (Boys)", medal: "gold", team: "IIIM" }, { table: GIRLS, medal: "gold", team: "IIIM" }];
+  const withMedals = buildPointsTables(played, [], medals).tables;
+  const fbm = withMedals.find((x) => x.name === "Football (Boys)");
+  assert.deepStrictEqual(fbm.rows.map(({ medal, ...r }) => r), plain.rows, "nothing else changes");
+  const signs = (x) => Object.fromEntries(x.rows.filter((r) => r.medal).map((r) => [r.team, r.medal]));
+  assert.deepStrictEqual(signs(publicTables([fbm])[0]), { RPCP: "gold", IIIM: "silver" }, "students get the medals");
+  assert.deepStrictEqual(signs(withMedals.find((x) => x.name === GIRLS)), { IIIM: "gold" }, "also in badminton");
+  assert.ok(!withMedals.some((x) => x.name.startsWith("Cricket")), "no table, no medal");
+
   // ---- with a real engine: UNDO after the end takes the match out of the table again ----
   const simple = getEngine("simple");
   const after = (events) => row(table([m({ sport: "simple", competition: "Kho-Kho", result: simple.result(simple.compute(scoringEvents(events), {})) })], "Kho-Kho (Boys)"), "IIIM");
