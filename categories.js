@@ -1,6 +1,8 @@
 // Names of the match categories and stages (one list, used by the server and sent to the pages).
 // The keys are what is stored in the database (see migrations/005_category_and_rounds.sql).
 
+const { tieOf } = require("./engines/badminton");      // badminton: several small matches in one
+
 const CATEGORIES = {
   boys: "Boys",
   girls: "Girls",
@@ -28,7 +30,7 @@ const isDoubles = (sport, config) =>
 
 // The words after the competition name on the pages: "Doubles", "Practice", "Doubles · Practice" or "".
 const formatLabel = (sport, config, practice) =>
-  [isDoubles(sport, config) && "Doubles", practice === true && "Practice"].filter(Boolean).join(" · ");
+  [isDoubles(sport, config) && "Doubles", tieOf(sport, config) && "Team match", practice === true && "Practice"].filter(Boolean).join(" · ");
 
 // "" for a group match (nothing to show), otherwise the round's name.
 const stageLabel = (s) => (s && s !== "group" && Object.hasOwn(STAGES, s) ? STAGES[s] : "");

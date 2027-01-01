@@ -135,6 +135,22 @@ module.exports = function () {
     assert.deepStrictEqual(team(wrong.tables.find((x) => x.name === name), "IIIM"), [3, 2, 0, 2]);
     assert.deepStrictEqual(wrong.notCounted.map((x) => x.problem.slice(0, 24)), ["this is a doubles match,", "one singles match too ma"]);
   }
+  // ---- team match (user 2027-01-01): one match = the whole meeting ----
+  const T = (category, wins, o) => bd({ category, ...o, result: { finished: true, winner: wins.at(-1), forA: 4, forB: 1,
+    tie: [...wins].map((w, i) => ({ kind: eng.TEAM_KINDS[category][i], winner: w })) } });
+  for (const [category, name] of [["boys", BOYS], ["girls", GIRLS], ["male_faculty", "Badminton (Male Faculty)"], ["female_faculty", "Badminton (Female Faculty)"]]) {
+    const f = table([], name).format, kinds = eng.TEAM_KINDS[category];
+    assert.deepStrictEqual([f.singles, f.doubles, f.need], [kinds.filter((k) => k === "S").length, kinds.filter((k) => k === "D").length, (kinds.length + 1) / 2], "the same plan in both files");
+  }
+  assert.deepStrictEqual(both([T("girls", "AA")], GIRLS), [[2, 1, 1, 2], [2, 0, 0, 0]], "girls 2-0");
+  assert.deepStrictEqual(both([T("boys", "ABBAB")]), [[5, 2, 0, 0], [5, 1, 2, 2]], "boys 2-3");
+  assert.deepStrictEqual(both([T("girls", "AA"), T("girls", "BB", { stage: "final" })], GIRLS), [[4, 1, 1, 2], [4, 1, 1, 2]]);
+  assert.deepStrictEqual(both([T("girls", "AA", { practice: true })], GIRLS), [[0, 0, 0, 0], [0, 0, 0, 0]]);
+  // never counted twice: a second team match, or separate small matches, of the same teams in the same stage
+  for (const [list, res] of [[[T("girls", "AA"), T("girls", "BB")], [2, 1, 1, 2]], [[T("girls", "AA"), S("B", g)], [2, 1, 1, 2]], [[S("A", g), T("girls", "BB")], [1, 1, 0, 0]]]) {
+    const x = buildPointsTables(list);
+    assert.deepStrictEqual([team(x.tables.find((y) => y.name === GIRLS), "IIIM"), x.notCounted.length], [res, 1]);
+  }
   // no format for other tables; students get the format
   assert.strictEqual(table([S("A", { category: "mix", doubles: true })], "Badminton (Mix)").format, undefined);
   assert.deepStrictEqual(publicTables([table([], GIRLS)])[0].format.need, 2);

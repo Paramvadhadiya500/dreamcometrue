@@ -48,6 +48,8 @@
 
   <!-- table tennis / badminton / volleyball while live: "Game 2 of 3" above the big points of that game -->
   <p class="game-now" id="gameNow" hidden></p>
+  <!-- badminton team match: the players of the match being played ("Rahul & Karan vs Amit & Dev") -->
+  <p class="tie-vs" id="tieVs" hidden></p>
 
   <!-- simple sport, table tennis, volleyball, basketball: names left and right, the big numbers in the middle -->
   <div class="duel" id="duel" hidden>
@@ -145,6 +147,13 @@
   <p id="crFirst" class="small"></p>
   <p id="crChase" class="chase"></p>
 </div>
+
+<!-- badminton team match: every small match with its players and sets, filled by match.js (text only) -->
+<section class="board tie" id="tie" aria-labelledby="tieTitle" hidden>
+  <h2 id="tieTitle" class="teams-title">All matches</h2>
+  <p id="tieRule" class="small"></p>
+  <div id="tieList"></div>
+</section>
 
 <!-- Team players: the names the scorer typed (shirt number optional). Hidden while no team has any.
      Filled by match.js with text only: a typed name can never become HTML. -->

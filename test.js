@@ -2371,6 +2371,16 @@ const { createQueue } = require("./public/queue");
   assert.deepStrictEqual(parseMatch(tt({})).config, {}, "table tennis singles: unchanged");
   assert.deepStrictEqual(parseMatch(bd({ doubles: false })).config, { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21 });
   assert.strictEqual(problem(bd({ doubles: "yes" })), "doubles must be true or false");
+  const fac11 = { bestOf: 3, gamePoints: 11, winBy: 2, cap: 21, openEnd: true };     // faculty: sets to 11 (user 2026-12-30, 2027-01-01)
+  assert.deepStrictEqual(parseMatch(bd({ category: "male_faculty" })).config, fac11);
+  assert.deepStrictEqual(parseMatch(bd({ category: "female_faculty", doubles: true })).config, { ...fac11, doubles: true });
+  // team match: all small matches in one (user 2027-01-01)
+  assert.deepStrictEqual(parseMatch(bd({ category: "girls", team: true })).config, { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21, tie: ["S", "D", "S"] });
+  assert.deepStrictEqual(parseMatch(bd({ category: "male_faculty", team: true })).config, { ...fac11, tie: ["S", "S", "S"] });
+  for (const c of ["mix", ""]) assert.ok(problem(bd({ category: c, team: true })), "team match, category '" + c + "'");
+  assert.strictEqual(problem(bd({ team: true, doubles: true })), "choose a team match or doubles, not both");
+  assert.strictEqual(problem(bd({ team: 1 })), "team must be true or false");
+  assert.strictEqual(problem({ sport: "football", teamA: "A", teamB: "B", category: "boys", team: true }), "only badminton has team matches");
   assert.strictEqual(problem({ sport: "cricket", teamA: "A", teamB: "B", doubles: true }), "only badminton has doubles");
   assert.strictEqual(problem({ sport: "volleyball", teamA: "A", teamB: "B", doubles: false }), null, "false is fine for any sport");
   // Mix: badminton doubles only

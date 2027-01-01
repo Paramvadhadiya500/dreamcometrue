@@ -140,6 +140,7 @@ function renderMatches() {
     if (m.sport === "handball" && m.config) bits.push("2 x " + m.config.halfMinutes + " min");
     if (m.sport === "frisbee" && m.config) bits.push("game to " + m.config.cap);
     if (m.config && m.config.doubles === true) bits.push("Doubles");
+    if (m.config && m.config.team === true) bits.push("Team match");
     if (m.practice) bits.push("PRACTICE");
     if (m.teamA) bits.push(m.teamA + " vs " + m.teamB);
     if (m.startTime) bits.push(new Date(m.startTime).toLocaleString([], timeFmt));
@@ -266,11 +267,11 @@ function sportChanged() {
   $("bdGroup").style.display = s === "badminton" ? "block" : "none";
   $("pkGroup").style.display = s === "pickleball" ? "block" : "none";
   pickleballStages();
-  // only badminton: Singles or Doubles (same scoring)
+  // only badminton: Team match, Singles or Doubles (same scoring)
   const canDouble = s === "badminton";
   $("dbGroup").style.display = canDouble ? "block" : "none";
   // table tennis and badminton SINGLES are one player against one player: "Name (Institute)" in the two boxes; doubles: team names
-  const bd = s === "table_tennis" || (s === "badminton" && $("fDoubles").value !== "true");
+  const bd = s === "table_tennis" || (s === "badminton" && $("fDoubles").value === "false");
   $("lblTeamA").textContent = bd ? "Player A (name + institute)" : "Team A";
   $("lblTeamB").textContent = bd ? "Player B (name + institute)" : "Team B";
   $("fTeamA").placeholder = bd ? "e.g. Rahul (CE-CSPIT)" : "e.g. CE-CSPIT";
@@ -423,8 +424,14 @@ function showTableTennisHint() {
 
 // Badminton: every category; Mix only for doubles (the server refuses Mix singles).
 function showBadmintonHint() {
-  const warn = $("fCat").value === "mix" && $("fDoubles").value !== "true";
-  $("bdHint").textContent = warn ? "Badminton Mix is only for doubles: choose Doubles, or another category" : "";
+  const cat = $("fCat").value, kind = $("fDoubles").value;
+  const warn = cat === "mix" && kind !== "true";
+  const plan = { boys: "5 matches: single, single, double, single, double. The first team to win 3 wins.",
+    girls: "3 matches: single, double, single. The first team to win 2 wins.",
+    male_faculty: "3 single matches. The first team to win 2 wins.", female_faculty: "3 single matches. The first team to win 2 wins." }[cat];
+  $("tieHint").textContent = kind !== "team" ? "" : plan ? "Inside this one match: " + plan : "Choose the category: it decides how many matches are inside.";
+  $("bdHint").textContent = warn ? "Badminton Mix is only for doubles: choose One doubles match, or another category"
+    : isFacultyCat($("fCat").value) ? "College rule (faculty): best of 3 sets to 11. From 10-10 play goes on until the scorer ends the set." : "";
   $("bdHint").className = warn ? "small warn" : "small";
 }
 
@@ -497,7 +504,7 @@ function openForm(m) {
   $("fFree").value = String(c.freeHit);
   $("fBest").value = String(m ? m.bestOf : 3);
   $("fFrCap").value = String(m && m.sport === "frisbee" ? m.config.cap : 11);
-  $("fDoubles").value = String(!!(m && m.config && m.config.doubles === true));
+  $("fDoubles").value = !m || m.sport !== "badminton" || (m.config && m.config.team === true) ? "team" : String(!!(m.config && m.config.doubles === true));
   sportChanged();
 
   const locked = !!(m && m.events > 0);
@@ -556,7 +563,10 @@ function readForm() {
   if (isStream(sport)) body.streamUrl = $("fStream").value.trim();
   if (sport === "table_tennis") body.bestOf = parseInt($("fBest").value, 10);
   if (sport === "frisbee") body.config = { cap: Number($("fFrCap").value) };
-  if (sport === "badminton") body.doubles = $("fDoubles").value === "true";
+  if (sport === "badminton") {
+    body.team = $("fDoubles").value === "team";
+    body.doubles = $("fDoubles").value === "true";
+  }
   return body;
 }
 

@@ -120,9 +120,13 @@ function actionText(e, names, sport) {
     return p + " won by " + (names[e.team] || e.team);
   }
   if (sport === "pickleball" && e.type === "point") return "Rally won by " + (names[e.team] || e.team);   // a point only if they served
+  // badminton team match: every entry except a point says its small match ("Match 2: ...")
+  const no = sport === "badminton" && e.data && Number.isInteger(e.data.match) ? "Match " + e.data.match + ": " : "";
+  if (sport === "badminton" && e.type === "end_period" && e.data) return no + "End set " + e.data.period + " (" + (names[e.data.winner] || "?") + " wins)";
+  if (no && e.type === "finish") return no + names[e.data.winner] + " wins (walkover / retired)";
   if ((sport === "badminton" || sport === "pickleball") && e.type === "toss") {
     const s = e.data ? e.data.server : null;
-    return "First serve: " + (names[s] || s || "?");
+    return no + "First serve: " + (names[s] || s || "?");
   }
   if (e.type === "point" && Number.isInteger(e.value) && e.value < 0) {
     return e.value + " for " + (names[e.team] || e.team) + " (correction)";             // basketball: take points away

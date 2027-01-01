@@ -206,6 +206,7 @@ socket.on("score:update", (s) => {
   const isGames = isTT || isVB || isBD;              // the points of the game now big (2026-12-05)
   $("history").classList.toggle("games", isGames || isHB);     // one line per game / per break
   if (!isGames) { $("gameNow").hidden = true; $("gameLead").hidden = true; }
+  showTie(s);
   $("history").hidden = !(isTT || isVB || isBD || isBB || isKB || isFB || isTW || isHB || isFR);
   $("cricket").hidden = !isCR;
   if (!isCR) $("crAfter").hidden = true;
@@ -274,6 +275,48 @@ function showGames(s) {
   $("gameLead").replaceChildren(g.lead.slice(0, cut), score);
   $("gameLead").hidden = !g.lead;
   $("history").textContent = g.line;
+}
+
+// badminton team match (user 2027-01-01): every small match under the score, the one being played marked LIVE
+let tieState = null;                     // the newest score, or null: the names can arrive later ("players:update")
+function showTie(s) {
+  tieState = s && s.tie ? s : null;
+  $("tie").hidden = !tieState;
+  if (!tieState) { $("tieVs").hidden = true; return; }
+  const L = MatchLogic.tieMatches(s, teamsPlayers);
+  // each side stays together: a line breaks before or after "vs", not inside a pair of names
+  const cut = L.vs.indexOf(" vs ");
+  const part = (t) => { const e = document.createElement("span"); e.textContent = t; return e; };
+  $("tieVs").replaceChildren(...(cut < 0 ? [] : [part(L.vs.slice(0, cut)), " vs ", part(L.vs.slice(cut + 4))]));
+  $("tieVs").hidden = !L.vs;
+  $("tieRule").textContent = "First team to win " + s.tie.need + " matches wins. Each match is best of " + s.bestOf + " sets to " + s.gamePoints + ".";
+  const make = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  $("tieList").replaceChildren(...L.matches.map((m) => {
+    const box = make("div", "", "tie-match " + m.cls);
+    const top = make("div", "", "tie-top");
+    top.append(make("h3", m.title), make("span", m.badge, "tie-badge"));
+    const table = make("table", "", "tie-table");
+    if (m.showSets) {
+      const head = make("tr");
+      const first = make("th", "Team");
+      first.scope = "col";
+      head.appendChild(first);
+      m.sides[0].sets.forEach((x, i) => { const th = make("th", "Set " + (i + 1), x.now ? "now" : ""); th.scope = "col"; head.appendChild(th); });
+      table.appendChild(head);
+    }
+    for (const side of m.sides) {
+      const tr = make("tr", "", side.won ? "won" : "");
+      const who = make("td", "", "tie-who");
+      who.appendChild(make("span", side.team, "tie-team"));
+      if (side.players) who.appendChild(make("span", side.players, "tie-players"));
+      tr.appendChild(who);
+      if (m.showSets) for (const x of side.sets) tr.appendChild(make("td", x.points, (x.won ? "won " : "") + (x.now ? "now" : "")));
+      table.appendChild(tr);
+    }
+    box.append(top, table);
+    if (m.note) box.appendChild(make("p", m.note, "tie-note"));
+    return box;
+  }));
 }
 
 // tug of war: pulls won big, the pull being played now, then who won each pull; a pop-up for a NEW pull result
@@ -594,6 +637,7 @@ function setPlayers(players, version) {
   teamsVersion = v;
   teamsPlayers = players;
   showTeams();
+  if (tieState) showTie(tieState);
 }
 function showTeams() {
   const L = MatchLogic.teamsLines(teamsPlayers, teamsNames.A, teamsNames.B);

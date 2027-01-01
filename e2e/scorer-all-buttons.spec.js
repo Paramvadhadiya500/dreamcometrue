@@ -13,6 +13,7 @@ const SPORTS = [
   ["table_tennis", {}],
   ["badminton", {}],
   ["badminton_doubles", { doubles: true }],
+  ["badminton_team", { bestOf: 3, gamePoints: 5, winBy: 2, cap: 21, openEnd: true, tie: ["S", "D", "S"] }],     // sets to 5: all matches are reached
   ["pickleball", {}],
   ["volleyball", {}],
   ["basketball", {}],
@@ -48,7 +49,7 @@ for (const [key, config] of SPORTS) for (const [size, width, height] of SIZES) {
       await cdp.send("Network.emulateNetworkConditions",
         { offline: false, latency: Number(process.env.SLOW_NET), downloadThroughput: -1, uploadThroughput: -1 });
     }
-    const sport = key.replace(/_(doubles|knockout)$/, "");
+    const sport = key.replace(/_(doubles|team|knockout)$/, "");
     const pool = openDb();
     const id = ("e2e-all-" + key.replace(/_/g, "") + "-" + size + "-" + RUN).slice(0, 40);   // ids: a-z 0-9 - only
     const problems = [];

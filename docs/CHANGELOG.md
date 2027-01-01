@@ -9,6 +9,27 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2027-01-01 - Badminton: one team match holds all its small matches; faculty sets to 11 (NOT deployed yet)
+
+- **What:** the admin makes ONE badminton match for two teams ("Kind of match: Team match", chosen by default). Inside: Girls single, double, single; Male and Female Faculty
+  3 singles (first to win 2); Boys single, single, double, single, double (first to win 3). When a team has won, the rest is not played. Every small match is best of 3 sets:
+  to 15 (win by 2, maximum 21); faculty to 11: 11 wins while the other side has 9 or less, from 10-10 the scorer ends the set with the new button END SET.
+  Scorer: a blue box says which match is on; "Player names" has boxes for every match (1 name for singles, 2 for doubles); the Finish buttons end only the match being
+  played (walkover). Students: the match and set being played big with the player names, then every match with its sets and who won; the home card says
+  "Match 2 of 3 · Set 1 · Matches 1-0"; the search finds the player names. Points table: one team match = the whole meeting, counted when it is finished; separate small matches
+  still count as before, but the two ways never mix for the same two teams in one stage (the admin sees a message). One singles / one doubles match is still possible (Mix: only doubles).
+  Migration `018_faculty_badminton.sql` (data only): separate faculty matches planned before, without a scoring entry, get sets to 11; a started one keeps its rule.
+  Files: engines/badminton.js, server.js, admin.js, players.js, home.js, pointsTables.js, cardScore.js, categories.js, audit.js, public/ scorer.html, admin.html, match.html,
+  js/ admin, match, match-logic, home-logic, css/match.css.
+- **Why:** the owner's decision (2027-01-01): easier for the admin and for students than 3 or 5 separate matches.
+- **Checked:** `node test.js` and `node test-integration.js` passed. Browser tests: 176 of 177 passed with 3 parts at the same time; `reconnect` (known timing flake) then passed
+  5 of 5 alone. New tests: the whole team match on a 360 px phone (admin, scorer, student), END SET, walkover, UNDO, points table. NOT tested: a real phone, the real server.
+- **Good to know:** deploy when no badminton match is being played; every badminton scorer and admin must then reload the page. Matches that were already made separately stay as they are:
+  to change a planned one, edit it to "Team match" and delete the other small matches of the same two teams. After the end of a small match the phone needs internet to open the next one.
+- **Undo:** `git revert` the commit, only before a team match was scored: the old code does not know it (it would stop after the first small match).
+
+---
+
 ## 2027-01-01 - Handball: penalty shootout of 5 shots each instead of 3 (NOT deployed yet)
 
 - **What:** level after extra time: now 5 shots each (was 3). Still level: 1 shot each until one team leads after the same number of shots, as before. It still ends
@@ -22,7 +43,30 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
-## 2026-12-31 - Badminton: search by team or player (NOT deployed yet)
+## 2027-01-01 - Smaller server for the 3-day event break: m7i-flex.xlarge -> t3.medium (by hand)
+
+- **What:** by hand, by the owner, in the AWS console: main server stopped, changed from `m7i-flex.xlarge` (4 vCPU, 16 GB) to `t3.medium`
+  (2 vCPU, 4 GB) and started again. No code change. Only for Friday 1 to Sunday 3 January.
+- **Why:** no event on these days and almost no visitors (at most about 200 expected); saves about 11 USD.
+- **Checked:** by the owner: `/ready` ok with nothing failed; `free -m` 3831 MB total, 697 used, 3133 available, swap 2047 with 0 used.
+  NOT tested: a load test with 200 users on this size.
+- **Undo (MUST be done on Sunday evening 3 January, before the event goes on):** backup, Stop, Change instance type to `m7i-flex.xlarge`, Start,
+  then check `/ready`, `nproc` (4) and `free -m`. The 10,000 student test passed only on that size.
+
+---
+
+## 2026-12-31 - DEPLOYED 2bf8c83: table tennis final result, search boxes, badminton team table, handball extra time (by hand)
+
+- **What:** the owner deployed `main` (2bf8c83) at night with no live match. Brings 2bf8c83, 70f7c1e (badminton points table) and ce70cc5 (handball extra time
+  and shootout). No new migration. The faculty badminton work is not in it.
+- **Why:** needed for the matches of 31 December.
+- **Checked:** by Claude from outside: `/ready` ok; all 13 student, scorer and admin page files are the same as in 2bf8c83; no table tennis points table; badminton team format on; the 57
+  older matches still there. GitHub CI had not started (queued), so the same tests, and a Docker image build, were run on the laptop: all passed.
+- **Undo:** `git checkout <the commit before>` and `docker compose up -d --build`, only before results of the new kind are entered.
+
+---
+
+## 2026-12-31 - Badminton: search by team or player (deployed 2026-12-31)
 
 - **What:** the badminton page has the same search box as table tennis, on Live, Schedule and Results (not on Points): team, player or category. It looks in the
   names of the match; the two players of a doubles match (typed by the scorer) are not searched. Files: public/js/home-logic.js, public/js/home.js, public/css/home.css.
@@ -32,7 +76,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
-## 2026-12-30 - Table tennis: only the final result, player against player (NOT deployed yet)
+## 2026-12-30 - Table tennis: only the final result, player against player (deployed 2026-12-31)
 
 - **What:** students never see a live score or LIVE for table tennis. After the match the scorer types the points of every game and presses SAVE RESULT once
   (UNDO takes it back; two walkover buttons). Students then see games won big (1 : 2), every game (11-9, 3-11, 2-11) and who won. Only the Schedule and Results
@@ -41,15 +85,15 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
   Files: new public/js/tt-result.js (the rules, used by server and scorer page), engines/tableTennis.js, engine.js, server.js, players.js, categories.js, cardScore.js,
   pointsTables.js, audit.js, admin.js, public/scorer.html, public/admin.html, public/js/ admin, home, home-logic, match, match-logic; both load test tools.
 - **Why:** the owner's decision (2026-12-30): table tennis is played by single players, not teams, and only the final result is wanted.
-- **Checked:** `node test.js`, `node test-integration.js` and all browser tests passed on exactly this code, with the new `e2e/scorer-table-tennis.spec.js` and
-  `e2e/table-tennis-search.spec.js`. The long handball browser test may now take 60 s (it needs about 30 s). NOT tested: a real phone, the real server.
+- **Checked:** `node test.js` and `node test-integration.js` passed; all 172 browser tests passed in one full run (2026-12-30), with the new `e2e/scorer-table-tennis.spec.js`. The faculty
+  badminton work below was also in the folder during these runs. NOT tested: a real phone, the real server.
 - **Good to know:** deploy only when no table tennis match is being played; every table tennis scorer must then reload the page (an old page is refused with
   "reload this page"). A table tennis match that is half scored at the deploy shows no score until its final result is entered.
 - **Undo:** `git revert` the commit. Results saved the new way are then not understood by the old code (those matches look unfinished), so do not undo after results are in.
 
 ---
 
-## 2026-12-30 - Badminton: points table is team against team (NOT deployed yet)
+## 2026-12-30 - Badminton: points table is team against team (deployed 2026-12-31)
 
 - **What:** two teams meet in several small matches. Boys: up to 5 (3 singles, 2 doubles), first to win 3. Girls: up to 3 (2 singles, 1 double), first to win 2.
   Male and Female Faculty: up to 3, all singles, first to win 2. The winner gets 2 points, the other 0 (before: 2 points for every single match).
@@ -66,7 +110,7 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
-## 2026-12-29 - Handball: extra time and penalty shootout when the match is level (pushed, NOT deployed yet)
+## 2026-12-29 - Handball: extra time and penalty shootout when the match is level (deployed 2026-12-31)
 
 - **What:** level after half 2: extra time (one period, no half time, started with THROW-OFF). Still level: penalty shootout, 3 shots each, then 1 shot each until one
   team leads. The site ends the match by itself. In a GROUP match the scorer may also choose DRAW, at full time and after extra time; a knockout

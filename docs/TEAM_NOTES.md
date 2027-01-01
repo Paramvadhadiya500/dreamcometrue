@@ -20,7 +20,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **One branch: `main`.** Before you start: `git pull`. Push small commits often so nothing piles up.
 - **A push is almost a deploy** (the server pulls from GitHub). Push only when the change is tested and
   CI (GitHub Actions: unit, integration, image, e2e) is expected to pass. Check CI after each push.
-- Never edit an applied migration (`migrations/001..017`); add a new numbered one. 011 is taken.
+- Never edit an applied migration (`migrations/001..018`); add a new numbered one. 011 is taken.
 - Never run `docker compose down -v` (deletes the database). Never run `npm audit fix --omit=dev`
   on a laptop (deletes dev packages; repair with `npm ci`).
 - Deploy steps: `DEPLOY.md` section B (backup, `git pull`, `docker compose build`, `migrate.js`,
@@ -86,7 +86,7 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - Volleyball: best of 3; 3rd set to 25 (group/QF) or 15 (SF/final). Faculty and Shooting Volleyball: every set to 15, win by 2.
 - **Table tennis** (owner, 2026-12-30): player against player (no teams, no doubles, no Mix), never live, no points table. The scorer types the points of every game once after the match. Best of 3 or 5.
 - Pickleball: singles, Boys/Girls/Male Faculty/Female Faculty, knockout only, one game to 11, win by 2, no maximum; only the server scores.
-- Badminton: best of 3 to 15, win by 2, cap 21. Frisbee point cap 11. Kabaddi super tackle = 2 points.
+- Badminton: best of 3 to 15, win by 2, cap 21. Faculty (2027-01-01): best of 3 sets to 11; from 10-10 the scorer ends the set with END SET. One admin match = the whole team meeting (Team match). Frisbee point cap 11. Kabaddi super tackle = 2 points.
 - Team players: names only, no lock, shirt optional; no live player stats before the event.
 - Student match page: no red except the LIVE text and real red cards. Light/dark button, light by default.
 - Valorant bracket was removed on purpose: do not bring it back.

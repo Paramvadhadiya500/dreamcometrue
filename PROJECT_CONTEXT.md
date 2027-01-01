@@ -43,7 +43,7 @@ engines/index.js     registry: getEngine(sport)  ->  table_tennis | simple | cri
 engines/tableTennis.js, simple.js, cricket.js, volleyball.js, basketball.js, kabaddi.js, football.js, tugOfWar.js, badminton.js, pickleball.js, handball.js, frisbee.js   (each also has result(state) and headline(state, names))
 engines/stream.js    valorant + bgmi: no scoring (refuses every action), YouTube link check (checkStreamUrl), LIVE by the clock (streamStatus)
 migrate.js           applies migrations/*.sql in order, records them in schema_migrations
-migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage), 014_players.sql (matches.players + players_version), 015_points_table.sql, 016_faculty_volleyball.sql, 017_sport_links.sql (sport_links)
+migrations/001_init.sql, 002_add_sport.sql, 003_cricket.sql, 004_admin_home.sql, 005_category_and_rounds.sql, 006_toss.sql, 007_basketball.sql, 008_kabaddi.sql, 009_raid_start.sql, 010_football.sql, 011_start.sql, 012_stream_link.sql, 013_cricket_knockout.sql (data only: config.knockout from the stage), 014_players.sql (matches.players + players_version), 015_points_table.sql, 016_faculty_volleyball.sql, 017_sport_links.sql (sport_links), 018_faculty_badminton.sql (data only)
 players.js           team players of a match (names only, shirt optional): reads the scorer's typed text, max 30 per team; none for badminton/valorant/bgmi.
                      Routes in server.js: GET/PUT /api/match/:id/players (assigned scorer or admin, version check), names in /api/match/:id, socket "players:update"
 categories.js        names of the 5 categories (boys, girls, male_faculty, female_faculty, mix) and stages
@@ -205,6 +205,11 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
   NOT supported: team size / weight checks, fouls or warnings, pull time limit, changing ends (all by the referee, not in the app).
 - badminton (singles; college rule for Boys, Girls, Male Faculty, Female Faculty, NOT Mix; no migration: uses toss + point + finish):
   config fixed = badminton.normalizeConfig({}) = {bestOf 3, gamePoints 15, winBy 2, cap 21} (not editable; locked once scoring started).
+  Faculty: badminton.collegeConfig(category) = {bestOf 3, gamePoints 11, winBy 2, cap 21, openEnd true}: 11 wins while the other has 9 or less; from 10-10 only
+  `end_period{data:{period = set number, winner, match?}}` ends the set (state.canEndGame).
+  TEAM MATCH (user 2027-01-01): config.tie = ["S","D","S"] (badminton.teamConfig(category); tieOf(sport, config) = the kinds or null): all small matches of two teams in one match.
+  toss / finish / end_period carry data.match (1-based), an entry for another small match is refused. state.tie = {need, current, kind, winsA, winsB, matches: [{no, kind, status
+  next|live|finished|later|not_played, winner, ended, games}]}; the other state fields = the small match being played. Names: matches.players.tie = [{A: [names], B: [names]}].
   Cap 21 confirmed by the user on 2026-12-01 (DEFAULT_CONFIG.cap in engines/badminton.js).
   Game won at (15+ and lead 2) or at the cap (20-20 -> 21-20). Players: the admin types "Name (Institute)" in Team A / B (labels say Player);
   pools = the Competition box ("Badminton Pool A"), the points table does NOT split by it (since 2026-12-26).

@@ -45,12 +45,25 @@ function bestOf(s, wonA, wonB, word, finished) {
   return { scoreA: String(s.pointsA), scoreB: String(s.pointsB), detail };
 }
 
+// badminton team match (user 2027-01-01): live = the points of the set being played, "Match 2 of 3 · Set 1 · Matches 1-0";
+// finished = matches won big, the sets of every match in the detail
+function teamMatch(s) {
+  const t = s.tie;
+  if (s.status === "finished") {
+    const sets = (m) => pair(m.games.filter((g) => g[0] > g[1]).length, m.games.filter((g) => g[1] > g[0]).length);
+    const done = t.matches.filter((m) => m.status === "finished");
+    return { scoreA: String(t.winsA), scoreB: String(t.winsB), detail: "Sets: " + done.map((m) => (m.ended === "walkover" ? "walkover" : sets(m))).join(", ") };
+  }
+  return { scoreA: String(s.pointsA), scoreB: String(s.pointsB),
+    detail: "Match " + t.current + " of " + t.matches.length + (s.needsServer ? " starts soon" : " · Set " + s.currentGame) + " · Matches " + pair(t.winsA, t.winsB) };
+}
+
 const SPORTS = {
   cricket,
   table_tennis: (s) => (s.status !== "finished" ? EMPTY         // only the final result (user 2026-12-30)
     : s.ended === "walkover" ? { ...EMPTY, detail: "No games played" }
     : bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames)),
-  badminton: (s) => bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames),
+  badminton: (s) => (s.tie ? teamMatch(s) : bestOf(s, s.gamesA, s.gamesB, "Game", s.finishedGames)),
   pickleball: (s) => ({
     scoreA: String(s.scoreA), scoreB: String(s.scoreB), detail: s.status === "finished" ? "" : "Game to " + s.gamePoints,
   }),

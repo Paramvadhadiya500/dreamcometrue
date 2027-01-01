@@ -65,6 +65,14 @@
   #crToss button.on { background: #fc6; border: 3px solid #c80; }
   #bdServe .q { font-size: 18px; font-weight: bold; margin: 10px 6px 0; }
   #bdServing { font-size: 18px; font-weight: bold; }
+  /* badminton team match: which small match is being played, and the finished ones */
+  #bdTie { margin: 6px 2%; padding: 10px 12px; border-radius: 8px; background: #1e3a8a; color: #fff; text-align: center; overflow-wrap: anywhere; }
+  #bdTieNow { font-size: 20px; font-weight: bold; }
+  #bdTieWho { font-size: 17px; }
+  #bdTieWon, #bdTieDone { font-size: 16px; white-space: pre-line; }
+  #ttControls #bdEndSet { width: 96%; background: #fc6; border: 3px solid #c80; font-size: 20px; font-weight: bold; white-space: normal; overflow-wrap: anywhere; min-height: 64px; }
+  .tpRow { border: 1px solid #aab; border-radius: 8px; padding: 8px 10px; margin: 8px 0; }
+  .tpRow input { width: 100%; box-sizing: border-box; font-size: 18px; padding: 10px 8px; margin: 2px 0; min-height: 48px; }
   #ttControls button.serving { border: 3px solid #c80; }
   /* badminton: "Name (Institute)" is long: full names that wrap (never cut off), A left, B right */
   #ttControls.bdMode #ttA, #ttControls.bdMode #ttB, #ttControls.bdMode #bdServeA, #ttControls.bdMode #bdServeB {
@@ -336,11 +344,14 @@
   <div id="plBox" style="display:none">
     <button id="plToggle" class="small" onclick="plToggle()">Team players</button>
     <div id="plForm" style="display:none">
-      <div class="hint">One player per line. Shirt number first is optional: "7 Rahul Sharma". At most 30 per team. Students see these names. You can change them any time.</div>
+      <div id="plHint" class="hint">One player per line. Shirt number first is optional: "7 Rahul Sharma". At most 30 per team. Students see these names. You can change them any time.</div>
+      <div id="plTie" style="display:none"></div>
+      <div id="plLists">
       <div id="plLabelA" class="plLabel"></div>
       <textarea id="plA" rows="6" oninput="plEdited()" autocapitalize="words" autocomplete="off" spellcheck="false" placeholder="7 Rahul Sharma&#10;Amit Patel"></textarea>
       <div id="plLabelB" class="plLabel"></div>
       <textarea id="plB" rows="6" oninput="plEdited()" autocapitalize="words" autocomplete="off" spellcheck="false" placeholder="10 Karan Mehta&#10;Dev Shah"></textarea>
+      </div>
       <button id="plSave" onclick="plSave()">SAVE PLAYERS</button>
       <div id="plMsg" class="hint"></div>
       <button id="plReload" class="small" style="display:none" onclick="plReloadClicked()">Load the saved list</button>
@@ -395,9 +406,16 @@
   </div>
 
   <div id="ttControls" style="display:none">
+    <!-- badminton team match: the small match being played now (user 2027-01-01) -->
+    <div id="bdTie" style="display:none">
+      <div id="bdTieNow"></div>
+      <div id="bdTieWho"></div>
+      <div id="bdTieWon"></div>
+      <div id="bdTieDone"></div>
+    </div>
     <!-- badminton: who serves first (before the first point; the point buttons are hidden until it is picked) -->
     <div id="bdServe" style="display:none">
-      <div class="q">Who serves first?</div>
+      <div class="q" id="bdServeQ">Who serves first?</div>
       <button class="big names" id="bdServeA" onclick="pickServer('A')">Player A</button>
       <button class="big names" id="bdServeB" onclick="pickServer('B')">Player B</button>
       <div class="hint">Pick after the toss. Wrong pick? Press UNDO before the first point.</div>
@@ -405,6 +423,8 @@
     <div id="bdServing" class="hint" style="display:none"></div>
     <button class="big names" id="ttA" onclick="act('point','A',1)">+1 Team A</button>
     <button class="big names" id="ttB" onclick="act('point','B',1)">+1 Team B</button>
+    <!-- faculty badminton: from 10-10 a set never ends by itself -->
+    <button id="bdEndSet" style="display:none" onclick="bdEndSetClicked()">END SET</button>
     <div id="vbFinish" style="display:none">
       <button class="small names" id="vbFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button>
       <button class="small names" id="vbFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button>
@@ -931,13 +951,51 @@
     const live = s.status !== "finished";
     const ask = live && !!s.needsServer && !bdServeWaiting(s.matchId);
     $("bdServe").style.display = ask ? "block" : "none";
-    $("ttA").style.display = ask ? "none" : "";
-    $("ttB").style.display = ask ? "none" : "";
+    $("bdServeQ").textContent = s.tie ? "Match " + s.tie.current + ": who serves first?" : "Who serves first?";
+    // a walkover of this small match still waits on the phone: only the server knows what comes next
+    const ending = live && waitingTypes(s.matchId).includes("finish");
+    if (live) $("vbFinish").style.display = ending ? "none" : "block";
+    $("ttA").style.display = ask || ending ? "none" : "";
+    $("ttB").style.display = ask || ending ? "none" : "";
+    // END SET: only with nothing waiting, so the score on the button is the real one
+    const level = s.gamePoints - 1;
+    const deuce = live && !!s.openEnd && Math.min(s.pointsA, s.pointsB) >= level;
+    const canEnd = deuce && !!s.canEndGame && waitingItems(s.matchId).length === 0;
+    $("bdEndSet").style.display = deuce ? "inline-block" : "none";
+    $("bdEndSet").disabled = !canEnd;
+    const lead = s.pointsA > s.pointsB ? "A" : "B";
+    $("bdEndSet").textContent = s.pointsA === s.pointsB ? "Level: play on, then END SET here"
+      : "END SET " + s.currentGame + ": " + teamName(s, lead) + " wins " + s.pointsA + "-" + s.pointsB;
+    updateTieUI(s);
     const srv = live && !ask ? bdPhoneServer(s) : null;
     $("bdServing").style.display = srv ? "block" : "none";
     $("bdServing").textContent = srv ? "Serving: " + teamName(s, srv) : "";
     $("ttA").className = "big names" + (srv === "A" ? " serving" : "");
     $("ttB").className = "big names" + (srv === "B" ? " serving" : "");
+  }
+
+  // faculty: the scorer ends the set from 10-10 (the server checks the leader and the set number again)
+  function bdEndSetClicked() {
+    const s = lastState;
+    if (!s || s.sport !== "badminton" || !s.canEndGame || waitingItems(s.matchId).length) return;
+    const winner = s.pointsA > s.pointsB ? "A" : "B";
+    if (!confirm("End set " + s.currentGame + "? " + teamName(s, winner) + " wins it " + s.pointsA + "-" + s.pointsB + ". You can still press UNDO afterwards.")) return;
+    act("end_period", null, null, { period: s.currentGame, winner, ...(s.tie && { match: s.tie.current }) });
+  }
+
+  // badminton team match: the blue box above the buttons
+  const TIE_KINDS = { S: "Singles", D: "Doubles" };
+  function updateTieUI(s) {
+    $("bdTie").style.display = s.tie ? "block" : "none";
+    if (!s.tie) return;
+    const t = s.tie, done = s.status === "finished";
+    $("bdTieNow").textContent = done ? "ALL DONE" : "MATCH " + t.current + " of " + t.matches.length + " \u00b7 " + TIE_KINDS[t.kind];
+    const row = plMatch === s.matchId && plTie ? plTie.saved[t.current - 1] : null;
+    const who = (k) => (row && row[k].length ? row[k].join(" & ") : teamName(s, k));
+    $("bdTieWho").textContent = done || !row || !(row.A.length + row.B.length) ? "" : who("A") + " vs " + who("B");
+    $("bdTieWon").textContent = "Matches won: " + teamName(s, "A") + " " + t.winsA + " - " + t.winsB + " " + teamName(s, "B");
+    $("bdTieDone").textContent = t.matches.filter((m) => m.status === "finished").map((m) => "Match " + m.no + ": " + teamName(s, m.winner) + " won" +
+      (m.games.length ? " (" + m.games.map((g) => g.join("-")).join(", ") + ")" : "") + (m.ended === "walkover" ? " (walkover)" : "")).join("\n");
   }
 
   // ---------- pickleball: two buttons that always mean the same (rules in engines/pickleball.js; the server checks again) ----------
@@ -1001,12 +1059,19 @@
     const s = lastState;
     if (!s || !["badminton", "pickleball"].includes(s.sport) || !s.needsServer || bdServeWaiting(s.matchId)) return;
     if (!confirm(teamName(s, t) + " serves first. Correct? (UNDO can take it back before the first point.)")) return;
-    act("toss", undefined, undefined, { server: t });   // act() -> render() shows the point buttons at once
+    act("toss", undefined, undefined, { server: t, ...(s.tie && { match: s.tie.current }) });   // act() -> render() shows the point buttons at once
   }
 
   // volleyball and basketball: end the match early (walkover or time limit). The scorer must pick the winner.
   function finishWithWinner(team) {
     const name = lastState ? teamName(lastState, team) : "Team " + team;
+    if (lastState && lastState.tie) {                          // team match: only the small match being played ends
+      const match = lastState.tie.current;
+      if (confirm("End MATCH " + match + " now and give it to " + name + "? (walkover or a player cannot go on) You can still press UNDO afterwards.")) {
+        act("finish", null, null, { winner: team, match });
+      }
+      return;
+    }
     if (confirm("Finish the match and give the win to " + name + "? You can still press UNDO afterwards.")) {
       act("finish", null, null, { winner: team });
     }
@@ -2259,8 +2324,10 @@
       else if (x.type === "start") t = "START MATCH";
       else if (x.type === "finish" && d.winner === "draw") t = "Finish match (draw)";
       else if (x.type === "finish" && Array.isArray(d.games)) t = "Result " + d.games.map((g) => g.join("-")).join(", ") + " (team " + d.winner + " wins)";
+      else if (x.type === "finish" && d.match) t = "Finish match " + d.match + " (team " + d.winner + " wins)";
       else if (x.type === "finish") t = "Finish match" + (x.data && x.data.winner ? " (team " + x.data.winner + " wins)" : "");
       else if (x.type === "end_innings") t = "End innings";
+      else if (x.type === "end_period" && sportOf[x.matchId] === "badminton") t = "End set " + d.period + " (team " + d.winner + " wins)";
       else if (x.type === "end_period") t = "End quarter / overtime";
       else if (x.type === "toss" && x.data && ["badminton", "pickleball"].includes(sportOf[x.matchId])) t = "First serve: player " + x.data.server;
       else if (x.type === "toss" && x.data) t = "Toss: team " + x.data.winner + " won, chose to " + x.data.choice;
@@ -2322,9 +2389,10 @@
       subA = subB = s.status === "finished" && s.ended !== "walkover" ? "games" : "";
     } else if (["volleyball", "badminton"].includes(s.sport)) {
       k = "p";                                                   // points of the current game / set
-      const unit = s.sport === "volleyball" ? "Sets: " : "Games: ";
-      subA = unit + $("gA").textContent;
-      subB = unit + $("gB").textContent;
+      const unit = s.sport === "volleyball" || s.tie ? "Sets: " : "Games: ";
+      const over = !!s.tie && s.status === "finished";
+      subA = over ? "matches" : unit + $("gA").textContent;
+      subB = over ? "matches" : unit + $("gB").textContent;
     } else if (s.sport === "tug_of_war") {
       subA = subB = "pulls";
     } else if (s.sport === "pickleball" && s.status !== "finished") {
@@ -2733,7 +2801,8 @@
       $("ttControls").className = isBD ? "bdMode" : "";        // badminton: full names that wrap
       $("ttA").textContent = "+1 " + nameA;
       $("ttB").textContent = "+1 " + nameB;
-      $("ttUnit").textContent = isVB ? "sets" : "games";
+      $("ttUnit").textContent = isVB || s.tie ? "sets" : "games";
+      if (!isBD) { $("bdTie").style.display = "none"; $("bdEndSet").style.display = "none"; }
       $("gA").textContent = isVB ? s.setsA : s.gamesA;
       $("gB").textContent = isVB ? s.setsB : s.gamesB;
       $("pA").textContent = s.pointsA;
@@ -2754,14 +2823,24 @@
         $("vbInfo").textContent = (s.isDeciding ? "Deciding set" : "Set " + s.currentSet) + ", to " + s.target + " (win by " + s.winBy + ")";
       } else if (isBD) {
         const done = (s.finishedGames || []).map((g) => g.join("-")).join(", ");
-        $("vbInfo").textContent = (s.isDeciding ? "Deciding game" : "Game " + s.currentGame) + ", to " + s.gamePoints +
-          " (win by 2, max " + s.cap + ")" + (done ? " · Games: " + done : "");
+        const word = s.tie ? "set" : "game", Word = s.tie ? "Set" : "Game", level = s.gamePoints - 1;
+        $("vbInfo").textContent = (s.isDeciding ? "Deciding " + word : Word + " " + s.currentGame) + ", to " + s.gamePoints +
+          (s.openEnd ? " (from " + level + "-" + level + " you end it with END SET)" : " (win by 2, max " + s.cap + ")") +
+          (done ? " · " + Word + "s: " + done : "");
         $("bdServeA").textContent = nameA;                    // full names: two similar names must stay different
         $("bdServeB").textContent = nameB;
       }
       if (isVB || isBD) {
         $("vbFinA").textContent = "Finish: " + nameA + " wins";
         $("vbFinB").textContent = "Finish: " + nameB + " wins";
+      }
+      if (s.tie) {                                             // no set of a finished team match is "now": matches won instead
+        for (const [t, name] of [["A", nameA], ["B", nameB]]) $("vbFin" + t).textContent = "Finish match " + s.tie.current + ": " + name + " wins (walkover)";
+        if (s.status === "finished") {
+          $("ttUnit").textContent = "matches";
+          $("gA").textContent = $("pA").textContent = s.tie.winsA;
+          $("gB").textContent = $("pB").textContent = s.tie.winsB;
+        }
       }
       if (isBD) {
         updateBadmintonUI();                                   // serve box, point buttons, who serves
@@ -2956,11 +3035,65 @@
   let plWasStarted = null;   // was the match started at the last update? (null = not known yet)
   let plLoaded = false, plLoading = false, plBusy = false;
 
+  // badminton team match: { kinds: ["S","D","S"], saved: [{ A: [names], B: [names] }, ...] }, one row of boxes per small match; null = the normal two lists
+  let plTie = null;
+  const plTieId = (i, t, n) => "tp" + i + t + n;
+  function plTieFill(rows) {
+    plTie.saved = plTie.kinds.map((k, i) => ({ A: plList(rows && rows[i] && rows[i].A), B: plList(rows && rows[i] && rows[i].B) }));
+    $("plTie").textContent = "";
+    plTie.kinds.forEach((kind, i) => {
+      const box = document.createElement("div");
+      box.className = "tpRow";
+      const title = document.createElement("b");
+      title.textContent = "Match " + (i + 1) + " \u00b7 " + TIE_KINDS[kind];
+      box.appendChild(title);
+      for (const t of ["A", "B"]) {
+        const label = document.createElement("div");
+        label.id = "tpTeam" + i + t;
+        label.textContent = plTeam(t);
+        box.appendChild(label);
+        for (let n = 0; n < (kind === "D" ? 2 : 1); n++) {
+          const input = document.createElement("input");
+          input.id = plTieId(i, t, n);
+          input.type = "text";
+          input.maxLength = 40;
+          input.autocomplete = "off";
+          input.spellcheck = false;
+          input.setAttribute("autocapitalize", "words");
+          input.placeholder = plTeam(t) + " player" + (kind === "D" ? " " + (n + 1) : "");
+          input.setAttribute("aria-label", "Match " + (i + 1) + ", " + input.placeholder);
+          input.value = plTie.saved[i][t][n] || "";
+          input.oninput = plEdited;
+          box.appendChild(input);
+        }
+      }
+      $("plTie").appendChild(box);
+    });
+  }
+  function plTieTyped() {
+    return plTie.kinds.map((kind, i) => {
+      const read = (t) => (kind === "D" ? [0, 1] : [0]).map((n) => $(plTieId(i, t, n)).value);
+      return { A: read("A"), B: read("B") };
+    });
+  }
+  // what the boxes hold, as sent to the server
+  const plTyped = () => (plTie ? { tie: plTieTyped() } : { A: $("plA").value, B: $("plB").value });
+
   const plList = (x) => (Array.isArray(x) ? x : []);
   const plText = (list) => plList(list).map((p) => (p.shirt ? p.shirt + " " : "") + p.name).join("\n");
   const plTeam = (t) => (lastState && lastState.matchId === plMatch ? teamName(lastState, t) : "Team " + t);
 
   function plFill(players) {
+    $("plTie").style.display = plTie ? "block" : "none";
+    $("plLists").style.display = plTie ? "none" : "block";
+    $("plHint").textContent = plTie ? "Type the player names of every match. Students see them. You can change them any time."
+      : 'One player per line. Shirt number first is optional: "7 Rahul Sharma". At most 30 per team. Students see these names. You can change them any time.';
+    if (plTie) {
+      plTieFill(players && players.tie);
+      plDirty = false;
+      if (lastState && lastState.matchId === plMatch && lastState.tie) updateTieUI(lastState);      // the names in the blue box
+      return;
+    }
     plSaved = { A: plList(players && players.A), B: plList(players && players.B) };
     $("plA").value = plText(plSaved.A);
     $("plB").value = plText(plSaved.B);
@@ -2975,7 +3108,7 @@
   // keep = "reload" (the scorer asked) or "update" (someone else saved): same match, the box stays where it is
   async function plLoad(matchId, keep) {
     if (!keep) {
-      plMatch = matchId; plDirty = false; plOpen = null; plWasStarted = null; plVersion = 0; plLoaded = false;
+      plMatch = matchId; plTie = null; plDirty = false; plOpen = null; plWasStarted = null; plVersion = 0; plLoaded = false;
       $("plBox").style.display = "none";
       $("plMsg").textContent = "";
       $("plReload").style.display = "none";
@@ -2988,7 +3121,8 @@
       if (r.status === 401) { plSessionGone(); return; }
       if (!r.ok) return;
       const d = await r.json();
-      if (plMatch !== matchId || !d || d.enabled !== true || !Number.isInteger(d.version)) return;
+      if (plMatch !== matchId || !d || (d.enabled !== true && !Array.isArray(d.tie)) || !Number.isInteger(d.version)) return;
+      plTie = Array.isArray(d.tie) ? { kinds: d.tie, saved: [] } : null;
       plVersion = d.version;
       plFill(d.players);
       plLoaded = true;
@@ -3015,6 +3149,16 @@
     const a = plTeam("A"), b = plTeam("B");
     $("plLabelA").textContent = a + " players";
     $("plLabelB").textContent = b + " players";
+    if (plTie) {
+      plTie.kinds.forEach((kind, i) => {                       // the team names can arrive after the boxes were made
+        for (const t of ["A", "B"]) $("tpTeam" + i + t).textContent = plTeam(t);
+        for (const t of ["A", "B"]) for (let n = 0; n < (kind === "D" ? 2 : 1); n++) $(plTieId(i, t, n)).placeholder = plTeam(t) + " player" + (kind === "D" ? " " + (n + 1) : "");
+      });
+      const full = plTie.saved.filter((r, i) => r.A.length + r.B.length === (plTie.kinds[i] === "D" ? 4 : 2)).length;
+      $("plToggle").textContent = open ? "Hide player names"
+        : "Player names: " + full + " of " + plTie.kinds.length + " matches filled" + (plDirty ? " (NOT SAVED)" : "") + ". Tap to write";
+      return;
+    }
     $("plToggle").textContent = open ? "Hide team players"
       : "Team players: " + a + " " + plSaved.A.length + ", " + b + " " + plSaved.B.length + (plDirty ? " (NOT SAVED)" : "") + ". Tap to edit";
   }
@@ -3032,7 +3176,7 @@
   async function plSave() {
     if (plBusy || !session || !plMatch || !plLoaded) return;
     const matchId = plMatch;
-    const sentA = $("plA").value, sentB = $("plB").value;
+    const sent = plTyped();
     plBusy = true;
     $("plSave").disabled = true;
     $("plMsg").textContent = "Saving...";
@@ -3040,7 +3184,7 @@
       const r = await fetch("/api/match/" + encodeURIComponent(matchId) + "/players", {
         method: "PUT",
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.token },
-        body: JSON.stringify({ A: sentA, B: sentB, version: plVersion }),
+        body: JSON.stringify({ ...sent, version: plVersion }),
       });
       if (plMatch !== matchId) return;
       if (r.status === 401) { plSessionGone(); return; }
@@ -3049,10 +3193,11 @@
       if (plMatch !== matchId) return;
       if (r.ok && d && d.ok) {
         plVersion = d.version;
-        if ($("plA").value === sentA && $("plB").value === sentB) {
+        if (JSON.stringify(plTyped()) === JSON.stringify(sent)) {
           plFill(d.players);                                          // the cleaned list, as students see it
           $("plMsg").textContent = "Saved ✓ " + new Date().toTimeString().slice(0, 5);
         } else {
+          if (plTie) plTie.saved = plList(d.players && d.players.tie);
           plSaved = { A: plList(d.players && d.players.A), B: plList(d.players && d.players.B) };
           $("plMsg").textContent = "Saved, but you typed more after that. Tap SAVE PLAYERS again.";
         }

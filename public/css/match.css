@@ -57,6 +57,32 @@ h1 { font-size: 26px; font-weight: 800; line-height: 1.2; letter-spacing: -0.3px
    ("ECE leads 1-0 · Game 1: 15-12"); when finished, one row per game ("\n" in the text) */
 .game-now { margin: 14px 0 0; font-size: 15px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; color: var(--text-muted); }
 .game-now:not([hidden]) + .duel { margin-top: 4px; }
+.game-now { white-space: pre-line; }
+/* badminton team match: the players now, then one box per small match (team + players left, the sets right) */
+.tie-vs { margin: 4px 0 0; font-size: 17px; font-weight: 700; overflow-wrap: anywhere; }
+.tie-vs span { display: inline-block; max-width: 100%; }
+.game-now:not([hidden]) + .tie-vs + .duel { margin-top: 4px; }
+.tie { text-align: left; }
+.tie > .small { text-align: center; margin: 0 0 10px; }
+.tie-match { border: 1px solid var(--card-border); border-left: 5px solid var(--control-border); border-radius: 10px; padding: 10px 12px; margin: 10px 0 0; }
+.tie-match.live { border-left-color: var(--live-accent); background: var(--upcoming-bg); }
+.tie-match.done { border-left-color: var(--done); }
+.tie-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.tie-top h3 { margin: 0; font-size: 16px; white-space: nowrap; }
+.tie-badge { font-size: 14px; font-weight: 800; color: var(--text-muted); text-align: right; overflow-wrap: anywhere; min-width: 0; }
+.tie-match.live .tie-badge { color: var(--live); }
+.tie-match.done .tie-badge { color: var(--result); }
+.tie-table { width: 100%; border-collapse: collapse; margin: 6px 0 0; table-layout: auto; }
+.tie-table th { font-size: 12px; font-weight: 700; color: var(--text-muted); padding: 2px 4px; text-align: center; white-space: nowrap; }
+.tie-table th:first-child { text-align: left; }
+.tie-table td { padding: 6px 4px; text-align: center; font-size: 18px; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); color: var(--text-muted); width: 44px; }
+.tie-table td.won { font-weight: 800; color: var(--text); }
+.tie-table td.now { font-weight: 800; color: var(--accent); }
+.tie-table td.tie-who { text-align: left; width: auto; color: var(--text); overflow-wrap: anywhere; }
+.tie-team { display: block; font-size: 16px; font-weight: 600; }
+.won .tie-team { font-weight: 800; color: var(--result); }
+.tie-players { display: block; font-size: 14px; color: var(--text-muted); }
+.tie-note { margin: 6px 0 0; font-size: 14px; color: var(--text-muted); }
 #history.games { font-size: 17px; color: var(--text); line-height: 1.6; white-space: pre-line; margin-top: 10px; }
 /* "CSE leads 1-0": a light navy box so it stands out (navy, not red: red is only for LIVE and red cards) */
 .game-lead .nowrap { white-space: nowrap; }      /* "1-0" never splits at the dash */

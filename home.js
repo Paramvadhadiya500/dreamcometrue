@@ -6,6 +6,8 @@ const { competitionOf, POINTS } = require("./standings");
 const { tableNameOf, buildPointsTables, publicTables } = require("./pointsTables");
 const { stageLabel, isDoubles, formatLabel } = require("./categories");
 const stream = require("./engines/stream");
+const { tieOf } = require("./engines/badminton");
+const { normalizeTie } = require("./players");
 const { cardScore } = require("./cardScore");
 const { LINK_SPORTS } = require("./public/js/home-logic");
 
@@ -38,13 +40,20 @@ function homeStatus({ sport, hasEvents, state, startTime, now }) {
   return startTime && new Date(startTime).getTime() <= now ? "soon" : "upcoming";
 }
 
+// { players: "Rahul Amit ..." } for a badminton team match with names typed by the scorer, else {} (nothing extra is sent)
+function playerWords(m) {
+  const kinds = tieOf(m.sport, m.config);
+  const words = kinds ? normalizeTie(m.players, kinds).tie.flatMap((x) => [...x.A, ...x.B]) : [];
+  return words.length ? { players: [...new Set(words)].join(" ") } : {};
+}
+
 function createHome({ pool, getState, getEngine }) {
   const TTL = 3000;
   let cache = { at: 0, promise: null };
 
   async function build() {
     const r = await pool.query(
-      `SELECT m.id, m.name, m.sport, m.config, m.team_a, m.team_b, m.competition, m.category, m.stage, m.venue, m.start_time, m.practice,
+      `SELECT m.id, m.name, m.sport, m.config, m.team_a, m.team_b, m.competition, m.category, m.stage, m.venue, m.start_time, m.practice, m.players,
               EXISTS (SELECT 1 FROM events e WHERE e.match_id = m.id) AS started
        FROM matches m
        ORDER BY m.start_time ASC NULLS LAST, m.created_at ASC, m.id ASC
@@ -118,6 +127,7 @@ function createHome({ pool, getState, getEngine }) {
           detail: score.detail,
           winner,
           resultText,
+          ...playerWords(m),             // badminton team match: the names, for the search box
         };
       })
     );

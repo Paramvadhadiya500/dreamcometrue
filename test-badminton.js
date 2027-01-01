@@ -5,7 +5,8 @@ const { effectivePoints, scoringEvents } = require("./engine");
 const { getEngine } = require("./engines");
 const { buildStandings } = require("./standings");
 const { buildHistory } = require("./audit");
-const { scoreSentence, gameLines } = require("./public/js/match-logic");
+const { cardScore } = require("./cardScore");
+const { scoreSentence, gameLines, tieMatches } = require("./public/js/match-logic");
 
 module.exports = function testBadminton() {
   const bd = getEngine("badminton");
@@ -239,4 +240,125 @@ module.exports = function testBadminton() {
       "the server pick always comes before the first point");
   }
   assert.ok(finishedNormally > 30, "the random test really finished matches (" + finishedNormally + ")");
+
+  // ---- faculty (user 2026-12-30, best of 3 since 2027-01-01): sets to 11; from 10-10 only the scorer ends a set ----
+  assert.deepStrictEqual(bd.collegeConfig("boys"), bd.DEFAULT_CONFIG);
+  const FC = { bestOf: 3, gamePoints: 11, winBy: 2, cap: 21, openEnd: true };
+  for (const c of ["male_faculty", "female_faculty"]) assert.deepStrictEqual(bd.collegeConfig(c), FC);
+  assert.deepStrictEqual(bd.normalizeConfig({ ...FC, doubles: true }), FC);
+  assert.ok(bd.checkConfig({ ...FC, openEnd: "yes" }));
+  const END = (period, winner, match) => ({ type: "end_period", data: { period, winner, ...(match && { match }) } });
+  const fac = (evs) => bd.compute(scoringEvents([SERVE("A"), ...evs]), { config: FC });
+  s = fac(pts(10, 9));
+  assert.deepStrictEqual([s.pointsA, s.pointsB, s.canEndGame], [10, 9, false]);
+  s = fac([...pts(10, 9), P("A")]);
+  assert.deepStrictEqual([s.finishedGames, s.gamesA, s.status], [[[11, 9]], 1, "live"], "11-9 ends by itself");
+  const ten = pts(10, 10);
+  assert.strictEqual(bd.validate(END(1, "A"), fac(ten)), "a set can be ended only from 10-10, when one side leads");
+  for (const more of [[11, 10], [12, 10], [15, 12], [21, 20], [30, 25]]) {
+    const st = fac([...ten, ...pts(more[0] - 10, more[1] - 10)]);
+    assert.deepStrictEqual([st.pointsA, st.pointsB, st.canEndGame, st.finishedGames], [...more, true, []], "from 10-10 no automatic end");
+    assert.strictEqual(bd.validate(P("B"), st), null);
+  }
+  const at1311 = [...ten, ...pts(3, 1)];
+  s = fac(at1311);
+  assert.strictEqual(bd.validate(END(1, "A"), s), null);
+  assert.strictEqual(bd.validate(END(1, "B"), s), "the score has changed, look again who leads");
+  assert.strictEqual(bd.validate(END(2, "A"), s), "that set has already ended");
+  s = fac([...at1311, END(1, "A")]);
+  assert.deepStrictEqual([s.finishedGames, s.gamesA, s.pointsA, s.server, s.currentGame], [[[13, 11]], 1, 0, "A", 2]);
+  s = fac([...at1311, END(1, "A"), UNDO]);
+  assert.deepStrictEqual([s.pointsA, s.pointsB, s.gamesA], [13, 11, 0], "UNDO: play goes on");
+  // the owner's example: 11-4, 2-11, 13-11
+  const rahul = [...pts(11, 0), ...pts(2, 11), ...ten, ...pts(3, 1), END(3, "A")];
+  s = fac(rahul);
+  assert.deepStrictEqual([s.winner, s.ended, s.finishedGames, s.resultText], ["A", "normal", [[11, 0], [2, 11], [13, 11]], "Team A won 2-1"]);
+  assert.strictEqual(bd.validate(END(1, "A"), run([SERVE("A"), ...pts(14, 14), P("A")])), "unknown action", "only faculty ends a set by hand");
+
+  // ---- team match (user 2027-01-01): all small matches of two teams in one match ----
+  assert.deepStrictEqual(bd.teamConfig("girls"), { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21, tie: ["S", "D", "S"] });
+  assert.deepStrictEqual(bd.teamConfig("boys").tie, ["S", "S", "D", "S", "D"]);
+  for (const c of ["male_faculty", "female_faculty"]) assert.deepStrictEqual(bd.teamConfig(c), { ...FC, tie: ["S", "S", "S"] });
+  assert.strictEqual(bd.hasTeamMatch("mix"), false);
+  for (const c of ["boys", "girls", "male_faculty"]) assert.deepStrictEqual(bd.normalizeConfig(bd.teamConfig(c)), bd.teamConfig(c));
+  for (const tie of [[], ["S"], ["S", "D"], ["S", "X", "S"], "SDS"]) assert.ok(bd.checkConfig({ ...bd.DEFAULT_CONFIG, tie }));
+  const tm = (cat, evs) => bd.compute(scoringEvents(evs), { config: bd.teamConfig(cat) });
+  const view = (st) => ({ ...st, sport: "badminton", teamA: "IIIM", teamB: "ARIP" });
+  const win = (w) => [SERVE("A"), ...Array(30).fill(0).map(() => P(w))];            // 15-0, 15-0
+  const shape = (st) => st.tie.matches.map((m) => m.status + (m.winner || ""));
+  s = tm("girls", []);
+  assert.deepStrictEqual([s.status, s.needsServer, s.tie.current, s.tie.kind, shape(s)], ["live", true, 1, "S", ["next", "later", "later"]]);
+  s = tm("girls", win("A"));
+  assert.deepStrictEqual([s.status, s.needsServer, s.pointsA, s.tie.current, s.tie.kind, s.tie.winsA, shape(s)], ["live", true, 0, 2, "D", 1, ["finishedA", "next", "later"]]);
+  assert.strictEqual(bd.validate(P("A"), s), "pick who serves first", "a double tap after the last point never counts in the next match");
+  assert.strictEqual(bd.headline(s, { A: "X", B: "Y" }), "X 1-0 Y (match 2)");
+  s = tm("girls", [...win("A"), UNDO]);
+  assert.deepStrictEqual([s.tie.current, s.gamesA, s.pointsA, s.tie.winsA], [1, 1, 14, 0], "UNDO goes back into match 1");
+  // 2-0: match 3 is not played
+  s = tm("girls", [...win("A"), ...win("A")]);
+  assert.deepStrictEqual([s.status, s.winner, s.resultText, shape(s)], ["finished", "A", "Team A won 2-0", ["finishedA", "finishedA", "not_played"]]);
+  assert.strictEqual(bd.validate(SERVE("A"), s), "match already finished");
+  assert.deepStrictEqual(bd.result(s), { finished: true, winner: "A", forA: 4, forB: 0, tie: [{ kind: "S", winner: "A" }, { kind: "D", winner: "A" }] });
+  assert.deepStrictEqual(cardScore("badminton", s), { scoreA: "2", scoreB: "0", detail: "Sets: 2-0, 2-0" });
+  assert.deepStrictEqual(gameLines(view(s)), { big: [2, 0], label: "", unit: "matches", lead: "", line: "" });
+  s = tm("girls", [...win("A"), ...win("B"), ...win("B")]);
+  assert.deepStrictEqual([s.winner, s.resultText, shape(s)], ["B", "Team B won 2-1", ["finishedA", "finishedB", "finishedB"]]);
+  // boys: first to 3 of 5
+  s = tm("boys", [...win("A"), ...win("B"), ...win("A")]);
+  assert.deepStrictEqual([s.status, s.tie.current, s.tie.kind, shape(s)], ["live", 4, "S", ["finishedA", "finishedB", "finishedA", "next", "later"]]);
+  assert.strictEqual(tm("boys", [...win("A"), ...win("B"), ...win("A"), ...win("A")]).resultText, "Team A won 3-1");
+  assert.strictEqual(tm("boys", [...win("A"), ...win("B"), ...win("A"), ...win("B"), ...win("B")]).resultText, "Team B won 3-2");
+  // faculty: the owner's example as match 1, then match 2 live
+  s = tm("male_faculty", [SERVE("A"), ...rahul.slice(0, -1), END(3, "A", 1), SERVE("B"), ...pts(5, 3)]);
+  assert.deepStrictEqual([s.tie.current, s.pointsA, s.pointsB, s.tie.matches[0].games], [2, 5, 3, [[11, 0], [2, 11], [13, 11]]]);
+  assert.deepStrictEqual(gameLines(view(s)), { big: [5, 3], label: "Match 2 of 3 · Singles\nSet 1 of 3", unit: "", lead: "Matches: IIIM leads 1-0", line: "" });
+  assert.strictEqual(scoreSentence(view(s)), "Match 2 of 3, set 1: IIIM 5, ARIP 3. Matches won: IIIM 1, ARIP 0.");
+  assert.deepStrictEqual(cardScore("badminton", s), { scoreA: "5", scoreB: "3", detail: "Match 2 of 3 · Set 1 · Matches 1-0" });
+  const L = tieMatches(view(s), { tie: [{ A: ["Rahul"], B: ["Amit"] }, { A: ["Karan"], B: [] }, {}] });
+  assert.strictEqual(L.vs, "Karan vs ARIP");
+  assert.deepStrictEqual(L.matches.map((m) => [m.title, m.cls, m.badge, m.showSets]),
+    [["Match 1 · Singles", "done", "IIIM won", true], ["Match 2 · Singles", "live", "LIVE", true], ["Match 3 · Singles", "wait", "Later", false]]);
+  assert.deepStrictEqual(L.matches[0].sides.map((x) => [x.players, x.won, x.sets.map((g) => g.points + (g.won ? "*" : ""))]),
+    [["Rahul", true, ["11*", "2", "13*"]], ["Amit", false, ["0", "11*", "11"]]]);
+  assert.deepStrictEqual(L.matches[1].sides[0].sets, [{ points: "5", won: false, now: true }, { points: "–", won: false, now: false }, { points: "–", won: false, now: false }]);
+  assert.deepStrictEqual(tieMatches(view(s), null).matches[0].sides[0].players, "", "no names typed");
+  // "finish" ends only the small match being played; an entry for another small match is refused
+  const F = (w, match) => ({ type: "finish", data: { winner: w, match } });
+  s = tm("girls", [F("A", 1)]);
+  assert.deepStrictEqual([s.status, s.tie.current, s.tie.matches[0].ended], ["live", 2, "walkover"]);
+  assert.strictEqual(bd.validate(F("A", 1), s), "that was for match 1, now it is match 2", "sent twice: never match 2 too");
+  assert.strictEqual(bd.validate(F("A", 2), s), null);
+  assert.strictEqual(bd.validate(FIN("A"), s), "reload this page first");
+  assert.strictEqual(bd.validate({ type: "toss", data: { server: "A", match: 1 } }, s), "that was for match 1, now it is match 2");
+  s = tm("girls", [...win("B"), SERVE("A"), ...pts(15, 0), P("B"), F("A", 2)]);
+  assert.deepStrictEqual([s.tie.matches[1].ended, s.tie.matches[1].games, s.tie.winsA, s.tie.winsB], ["retired", [[15, 0]], 1, 1]);
+  assert.deepStrictEqual(bd.clean({ type: "finish", data: { winner: "A", match: 2, x: 1 } }), { winner: "A", match: 2 });
+  assert.deepStrictEqual(bd.clean({ type: "end_period", data: { winner: "A", period: 3, match: 1, x: 1 } }), { period: 3, winner: "A", match: 1 });
+  assert.deepStrictEqual(bd.clean({ type: "toss", data: { server: "A", match: "2" } }), { server: "A" });
+  // the admin's history says which small match
+  const hist = buildHistory({ sport: "badminton", team_a: "IIIM", team_b: "ARIP", config: bd.teamConfig("male_faculty") },
+    [{ type: "toss", data: { server: "B", match: 1 } }, { type: "finish", data: { winner: "A", match: 1 } }, { type: "end_period", data: { period: 3, winner: "B", match: 2 } }]
+      .map((e, i) => ({ seq: i + 1, by_user: "x", created_at: new Date(0), ...e })), bd).rows.reverse().map((r) => r.text);
+  assert.deepStrictEqual(hist, ["Match 1: First serve: ARIP", "Match 1: IIIM wins (walkover / retired)", "Match 2: End set 3 (ARIP wins)"]);
+  // random taps: the small matches are always played in order, and the winner has exactly the wins needed
+  for (let g = 0; g < 60; g++) {
+    const cat = ["boys", "girls", "male_faculty"][g % 3];
+    const kept = [];
+    const strong = rnd() < 0.5 ? 0.75 : 0.5;
+    for (let n = 0; n < 900; n++) {
+      const st = tm(cat, kept);
+      if (st.status === "finished") break;
+      const a = rnd() < 0.03 ? UNDO : st.needsServer ? { type: "toss", data: { server: "A", match: st.tie.current } }
+        : st.canEndGame && rnd() < 0.5 ? END(st.currentGame, st.pointsA > st.pointsB ? "A" : "B", st.tie.current) : P(rnd() < strong ? "A" : "B");
+      if (a.type === "undo") { if (effectivePoints(kept).length) kept.push(a); continue; }
+      assert.strictEqual(bd.validate(a, st), null);
+      kept.push(a);
+    }
+    const st = tm(cat, kept);
+    const order = st.tie.matches.map((m) => m.status === "finished").join();
+    assert.ok(!/false,true/.test(order), "played in order: " + order);
+    const wins = (w) => st.tie.matches.filter((m) => m.winner === w).length;
+    assert.deepStrictEqual([wins("A"), wins("B")], [st.tie.winsA, st.tie.winsB]);
+    if (st.winner) assert.strictEqual(wins(st.winner), st.tie.need);
+  }
 };

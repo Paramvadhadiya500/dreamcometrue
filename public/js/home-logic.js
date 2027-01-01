@@ -205,7 +205,7 @@
   // the match; capitals, dashes and brackets do not matter: "rahul", "cspit ce" and "cspitce" all find "Rahul (CSPIT-CE)".
   function matchesSearch(m, query) {
     var plain = function (t) { return String(t || "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim(); };
-    var text = plain([m.teamA, m.teamB, m.name, m.competition, m.stageLabel].join(" "));
+    var text = plain([m.teamA, m.teamB, m.name, m.competition, m.stageLabel, m.players].join(" "));
     var joined = text.replace(/ /g, "");
     return plain(query).split(" ").every(function (w) { return text.indexOf(w) !== -1 || joined.indexOf(w) !== -1; });
   }

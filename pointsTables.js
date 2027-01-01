@@ -33,6 +33,8 @@ const FIXED = [
 // Badminton (user 2026-12-29, faculty 2026-12-30): two teams meet in several small matches (singles and doubles). The first team
 // with `need` wins gets the 2 points, the other 0. Boys: S, S, D, S, D, first to 3. Girls: S, D, S, first to 2.
 // Male and Female Faculty: 3 singles, no doubles, first to 2.
+// A TEAM MATCH (user 2027-01-01: all small matches in one match, result.tie) is a whole meeting and counts when it is finished.
+// Before that every small match was its own match; those still count as below, but the two ways never mix in one meeting.
 // One meeting = the finished matches of the same table, the same two teams and the same stage (the same two teams never
 // meet twice in one stage: user 2026-12-29).
 const TEAM_FORMATS = {
@@ -100,6 +102,27 @@ function buildPointsTables(matches, corrections = []) {
       const key = JSON.stringify([name, m.stage || "group", ...[a, b].sort()]);
       if (!meetings.has(key)) meetings.set(key, { singles: 0, doubles: 0, wins: { [a]: 0, [b]: 0 } });
       const meeting = meetings.get(key);
+      if (r.tie) {
+        if (meeting.team || meeting.singles + meeting.doubles > 0) {
+          notCounted.push({ id: m.id, name: m.name, problem: a + " and " + b + " already have a badminton result in this stage, so this team match does not count" });
+          continue;
+        }
+        meeting.team = true;
+        const [winner, loser] = r.winner === "A" ? [a, b] : [b, a];
+        for (const x of r.tie) {
+          for (const team of [a, b]) teams.get(team).played += 1;
+          teams.get(x.winner === "A" ? a : b)[x.kind === "D" ? "doubles" : "singles"] += 1;
+        }
+        teams.get(winner).won += 1;
+        teams.get(loser).lost += 1;
+        teams.get(a).diff += num(r.forA) - num(r.forB);
+        teams.get(b).diff += num(r.forB) - num(r.forA);
+        continue;
+      }
+      if (meeting.team) {
+        notCounted.push({ id: m.id, name: m.name, problem: a + " and " + b + " already have a team match in this stage, so this match does not count" });
+        continue;
+      }
       const kind = m.doubles ? "doubles" : "singles";
       if (meeting[kind] === format[kind]) {
         if (format[kind] === 0) {

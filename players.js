@@ -93,6 +93,39 @@ function normalizePlayers(stored) {
   return out;
 }
 
+// ---------- badminton team match (user 2027-01-01): the names of every small match ----------
+// kinds = ["S","D","S"]: 1 name per team for singles, 2 for doubles. Stored and sent as players.tie = [{ A: ["Rahul"], B: ["Amit"] }, ...]
+const tieSize = (kind) => (kind === "D" ? 2 : 1);
+
+// The body of a save: { tie: [{ A: ["Rahul"], B: [""] }, ...] } -> { players } or { error }. An empty name = not known yet.
+function parseTieBody(body, kinds, names) {
+  if (!body || !Array.isArray(body.tie) || body.tie.length !== kinds.length) return { error: "reload this page first" };
+  const tie = [];
+  for (let i = 0; i < kinds.length; i++) {
+    const row = { A: [], B: [] };
+    for (const t of ["A", "B"]) {
+      const list = body.tie[i] && body.tie[i][t];
+      if (!Array.isArray(list) || list.length > tieSize(kinds[i])) return { error: "bad request" };
+      for (const x of list) {
+        if (typeof x !== "string" || x.length > MAX_TEXT) return { error: "bad request" };
+        const name = cleanName(x);
+        if (letters(name) > MAX_NAME) return { error: "Match " + (i + 1) + ", " + names[t] + ": name is too long (at most " + MAX_NAME + " letters)" };
+        if (name) row[t].push(name);
+      }
+    }
+    tie.push(row);
+  }
+  return { players: { ...emptyPlayers(), tie } };
+}
+
+// A stored team match list made safe to send: always one row per small match, never more names than players.
+function normalizeTie(stored, kinds) {
+  const rows = stored && Array.isArray(stored.tie) ? stored.tie : [];
+  const pick = (list, size) => (Array.isArray(list) ? list : []).filter((n) => typeof n === "string").map(cleanName)
+    .filter((n) => n !== "" && letters(n) <= MAX_NAME).slice(0, size);
+  return { ...emptyPlayers(), tie: kinds.map((k, i) => ({ A: pick(rows[i] && rows[i].A, tieSize(k)), B: pick(rows[i] && rows[i].B, tieSize(k)) })) };
+}
+
 // The list as text again, for the scorer's boxes ("7 Rahul Sharma" / "Karan Mehta").
 function playersToText(list) {
   return (Array.isArray(list) ? list : []).map((p) => (p.shirt ? p.shirt + " " : "") + p.name).join("\n");
@@ -100,5 +133,5 @@ function playersToText(list) {
 
 module.exports = {
   NO_PLAYERS, MAX_PLAYERS, MAX_NAME, SHIRT_MAX, MAX_TEXT,
-  hasPlayers, emptyPlayers, parseTeamText, parsePlayersBody, normalizePlayers, playersToText,
+  hasPlayers, emptyPlayers, parseTeamText, parsePlayersBody, normalizePlayers, playersToText, parseTieBody, normalizeTie,
 };

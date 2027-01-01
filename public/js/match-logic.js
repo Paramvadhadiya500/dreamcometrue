@@ -65,7 +65,9 @@
         (s.isDeciding ? "Deciding set" : "Set " + s.currentSet) + ": " + s.pointsA + " to " + s.pointsB + ".";
     } else if (s.sport === "badminton") {
       var bl = gameLines(s);
-      text = "Games: " + A + " " + s.gamesA + ", " + B + " " + s.gamesB + "." +
+      if (s.tie) text = (s.status === "finished" ? "" : "Match " + s.tie.current + " of " + s.tie.matches.length + ", set " + s.currentGame + ": " +
+        A + " " + s.pointsA + ", " + B + " " + s.pointsB + ". ") + "Matches won: " + A + " " + s.tie.winsA + ", " + B + " " + s.tie.winsB + ".";
+      else text = "Games: " + A + " " + s.gamesA + ", " + B + " " + s.gamesB + "." +
         (s.status === "finished" ? "" : " " + bl.label + ": " + s.pointsA + " to " + s.pointsB + ".");
     } else if (s.sport === "pickleball") {
       var serve = serveLine(s);
@@ -474,6 +476,7 @@
   //   live:     { big: [14, 9], label: "Game 2 of 3", unit: "",      lead: "ECE leads 1-0", line: "Game 1: 15-12" }
   //   finished: { big: [2, 1],  label: "",            unit: "games", lead: "", line: "Game 1: 15-12\nGame 2: 10-15\nGame 3: 15-8" }
   function gameLines(s) {
+    if (s.tie) return tieHead(s);
     // table tennis: no score before the result, and none after a walkover
     if (s.resultOnly && (s.status !== "finished" || s.ended === "walkover")) return { big: ["–", "–"], label: "", unit: "", lead: "",
       line: s.status === "finished" ? "" : "Table tennis has no live score. The score comes here after the match." };
@@ -489,6 +492,56 @@
     var lead = wonA === wonB ? (done.length ? "Level at " + wonA + "-" + wonB : "")
       : teamName(s, wonA > wonB ? "A" : "B") + " leads " + Math.max(wonA, wonB) + "-" + Math.min(wonA, wonB);
     return { big: [s.pointsA, s.pointsB], label: label, unit: "", lead: lead, line: scores.join("\n") };
+  }
+
+  // badminton team match (user 2027-01-01): the top of the page = the small match and set being played, its points big,
+  // and who leads in matches. Finished: matches won big. The table of all matches: tieMatches below.
+  function tieHead(s) {
+    var t = s.tie, n = t.matches.length;
+    if (s.status === "finished") return { big: [t.winsA, t.winsB], label: "", unit: "matches", lead: "", line: "" };
+    return {
+      big: [s.pointsA, s.pointsB],
+      label: "Match " + t.current + " of " + n + " · " + KINDS[t.kind] + "\n" + (s.needsServer ? "Starting soon" : "Set " + s.currentGame + " of " + s.bestOf),
+      unit: "",
+      lead: t.winsA + t.winsB === 0 ? "" : t.winsA === t.winsB ? "Matches: level at " + t.winsA + "-" + t.winsB
+        : "Matches: " + teamName(s, t.winsA > t.winsB ? "A" : "B") + " leads " + Math.max(t.winsA, t.winsB) + "-" + Math.min(t.winsA, t.winsB),
+      line: "",
+    };
+  }
+  var KINDS = { S: "Singles", D: "Doubles" };
+
+  // Every small match of a badminton team match, in playing order. players = the names typed by the scorer (players.tie), or null.
+  // Returns { vs: "Rahul & Karan vs Amit & Dev" (the match being played, "" = no names), matches: [{ title, cls, badge, note, sides }] }
+  //   cls "live" | "done" | "wait" | "off"; sides = [A, B]: { team, players, won, sets: [{ points, won, now }] }, always bestOf sets long
+  function tieMatches(s, players) {
+    var t = s.tie, rows = players && Array.isArray(players.tie) ? players.tie : [];
+    var names = function (i, side) {
+      var list = rows[i] && Array.isArray(rows[i][side]) ? rows[i][side] : [];
+      return list.filter(function (x) { return typeof x === "string"; }).join(" & ");
+    };
+    var matches = t.matches.map(function (m, i) {
+      var playing = m.status === "live", sets = m.games.slice();
+      if (playing) sets.push([s.pointsA, s.pointsB]);
+      var side = function (k) {
+        var out = [];
+        for (var j = 0; j < s.bestOf; j++) {
+          var g = sets[j], now = playing && j === sets.length - 1;
+          out.push({ points: g ? String(g[k]) : "–", won: !!g && !now && g[k] > g[1 - k], now: now });
+        }
+        var letter = k === 0 ? "A" : "B";
+        return { team: teamName(s, letter), players: names(i, letter), won: m.winner === letter, sets: out };
+      };
+      return {
+        title: "Match " + m.no + " · " + KINDS[m.kind],
+        cls: playing ? "live" : m.status === "finished" ? "done" : m.status === "not_played" ? "off" : "wait",
+        badge: playing ? "LIVE" : m.status === "finished" ? teamName(s, m.winner) + " won" : m.status === "not_played" ? "Not needed" : m.status === "next" ? "Next" : "Later",
+        note: m.ended === "walkover" ? "Walkover" : m.ended === "retired" ? "Other side retired" : "",
+        sides: [side(0), side(1)],
+        showSets: sets.length > 0,
+      };
+    });
+    var a = names(t.current - 1, "A"), b = names(t.current - 1, "B");
+    return { vs: s.status !== "finished" && (a || b) ? (a || teamName(s, "A")) + " vs " + (b || teamName(s, "B")) : "", matches: matches };
   }
 
   // tug of war: a big pop-up when a NEW pull result arrives (prev = the state shown before; null = page just opened)
@@ -668,7 +721,7 @@
   var api = { ballKind: ballKind, teamsLines: teamsLines, streamPill: streamPill, safeStreamUrl: safeStreamUrl, statusPill: statusPill, scoreSentence: scoreSentence, serveLine: serveLine, createAnnouncer: createAnnouncer, connectionText: connectionText, tossLine: tossLine,
     cricketLines: cricketLines, basketballLines: basketballLines, kabaddiLines: kabaddiLines, kabaddiPop: kabaddiPop,
     footballLines: footballLines, footballPop: footballPop, tugOfWarLines: tugOfWarLines, tugOfWarPop: tugOfWarPop,
-    gameLines: gameLines, handballLines: handballLines, handballPop: handballPop,
+    gameLines: gameLines, tieMatches: tieMatches, handballLines: handballLines, handballPop: handballPop,
     frisbeeLines: frisbeeLines, frisbeePop: frisbeePop };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.MatchLogic = api;

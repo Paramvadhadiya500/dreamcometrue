@@ -128,6 +128,12 @@ function parseMatch(body) {
     throw new Problem(category === "mix" ? "badminton Mix is only for doubles"
       : "badminton is only for Boys, Girls, Male Faculty and Female Faculty (and Mix for doubles)");
   }
+  // badminton team match (user 2027-01-01): all small matches of two teams in one match. Not sent = one single match, as before.
+  const team = body.team === undefined || body.team === null ? false : body.team;
+  if (typeof team !== "boolean") throw new Problem("team must be true or false");
+  if (team && sport !== "badminton") throw new Problem("only badminton has team matches");
+  if (team && doubles) throw new Problem("choose a team match or doubles, not both");
+  if (team && !badminton.hasTeamMatch(category)) throw new Problem("a badminton team match is for Boys, Girls, Male Faculty and Female Faculty: choose the category");
   const isStream = stream.isStreamSport(sport);
   if (isStream && !stream.STREAM_CATEGORIES.includes(category)) {
     throw new Problem("Valorant and BGMI are only for Boys");
@@ -225,9 +231,10 @@ function parseMatch(body) {
     const problem = frisbee.checkConfig(config);
     if (problem) throw new Problem(problem);
   } else if (sport === "badminton") {
-    // college rule, not editable: best of 3 games to 15, win by 2, cap 21 (singles AND doubles).
+    // college rule, not editable: best of 3 games to 15, win by 2, cap 21 (singles AND doubles); faculty: sets to 11.
+    // team match: the same rule for each of its 3 or 5 small matches.
     // Anything else the page sends in config is ignored.
-    config = badminton.normalizeConfig({});
+    config = team ? badminton.teamConfig(category) : badminton.collegeConfig(category);
     if (doubles) config.doubles = true;            // the engine ignores it: same scoring
   } else if (sport === "pickleball") {
     // college rule, not editable: one game to 11, win by 2, no maximum
@@ -345,7 +352,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
               : m.sport === "football" ? football.normalizeConfig(m.config)
               : m.sport === "handball" ? handball.normalizeConfig(m.config)
               : m.sport === "frisbee" ? frisbee.normalizeConfig(m.config)
-              : DOUBLES_SPORTS.includes(m.sport) ? { doubles: isDoubles(m.sport, m.config) } : {},
+              : DOUBLES_SPORTS.includes(m.sport) ? { doubles: isDoubles(m.sport, m.config), team: badminton.tieOf(m.sport, m.config) !== null } : {},
         teamA: m.team_a,
         teamB: m.team_b,
         competition: m.competition,
@@ -434,6 +441,11 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
               JSON.stringify(volleyball.collegeConfig(old.stage, old.category)) === JSON.stringify(m.config)) {
             m.config = volleyball.normalizeConfig(old.config);
           }
+          // badminton: the same (an old faculty match that started with 15 points keeps them)
+          if (old.sport === "badminton" && m.sport === "badminton" && !badminton.tieOf("badminton", old.config) &&
+              JSON.stringify(badminton.collegeConfig(old.category)) === JSON.stringify(badminton.normalizeConfig(m.config))) {
+            m.config = { ...badminton.normalizeConfig(old.config), ...(m.config.doubles && { doubles: true }) };
+          }
           // basketball is not in this list on purpose: its minutes follow the stage and are only shown,
           // they never change the score, so fixing the stage of a started match is allowed.
           const sameSettings =
@@ -441,7 +453,7 @@ function createAdminRouter({ pool, requireAdmin, afterMatchChange, home }) {
             old.best_of === m.bestOf &&
             (m.sport !== "cricket" || JSON.stringify(cricket.normalizeConfig(old.config)) === JSON.stringify(m.config)) &&
             (m.sport !== "volleyball" || JSON.stringify(volleyball.normalizeConfig(old.config)) === JSON.stringify(m.config)) &&
-            // badminton: the points rule (15, win by 2, cap) must never change under a started match.
+            // badminton: the points rule (15, win by 2, cap) and the small matches of a team match must never change under a started match.
             // Singles <-> doubles may change (only a label, same scoring): normalizeConfig drops "doubles".
             (m.sport !== "badminton" ||
               JSON.stringify(badminton.normalizeConfig(old.config)) === JSON.stringify(badminton.normalizeConfig(m.config))) &&

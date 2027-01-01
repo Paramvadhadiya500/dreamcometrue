@@ -910,6 +910,25 @@ test("9g2. points table (migration 015): automatic, practice, UNDO, admin correc
     assert.strictEqual((await send("PUT", "/matches/" + vbId, { ...base, sport: "volleyball", competition: "", venue: "Hall" })).status, 200, "a started old match can still be edited");
     assert.strictEqual(await setPoints(), 25);
 
+    // migration 018: a planned faculty badminton match gets the new rule (sets to 11) and keeps "doubles"; a started one keeps 15
+    const fbd = { ...base, sport: "badminton", competition: "", teamA: "CHRF", teamB: "DEPSTAR" };
+    const bdId = await make(fbd);
+    const bdSql = require("fs").readFileSync(require("path").join(__dirname, "migrations", "018_faculty_badminton.sql"), "utf8");
+    const bdConfig = async () => (await pool.query("SELECT config FROM matches WHERE id = $1", [bdId])).rows[0].config;
+    const old15 = { bestOf: 3, gamePoints: 15, winBy: 2, cap: 21, doubles: true };
+    const new11 = { bestOf: 3, gamePoints: 11, winBy: 2, cap: 21, openEnd: true };
+    assert.deepStrictEqual(await bdConfig(), new11);
+    await pool.query("UPDATE matches SET config = $2 WHERE id = $1", [bdId, JSON.stringify(old15)]);
+    for (let i = 0; i < 2; i++) await pool.query(bdSql);
+    assert.deepStrictEqual(await bdConfig(), { ...new11, doubles: true });
+    await pool.query("UPDATE matches SET config = $2 WHERE id = $1", [bdId, JSON.stringify(old15)]);
+    assert.strictEqual((await act(s1, bdId, { id: newId(), type: "toss", data: { server: "A" } })).ok, true);
+    await pool.query(bdSql);
+    assert.deepStrictEqual(await bdConfig(), old15, "started: not changed");
+    assert.strictEqual((await send("PUT", "/matches/" + bdId, { ...fbd, doubles: true, venue: "Hall" })).status, 200, "a started old match can still be edited");
+    assert.deepStrictEqual(await bdConfig(), old15);
+    assert.strictEqual((await send("PUT", "/matches/" + bdId, { ...fbd, category: "girls", teamA: "IIIM", teamB: "ARIP" })).status, 200, "same points: fine");
+
     // a name that is not one of the 17: reported, not counted
     const bad = await make({ teamA: "CSE Dept" });
     const p = (await send("GET", "/points")).body;
@@ -976,6 +995,53 @@ test("9h. handball: no migration needed, entry times reach the engine (2-min cou
   ok(await send("kick", { team: "A", outcome: "missed" }), "shot 5");
   a = await send("kick", { team: "B", outcome: "scored" });
   assert.deepStrictEqual([a.state.status, a.state.winner, a.state.ended], ["finished", "B", "shootout"]);
+});
+
+test("9g3. badminton team match: made by the admin, 3 small matches in one, END SET, names per match, points table", async () => {
+  const adminToken = (await login("it_admin")).body.token, scorerToken = (await login("it_scorer1")).body.token;
+  const s1 = await scorer("it_scorer1");
+  const body = { sport: "badminton", category: "male_faculty", stage: "group", teamA: "CHRF", teamB: "DEPSTAR", team: true, scorers: ["it_scorer1"] };
+  const adm = (method, path, b) => fetch(baseUrl + "/api/admin" + path, { method, headers: { Authorization: "Bearer " + adminToken, "Content-Type": "application/json" }, body: b && JSON.stringify(b) });
+  const made = await (await adm("POST", "/matches", body)).json();
+  assert.strictEqual(made.ok, true, JSON.stringify(made));
+  const id = made.id;
+  const send = (type, data, team) => act(s1, id, { id: newId(), type, team, value: team ? 1 : undefined, data });
+  const ok = (a, what) => { assert.strictEqual(a.ok, true, what + ": " + a.error); return a.state; };
+  const points = async (t, n) => { let st; for (let i = 0; i < n; i++) st = ok(await send("point", undefined, t), "point"); return st; };
+  ok(await send("toss", { server: "A", match: 1 }), "serve");
+  await points("A", 11);
+  await points("B", 11);
+  for (let i = 0; i < 10; i++) { await points("A", 1); await points("B", 1); }
+  let st = await points("A", 1);
+  assert.deepStrictEqual([st.pointsA, st.canEndGame, st.tie.current], [11, true, 1], "11-10 goes on");
+  st = ok(await send("end_period", { period: 3, winner: "A", match: 1 }), "END SET");
+  assert.deepStrictEqual([st.tie.current, st.tie.winsA, st.tie.matches[0].games], [2, 1, [[11, 0], [0, 11], [11, 10]]]);
+  let a = await send("end_period", { period: 3, winner: "A", match: 1 });
+  assert.strictEqual(a.error, "that was for match 1, now it is match 2");
+  // names: one row per small match; an older version or a wrong number of rows is refused
+  const names = (method, b) => fetch(baseUrl + "/api/match/" + id + "/players", { method, headers: { Authorization: "Bearer " + scorerToken, "Content-Type": "application/json" }, body: b && JSON.stringify(b) });
+  let p = await (await names("GET")).json();
+  assert.deepStrictEqual([p.enabled, p.tie, p.players.tie.length], [false, ["S", "S", "S"], 3]);
+  const tie = [{ A: [" Rahul  Shah "], B: ["Amit"] }, { A: [""], B: [] }, { A: [], B: [] }];
+  assert.strictEqual((await names("PUT", { A: "x", B: "y", version: p.version })).status, 400);
+  assert.strictEqual((await names("PUT", { tie: [{ A: ["a", "b"], B: [] }, tie[1], tie[2]], version: p.version })).status, 400, "singles: one name");
+  assert.strictEqual((await names("PUT", { tie, version: p.version })).status, 200);
+  assert.strictEqual((await names("PUT", { tie, version: p.version })).status, 409);
+  const meta = await (await fetch(baseUrl + "/api/match/" + id)).json();
+  assert.deepStrictEqual([meta.formatLabel, meta.players.tie[0]], ["Team match", { A: ["Rahul Shah"], B: ["Amit"] }]);
+  // started: the kind of match cannot change, the rest can
+  assert.strictEqual((await adm("PUT", "/matches/" + id, { ...body, team: false })).status, 409);
+  assert.strictEqual((await adm("PUT", "/matches/" + id, { ...body, venue: "Hall 2" })).status, 200);
+  const row = async (team) => { const t = (await (await adm("GET", "/points")).json()).tables.find((x) => x.name === "Badminton (Male Faculty)"); const r = t.rows.find((x) => x.team === team); return [r.played, r.singles, r.points]; };
+  const before = await row("CHRF");
+  st = ok(await send("finish", { winner: "A", match: 2 }), "walkover of match 2");
+  assert.deepStrictEqual([st.status, st.resultText, st.tie.matches[2].status], ["finished", "CHRF won 2-0", "not_played"]);
+  await adm("PUT", "/matches/" + id, { ...body, venue: "Hall 3" });                  // also clears the 3 s cache of the tables
+  const after = await row("CHRF");
+  assert.deepStrictEqual(after.map((x, i) => x - before[i]), [2, 2, 2]);
+  const home = (await (await fetch(baseUrl + "/api/home")).json()).matches.find((m) => m.id === id);
+  assert.deepStrictEqual([home.scoreA, home.scoreB, home.players], ["2", "0", "Rahul Shah Amit"]);
+  await adm("DELETE", "/matches/" + id, { confirm: "DELETE" });
 });
 
 test("9h2. handball group match level: DRAW or extra time; a match that ended before 2026-12-29 stays a draw", async () => {

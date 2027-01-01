@@ -16,7 +16,8 @@ const { createAdminRouter } = require("./admin");
 const { FailureLimiter } = require("./rateLimit");
 const { checkJwtSecret } = require("./config");
 const { createReadyCheck } = require("./ready");
-const { hasPlayers, emptyPlayers, normalizePlayers, parsePlayersBody } = require("./players");
+const { hasPlayers, parseTieBody, normalizeTie, emptyPlayers, normalizePlayers, parsePlayersBody } = require("./players");
+const { tieOf } = require("./engines/badminton");
 
 // In production (the Docker image sets NODE_ENV=production) a missing, default or short secret stops the server.
 // On a laptop it only warns, so `npm start` keeps working.
@@ -478,7 +479,8 @@ async function loadMatchMeta(id) {
     streamUrl: m.stream_url || "",           // Valorant / BGMI: the YouTube live link (checked by admin.js); "" otherwise
     // team players (names only, typed by the scorer); empty lists when none, or for a sport without players
     // table tennis has no players box since 2026-12-30: names typed before that stay on the page
-    players: hasPlayers(m.sport, m.config) || m.sport === "table_tennis" ? normalizePlayers(m.players) : emptyPlayers(),
+    // badminton team match: the names of every small match (players.tie)
+    players: tieOf(m.sport, m.config) ? normalizeTie(m.players, tieOf(m.sport, m.config)) : hasPlayers(m.sport, m.config) || m.sport === "table_tennis" ? normalizePlayers(m.players) : emptyPlayers(),
     playersVersion: m.players_version,       // the page keeps the newest list (live messages carry it too)
   };
 }
@@ -541,6 +543,8 @@ app.get("/api/match/:id/players", requireRole("scorer", "admin"), async (req, re
     const r = await pool.query("SELECT sport, config, players, players_version FROM matches WHERE id = $1", [id]);
     if (r.rowCount === 0) return res.status(404).json({ error: "match not found" });
     const m = r.rows[0];
+    const kinds = tieOf(m.sport, m.config);                    // enabled: false hides the box on a page from before team matches
+    if (kinds) return res.json({ enabled: false, tie: kinds, players: normalizeTie(m.players, kinds), version: m.players_version });
     res.json({ enabled: hasPlayers(m.sport, m.config), players: normalizePlayers(m.players), version: m.players_version });
   } catch (e) {
     console.error(e);
@@ -563,12 +567,13 @@ app.put("/api/match/:id/players", requireRole("scorer", "admin"), async (req, re
     const stop = async (status, error) => { await client.query("ROLLBACK"); res.status(status).json({ error }); };
     if (r.rowCount === 0) return await stop(404, "match not found");
     const m = r.rows[0];
-    if (!hasPlayers(m.sport, m.config)) return await stop(400, "this sport has no team players");
+    const kinds = tieOf(m.sport, m.config);
+    if (!kinds && !hasPlayers(m.sport, m.config)) return await stop(400, "this sport has no team players");
     // someone else saved after this phone loaded the list: never overwrite their newer list
     if (m.players_version !== body.version) {
       return await stop(409, "someone else changed the players. Reload to see their list, then make your change again");
     }
-    const parsed = parsePlayersBody(body, teamNames(m));
+    const parsed = kinds ? parseTieBody(body, kinds, teamNames(m)) : parsePlayersBody(body, teamNames(m));
     if (parsed.error) return await stop(400, parsed.error);
     const up = await client.query(
       "UPDATE matches SET players = $2, players_version = players_version + 1 WHERE id = $1 RETURNING players_version",
@@ -577,7 +582,7 @@ app.put("/api/match/:id/players", requireRole("scorer", "admin"), async (req, re
     await client.query("COMMIT");
     const version = up.rows[0].players_version;
     // names are not logged (only who, which match, how many)
-    console.log("players saved:", req.user.username, id, parsed.players.A.length + "+" + parsed.players.B.length);
+    console.log("players saved:", req.user.username, id, kinds ? "team match" : parsed.players.A.length + "+" + parsed.players.B.length);
     forgetMatchMeta(id);                                       // the next /api/match/:id has the new names
     io.to(id).emit("players:update", { matchId: id, players: parsed.players, version });   // open pages, every server
     res.json({ ok: true, players: parsed.players, version });
