@@ -95,6 +95,32 @@ assert.strictEqual(simple.validate({ type: "finish" }, live), null);
 assert.strictEqual(simple.validate({ type: "finish" }, { status: "finished" }), "match already finished");
 assert.strictEqual(simple.validate({ type: "dance" }, live), "unknown action");
 
+// Kho-Kho: the scorer picks the winner (walkover, or the tie-break of a level match); the score stays
+{
+  const pick = (w) => ({ type: "finish", data: { winner: w } });
+  const end = (...ev) => { const s = simple.compute(ev); return [s.status, s.winner, s.scoreA, s.scoreB, s.ended, s.resultText]; };
+  assert.deepStrictEqual(end(pick("B")), ["finished", "B", 0, 0, "walkover", "Team B won (walkover)"]);
+  assert.deepStrictEqual(end(sp("A", 2), sp("B", 2), pick("B")), ["finished", "B", 2, 2, "tiebreak", "Team B won on tie-break (2-2)"]);
+  assert.deepStrictEqual(end(sp("A", 3), pick("B")), ["finished", "B", 3, 0, "walkover", "Team B won (walkover)"], "the team that was ahead left");
+  assert.deepStrictEqual(end(sp("A", 3), pick("A")), ["finished", "A", 3, 0, "normal", null], "ahead anyway: a normal win");
+  // old matches: FINISH without a winner works as before
+  assert.deepStrictEqual(end(sp("A", 2), sp("B", 2), { type: "finish", data: null }), ["finished", "draw", 2, 2, "normal", null]);
+  assert.deepStrictEqual(end(sp("A", 1)), ["live", null, 1, 0, null, null]);
+  assert.strictEqual(simple.compute(effectivePoints([sp("A", 2), pick("B"), { type: "undo" }])).status, "live", "UNDO opens it again");
+
+  assert.strictEqual(simple.validate(pick("A"), live), null);
+  for (const data of [{}, { winner: "C" }, { winner: "draw" }, "A", []]) assert.strictEqual(simple.validate({ type: "finish", data }, live), "choose the winner");
+  assert.strictEqual(simple.validate(pick("A"), { status: "finished" }), "match already finished");
+  assert.deepStrictEqual(simple.clean({ type: "finish", data: { winner: "A", x: 1 } }), { winner: "A" });
+  assert.strictEqual(simple.clean({ type: "finish" }), null);
+
+  const names = { A: "CSE", B: "ECE" };
+  const level = simple.compute([sp("A", 2), sp("B", 2), pick("B")]);
+  assert.strictEqual(simple.headline(level, names), "ECE won on tie-break, 2-2");
+  assert.strictEqual(simple.headline(simple.compute([pick("A")]), names), "CSE won (walkover), 0-0");
+  assert.deepStrictEqual(simple.result(level), { finished: true, winner: "B", forA: 2, forB: 2 }, "the points table counts a win");
+}
+
 // table tennis (more in test-table-tennis.js), registry refuses unknown sports
 const tt = getEngine("table_tennis");
 assert.strictEqual(tt.validate({ type: "ball" }, { winner: null }), "unknown action");

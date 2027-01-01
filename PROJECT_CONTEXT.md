@@ -102,7 +102,7 @@ Dockerfile, docker-compose.yml, Caddyfile, .dockerignore, .env.example, DEPLOY.m
 ## 6. Actions and state per sport
 - table_tennis (settings: matches.best_of 3 or 5): only the final result, never live (2026-12-30): actions `finish{winner, games: [[11,9],...]}` (no games = walkover), `undo`. State: gamesA/B, finishedGames, winner, status, ended, resultText, resultOnly. Rules: public/js/tt-result.js. Old `point` entries are still read.
   Rules: game to 11, win by 2, best of 3 (or 5, 7).
-- simple (any other sport): actions `point{team, value 1-10}`, `finish`, `undo`. State: scoreA, scoreB, status, winner (A, B or "draw").
+- simple (any other sport): actions `point{team, value 1-10}`, `finish` (the higher score wins, level = draw) or `finish{winner A|B}` (walkover, or the tie-break of a level match: the scorer picks, e.g. Kho-Kho), `undo`. State: scoreA, scoreB, status, winner (A, B or "draw"), ended, resultText.
 - cricket (college rule, engines/cricket.js collegeOvers: Boys and Male Faculty 12 overs, Semi Final/Final 14; Girls 10, Semi Final/Final 12; only these 3 categories; the admin form fills it and can change it)
   (settings in matches.config: overs 1-50, players 2-11, firstBatting A|B (only for old matches without a toss; the admin form no longer shows it), freeHit true|false):
   actions `toss{data:{winner A|B, choice bat|bowl}}` (scorer, before the first ball; balls are refused until then; state.needsToss / state.toss), `ball{data:{runs 0-6, extra null|wide|noball|bye|legbye, wicket null|{kind}}}`, `end_innings`, `finish` (abandon), `undo`.

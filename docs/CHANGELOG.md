@@ -9,6 +9,18 @@ Each entry: **What** / **Why** / **Checked** / **Undo**.
 
 ---
 
+## 2027-01-01 - Kho-Kho: the scorer picks the winner (walkover or tie-break) (NOT deployed yet)
+
+- **What:** two new buttons under FINISH MATCH: "Finish: (team) wins". The score stays; students see "ECE won on tie-break (2-2)" or "CSE won (walkover)". The points table counts a win, not a draw.
+  FINISH MATCH works as before (higher score wins, level = draw), but at a level score its question now warns about the DRAW. Every "Other sport" match has this (same scoring). No migration.
+  Files: engines/simple.js, public/scorer.html, tests, e2e/scorer-kho-kho.spec.js (new), PROJECT_CONTEXT.md, docs/TEAM_NOTES.md, docs/PRE_EVENT_TESTS.md (the owner says test 5, the mock event, is done).
+- **Why:** the owner's decision (2027-01-01): a knockout tie or walkover could not show the right winner.
+- **Checked:** `node test.js`, `node test-integration.js` and all 178 browser tests (3 parts at the same time, each with its own database and Redis) passed. NOT tested: a real phone, the real server.
+- **Good to know:** Kho-Kho scorers reload the page after the deploy. If the picked team was behind, or the score is 0-0, the page says "walkover"; level with points says "tie-break".
+- **Undo:** `git revert` the commit, only before a winner was picked this way: the old code ignores the pick and shows the score's winner or a draw.
+
+---
+
 ## 2027-01-01 - Points tables: gold, silver and bronze, set by the admin (NOT deployed yet)
 
 - **What:** admin page, "Points tables" tab: a new "Medals" box under the chosen table (Gold, Silver, Bronze: a team or "None", then "Save medals"). One team cannot get two medals

@@ -1211,6 +1211,33 @@ const blockedTest = (async () => {
   ok("football: kick-off, goal / penalty / card forms, END HALF, remove, extra time, shootout double tap, offline");
 }
 
+// ---- "Other sport" (Kho-Kho): FINISH says DRAW when level; the scorer can pick the winner ----
+{
+  const simple = require("./engines/simple");
+  const st = (events) => ({ matchId: "m1", name: "Match 1", sport: "simple", teamA: "CSE", teamB: "ECE", ...simple.compute(events), version: events.length });
+  const P = (team) => ({ type: "point", team, value: 1 });
+  const w = makeWorld({ preset: { "scorer-session": session } });
+  w.connect();
+  w.ctx.showState(st([P("A"), P("B")]));
+  assert.deepStrictEqual([w.el("sFinA").textContent, w.el("sFinB").textContent, w.el("sPick").style.display], ["Finish: CSE wins", "Finish: ECE wins", "block"]);
+  w.setConfirm(false);
+  w.ctx.finishMatch();
+  assert.ok(w.confirms.at(-1).includes("ends as a DRAW"), w.confirms.at(-1));
+  w.ctx.finishWithWinner("B");
+  assert.strictEqual(w.sent.length, 0, "Cancel sends nothing");
+  w.setConfirm(true);
+  w.ctx.finishWithWinner("B");
+  assert.ok(w.confirms.at(-1).includes("give the win to ECE"), w.confirms.at(-1));
+  assert.strictEqual(JSON.stringify([w.sent[0].payload.type, w.sent[0].payload.data]), JSON.stringify(["finish", { winner: "B" }]));
+  w.ack({ ok: true, state: {} });
+  w.ctx.showState(st([P("A"), P("B"), { type: "finish", data: { winner: "B" } }]));
+  assert.strictEqual(w.el("sPick").style.display, "none", "finished: no winner buttons");
+  w.ctx.showState(st([P("A")]));
+  w.ctx.finishMatch();
+  assert.ok(!w.confirms.at(-1).includes("DRAW"), "not level: the old question");
+  ok("other sport (Kho-Kho): pick the winner, DRAW warning");
+}
+
 // ---- tug of war: who won the pull, the pull number goes with it, double tap, offline, finish ----
 {
   const tugOfWar = require("./engines/tugOfWar");

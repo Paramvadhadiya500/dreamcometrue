@@ -675,6 +675,10 @@
       <button id="sB1" onclick="act('point','B',1)">+1</button><button id="sB2" onclick="act('point','B',2)">+2</button><button id="sB3" onclick="act('point','B',3)">+3</button>
     </div>
     <button id="finish" onclick="finishMatch()">FINISH MATCH</button>
+    <div id="sPick">
+      <div class="kbQ">Walkover, or level and the tie-break is over: pick the winner</div>
+      <div class="kbTwo"><button id="sFinA" onclick="finishWithWinner('A')">Finish: Team A wins</button><button id="sFinB" onclick="finishWithWinner('B')">Finish: Team B wins</button></div>
+    </div>
   </div>
 
   <div id="crToss" style="display:none">
@@ -887,7 +891,10 @@
   }
 
   function finishMatch() {
-    if (confirm("Finish this match? You can still press UNDO afterwards.")) act("finish");
+    const s = lastState;
+    const level = s && s.scoreA === s.scoreB && waitingItems(s.matchId).length === 0;     // entries on the phone: the score may be old
+    if (confirm((level ? "The score is level: this match ends as a DRAW. Is there a winner? Press Cancel and use the \"Finish: ... wins\" buttons.\n\n" : "") +
+      "Finish this match? You can still press UNDO afterwards.")) act("finish");
   }
 
   // ---------- table tennis: the final result (rules in public/js/tt-result.js; the server checks again) ----------
@@ -3009,6 +3016,9 @@
       }
       $("sNameA").textContent = nameA;
       $("sNameB").textContent = nameB;
+      $("sFinA").textContent = "Finish: " + nameA + " wins";
+      $("sFinB").textContent = "Finish: " + nameB + " wins";
+      $("sPick").style.display = s.status === "finished" ? "none" : "block";
       $("sA").textContent = s.scoreA;
       $("sB").textContent = s.scoreB;
     }

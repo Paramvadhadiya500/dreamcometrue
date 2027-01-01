@@ -865,6 +865,13 @@ test("9g2. points table (migration 015): automatic, practice, UNDO, admin correc
     assert.deepStrictEqual([await row("IIIM"), await row("ARIP")], [[1, 1, 0, 0, 2], [1, 0, 1, 0, 0]]);
     assert.strictEqual((await act(s1, first, { id: newId(), type: "undo" })).ok, true);
     assert.deepStrictEqual(await row("IIIM"), [0, 0, 0, 0, 0], "UNDO of the end takes it out");
+    // level: the scorer picks the winner -> a win in the table, not a draw; a bad winner is refused
+    assert.strictEqual((await act(s1, first, point("B", 2))).ok, true);
+    assert.deepStrictEqual(await act(s1, first, { id: newId(), type: "finish", data: { winner: "C" } }), { ok: false, error: "choose the winner" });
+    const picked = await act(s1, first, { id: newId(), type: "finish", data: { winner: "B" } });
+    assert.deepStrictEqual([picked.ok, picked.state.winner, picked.state.resultText], [true, "B", "ARIP won on tie-break (2-2)"]);
+    assert.deepStrictEqual([await row("IIIM"), await row("ARIP")], [[1, 0, 1, 0, 0], [1, 1, 0, 0, 2]]);
+    for (let i = 0; i < 2; i++) assert.strictEqual((await act(s1, first, { id: newId(), type: "undo" })).ok, true);
     assert.strictEqual((await act(s1, first, { id: newId(), type: "finish" })).ok, true);
 
     // practice: does not count; the admin can switch it, also after scoring; an old page that does not send it changes nothing

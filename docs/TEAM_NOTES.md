@@ -78,6 +78,8 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 - **Badminton** (owner, 2026-12-29 and 30): the points table is team against team. Boys: up to 5 matches (S, S, D, S, D), first to win 3. Girls: up to 3
   (S, D, S), first to win 2. Male and Female Faculty: up to 3, all singles, first to win 2 (no Db column). The winner gets 2 points, the other 0. Columns: P = all singles + doubles played, S / Db = singles / doubles won. Same two teams + same
   stage = one meeting, so choose Singles / Doubles and the stage correctly for every match. A correction there changes only the team wins.
+- **Kho-Kho** and every "Other sport" (owner, 2027-01-01): FINISH MATCH = the higher score wins, level = draw. For a walkover or a tie-break the scorer picks the winner
+  with "Finish: ... wins". The score stays. No full engine.
 - **Medals** (owner, 2027-01-01): gold, silver, bronze in a points table are set ONLY by the admin (Points tables tab), never by a match result. One team each, they do not
   change points or order. No total medal table. No medals for table tennis and the link sports (they have no points table).
 - **Link sports** (owner, 2026-12-26): Cricket, Box Cricket, Chess, Valorant and BGMI show students ONLY a link (CricHeroes / chess site /
@@ -99,7 +101,6 @@ Read in this order: `CLAUDE.md` (rules) -> this file -> `PROJECT_CONTEXT.md` -> 
 
 - **Test 5 in `docs/PRE_EVENT_TESTS.md`: mock event with real phones** (3-5 friends as scorers, different
   sports, fast taps, Wi-Fi on/off, college Wi-Fi + mobile data, an admin change, a 2,000-student load test
-  at the same time). This is the biggest risk left. Step-by-step guide is in that file; the OWNER runs it
-  (date not decided, before ~21 Dec).
+  at the same time). Step-by-step guide is in that file. **Done** (the owner, 2027-01-01).
 - Test 3: long run + restart in the middle.
 - Repeat the restore drill (test 2) just before the event.
